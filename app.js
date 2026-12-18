@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 3.0.0（資産v38） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 3.1.0（資産v39） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=38;
-const DISPLAY_VERSION='3.0.0';
+const APP_VERSION=39;
+const DISPLAY_VERSION='3.1.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -2569,7 +2569,7 @@ const CREATURE_PAINT={
   a.stalkEye(-.11,-.18,-.05,-.2,a.ink,1);a.stalkEye(.11,-.18,.05,-.2,a.ink,1);
   a.cheek(-.26,.1);a.cheek(.26,.1)}
 };
-function drawCreature(ctx,sp,frame,w,h,opts){
+function drawCreaturePixelSource(ctx,sp,frame,w,h,opts){
  opts=opts||{};ensureBodyPlan(sp);
  const parts=sp.parts||{},planId=sp.bodyPlan||'beast',color=sp.color||'#7dff8a',accent=sp.accent||'#ffe28a';
  const fr=frame||0,motion=sp.motion||bodyPlanById(planId).motions[0],genome=sp.genome||{};
@@ -2733,6 +2733,21 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  const paint=CREATURE_PAINT[planId]||CREATURE_PAINT.beast;
  paint(a);
  if(sp.shiny){a.B(.36,-.54,.16,.045,'#ffe28a');a.B(.42,-.6,.045,.16,'#ffe28a')}
+}
+function drawCreature(ctx,sp,frame,w,h,opts){
+ /* 専用描画を低解像度でラスタライズし、補間なしで拡大して粗いドットと
+    はっきりしたピクセルの輪郭にする。個性や個体差はそのまま残す。 */
+ if(typeof document==='undefined'||!document.createElement||Math.min(w,h)<36){
+  drawCreaturePixelSource(ctx,sp,frame,w,h,opts);return;
+ }
+ const pixel=Math.max(2,Math.min(w,h)/72);
+ const lowW=Math.max(24,Math.round(w/pixel)),lowH=Math.max(24,Math.round(h/pixel));
+ if(lowW>=w&&lowH>=h){drawCreaturePixelSource(ctx,sp,frame,w,h,opts);return}
+ const src=document.createElement('canvas');src.width=lowW;src.height=lowH;
+ const sctx=src.getContext('2d');sctx.imageSmoothingEnabled=false;
+ drawCreaturePixelSource(sctx,sp,frame,lowW,lowH,opts);
+ ctx.clearRect(0,0,w,h);ctx.save();ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(src,0,0,w,h);ctx.restore();
 }
 const LETTERS={P:['1110','1001','1001','1110','1000','1000','1000'],L:['1000','1000','1000','1000','1000','1000','1111'],
  A:['0110','1001','1001','1111','1001','1001','1001'],N:['1001','1101','1011','1001','1001','1001','1001'],
@@ -3026,12 +3041,14 @@ function universeHtml(){
   const isCurrent=state.currentPlanet&&state.currentPlanet.id===p.id;
   const visited=!isCurrent&&state.visited[p.id];
   const size=78+i*4;
+  const nameChars=Array.from(p.name);
+  const labelName=nameChars.length>6?nameChars.slice(0,6).join('')+'…':p.name;
   return '<button class="orbitPlanet'+(locked?' locked':'')+(isCurrent?' current':'')+(visited?' visited':'')+'"'+
   ' data-act="planetPreview" data-id="'+p.id+'" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%;--ps:'+size+'px"'+
   ' aria-label="'+esc(p.name)+'（'+esc(planetKindName(p))+'）">'+
   '<canvas class="orbitPlanetCv" width="160" height="160" data-planet="'+i+'"></canvas>'+
   (isCurrent?'<span class="hereBadge">現在地</span>':'')+
-  '<span class="tag'+((y<50&&!isCurrent)?' tagUp':'')+(x<26?' tagLeft':x>74?' tagRight':'')+'">'+esc(p.name)+(visited?'・訪問済み':'')+'</span></button>';
+  '<span class="tag'+((y<50&&!isCurrent)?' tagUp':'')+(x<26?' tagLeft':x>74?' tagRight':'')+'">'+esc(labelName)+(visited?'・訪問済み':'')+'</span></button>';
  }).join('');
  return '<section class="panel"><h2>宇宙マップ <span class="systemName">'+esc(star.systemName)+'</span></h2>'+
  '<div class="solarWrap"><canvas id="universeCv" width="920" height="920"></canvas>'+planets+
