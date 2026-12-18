@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 5.4.0（資産v47） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 5.5.0（資産v48） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=47;
-const DISPLAY_VERSION='5.4.0';
+const APP_VERSION=48;
+const DISPLAY_VERSION='5.5.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -2022,7 +2022,12 @@ function paintMaterialIcons(root){
    横向き（頭は右、尾は左、遠い側の脚は暗く）、正面が自然な型は正面寄りで、
    大きな頭と小さな体、はっきりした輪郭、シンプルな目にする。
    個体差（色・模様・目・耳・尾・装飾・ゲノム）はパーツの組み合わせで出す。
-   機械型・幽霊型のような形は入れない。 */
+   機械型・幽霊型のような形は入れない。
+   v5.5.0: Realistic Shape and Form を追加適応。リアルさは物理的な形と
+   体積感だけに集中させ、基盤の体には左上光源の球面状ボリューム陰影（5段）と
+   仕上げのフォルムパス（上面の受光・下面の接地影）を通して、有機的な体積・
+   自然な曲線・部位同士の自然な移行を出す。体を幾何形やカートゥーン風に
+   単純化はしない。ランダムな特徴・器官・色・模様は無制限のままにする。 */
 const CREATURE_SPRITE_SIZE=24;
 /* Alien Creature Generator 仕様の追加形質。
    ゲノムに新しい軸がある種はそれを使い、旧セーブのゲノムには種IDから
@@ -2093,7 +2098,8 @@ function alienTraitsOf(sp,genome){
  return base;
 }
 function creaturePalette(hex){
- return {base:hex,light:shade(hex,1.28),dark:shade(hex,.68)};
+ /* v5.5.0: 体積感を出すため陰影を5段にする（ハイライト／明部／基色／影／最暗部） */
+ return {base:hex,hi:shade(hex,1.52),light:shade(hex,1.28),dark:shade(hex,.68),deep:shade(hex,.46)};
 }
 /* 型ごとの自然な色の候補（参考用に保持。体の色は種ごとのランダム生成を使う） */
 const NATURAL_COLORS={
@@ -2281,11 +2287,19 @@ function buildCreatureSpriteUncached(sp,frame){
    edge.forEach(k=>set(kx(k),ky(k),ink));
   }
   const b=boundsOf(mask),pal=typeof col==='object'?col:null;
+  /* v5.5.0 Realistic Shape and Form: パーツごとに、左上を光源とする球面状の
+     ボリューム陰影を付ける。光源に近い面はハイライト、下部と外周は影、
+     最下部は最暗部にして、有機的な体積・曲面・厚みを出す。
+     幾何学的な平坦化はせず、陰影はパレットの5段内に限る */
+  const lx=b.x0+(b.w-1)*.36,ly=b.y0+(b.h-1)*.3,lr=Math.max(b.w,b.h)*.68;
   mask.forEach(k=>{
    const x=kx(k),y=ky(k);let c=pal?pal.base:col;
-   if(pal&&opts.shade!==false&&b.w>=5&&b.h>=5){
-    if(x-b.x0<=2&&y-b.y0<=2&&(x-b.x0)+(y-b.y0)<=3)c=pal.light;
-    else if(b.x1-x<=2&&b.y1-y<=2&&(b.x1-x)+(b.y1-y)<=3)c=pal.dark;
+   if(pal&&opts.shade!==false&&b.w>=4&&b.h>=4){
+    const d=Math.hypot(x-lx,y-ly)/lr,v=(y-b.y0)/Math.max(1,b.h-1);
+    if(d<.3)c=pal.hi;
+    else if(d<.62)c=pal.light;
+    else if(v>.84)c=pal.deep;
+    else if(v>.62||d>1.04)c=pal.dark;
    }
    set(x,y,c);
   });
@@ -3323,7 +3337,7 @@ function buildCreatureSpriteUncached(sp,frame){
  cells.forEach((col,k)=>{const x=kx(k),y=ky(k);if(y>=22)return;
   bx0=Math.min(bx0,x);by0=Math.min(by0,y);bx1=Math.max(bx1,x);by1=Math.max(by1,y)});
  if(bx1>=0){
-  const inBody=(x,y)=>{const c=get(x,y);return c===C.base||c===C.light||c===C.dark};
+  const inBody=(x,y)=>{const c=get(x,y);return c===C.base||c===C.light||c===C.dark||c===C.hi||c===C.deep};
   const adot=(x,y,col,w,h)=>{x=Math.round(x);y=Math.round(y);
    if(x>=2&&x<=21&&y>=2&&y<=21)rect(x,y,w||1,h||1,col,{outline:false,shade:false})};
   /* 表面質感（鱗・毛・殻・キチン・半透明の膜・粗い皮膚・金属質の有機表面）。
@@ -3532,6 +3546,36 @@ function buildCreatureSpriteUncached(sp,frame){
     else if(alien.mutOrgan==='sac'){ellipse(bx0+2,by1,2,2,MP.light)}
     else if(alien.mutOrgan==='crestfin'&&by0>=3){adot(topCx+3,by0-1,MP.light);adot(topCx+3,by0-2,MP.base)}
    }
+  }
+ }
+ /* --- Realistic Shape and Form 仕上げ（v5.5.0） ---
+    リアルさは物理的な形と体積感だけに集中させる。全ての層を描いた後に、
+    体色ファミリーのセルへ統一方向の光と影を通し、パーツごとに付いた陰影を
+    1つの立体としてそろえる。接続した構造同士の移行を自然に見せるため、
+    上面は光を受ける面として明るくし（上部はハイライトまで上げる）、
+    下面と体の下部は接地の影として暗くし、最下部は最暗段にする。
+    変異・付属器官・色・模様には触れず、形の単純化もしない */
+ {
+  const fam=new Set([C.base,C.hi,C.light,C.dark,C.deep]);
+  const pos=new Set();
+  cells.forEach((col,k)=>{if(fam.has(col))pos.add(k)});
+  if(pos.size>=12){
+   let fy0=99,fy1=-1;
+   pos.forEach(k=>{const y=ky(k);fy0=Math.min(fy0,y);fy1=Math.max(fy1,y)});
+   const hasF=(x,y)=>pos.has(K(x,y)),updates=[];
+   pos.forEach(k=>{
+    const x=kx(k),y=ky(k),col=cells.get(k);
+    const top=!hasF(x,y-1),bottom=!hasF(x,y+1);
+    if(top&&bottom)return;
+    if(bottom){
+     if(y>=fy0+(fy1-fy0)*.7&&(col===C.base||col===C.light||col===C.dark))updates.push([k,C.deep]);
+     else if(col===C.base||col===C.light)updates.push([k,C.dark]);
+    }else if(top){
+     if(y<=fy0+(fy1-fy0)*.34&&col===C.light)updates.push([k,C.hi]);
+     else if(col===C.base)updates.push([k,C.light]);
+    }
+   });
+   updates.forEach(([k,c])=>cells.set(k,c));
   }
  }
  /* 動きは1ドット単位でずらす。最終スプライトは上下左右1ドット以上の余白を確保する */
