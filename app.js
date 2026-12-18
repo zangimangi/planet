@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 5.3.0（資産v46） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 5.4.0（資産v47） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=46;
-const DISPLAY_VERSION='5.3.0';
+const APP_VERSION=47;
+const DISPLAY_VERSION='5.4.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -2009,7 +2009,12 @@ function paintMaterialIcons(root){
  });
 }
 
-/* 生物は8bitピクセルアートとして、最初から24×24ドットの格子で描く。
+/* v5.4.0: Base Anatomy and Randomized Mutations の基本解剖を適応。
+   基本型50種はモデル生物の実際の解剖構造（体の節・骨格・関節・筋肉の
+   つながり）と自然な比率で描き、トカゲはトカゲ、カエルはカエルと
+   形そのもので判別できるようにする。変異・装飾・色などのランダム要素は
+   その上に統合する（基本の骨格とシルエットは変異で崩さない）。
+   生物は8bitピクセルアートとして、最初から24×24ドットの格子で描く。
    高解像度の絵を低解像度化するのではなく、輪郭・顔・手足・翼・触手などの
    パーツをすべてドット単位で組み合わせる。陰影は左上の明部と右下の暗部だけに絞り、
    ディザリングや滑らかなグラデーションは使わない。色数は限る。
@@ -2557,9 +2562,12 @@ function buildCreatureSpriteUncached(sp,frame){
    belly:true,tail:'long',muzzle:true,eyeX:17,eyeY:7},o||{});
   const legBottom=21,bodyBottom=o.bodyY+o.bodyH;
   const leg=(x,col,phase)=>{
-   const lift=phase>0?1:0,dx=phase;
-   rect(x+dx,bodyBottom-1,2,legBottom-lift-(bodyBottom-1)+1,col);
-   rect(x+dx-1,legBottom-lift,3,1,col);
+   /* 脚は太腿→膝→脛→足の2関節構造にする（解剖学的な脚のライン） */
+   const lift=phase>0?1:0,kneeY=Math.min(19,legBottom-2);
+   rect(x,bodyBottom-1,2,Math.max(1,kneeY-(bodyBottom-1)),col);
+   rect(x+phase,kneeY,2,Math.max(1,legBottom-lift-kneeY),col);
+   rect(x+phase-1,legBottom-lift,3,1,col);
+   dot(x, kneeY, col===C.dark?col:C.dark);
   };
   leg(o.bodyX+3,C.dark,-step);leg(o.bodyX+o.bodyW-5,C.dark,step);
   if(o.tail==='long')line([[o.bodyX+1,o.bodyY+2],[4+sway,o.bodyY-1],[4+sway,o.bodyY-5]],2,C);
@@ -2577,6 +2585,8 @@ function buildCreatureSpriteUncached(sp,frame){
   if(o.afterBody)o.afterBody(body);
   leg(o.bodyX+1,C,step);leg(o.bodyX+o.bodyW-3,C,-step);
   if(o.beforeHead)o.beforeHead();
+  /* 首: 胴と頭を台形の首でつなぎ、頭だけ浮いた形にしない */
+  poly([[o.bodyX+o.bodyW-4,o.bodyY+1],[o.headCx-2,o.headCy-1],[o.headCx-1,o.headCy+o.headRy],[o.bodyX+o.bodyW-3,o.bodyY+o.bodyH-1]],C);
   const head=ellipse(o.headCx,o.headCy,o.headRx,o.headRy,C);
   if(o.headPattern)pattern(head,bodyPattern==='stripes'||bodyPattern==='spots'?bodyPattern:'none');
   if(o.ear)o.ear();
@@ -2619,10 +2629,14 @@ function buildCreatureSpriteUncached(sp,frame){
   else if(tailType==='fan')poly([[7,11],[2+sway,6],[4,12],[2+sway,18],[7,15]],A);
   else poly([[7,12],[2+sway,7],[3,12],[2+sway,17],[7,15]],A);
   fin(11,17,-1,.8,A);
+  fin(14,18,-1,.6,A);
   const [rx,ry]=H(7,6);
   const body=ellipse(13,12,rx,ry,C);
   pattern(body,bodyPattern);
   ellipse(14,15,4,3,bellyCol,{outline:false});
+  /* 側線と鱗の列、鰓蓋の弧で魚の解剖を出す */
+  for(let lx=8;lx<=17;lx+=2)dot(lx,12,C.dark);
+  dot(10,10,C.dark);dot(13,10,C.dark);dot(11,14,C.dark);dot(14,14,C.dark);
   line([[16,8],[15,12],[16,16]],1,C.dark,{outline:false});
   tri(10,4,6,4,A,'up');
   fin(12,14,1,.7,A);
@@ -2633,25 +2647,31 @@ function buildCreatureSpriteUncached(sp,frame){
    tri(17,13,2,2,white,'down',{outline:false,shade:false});
    tri(20,13,2,2,white,'down',{outline:false,shade:false});
    dot(18,15,pink,2,1);
+   for(let lx=9;lx<=15;lx+=2)dot(lx,16,A.light);
   }else mouth(18,14,'o');
   eye(17,10);
   cheek(15,13);
   decorX=13;decorY=4;
  }else if(planId==='insect'){
-  poly([[8,10],[3,5+flap],[4,13],[8,14]],A);
-  poly([[16,10],[21,5-flap],[20,13],[16,14]],A);
+  /* 横向き。腹部（左・節あり）―胸部―頭部の3節構造に、胸部から関節のある6脚。
+     昆虫の基本解剖そのままの姿にする */
   for(let i=0;i<3;i++){
-   const y=14+i*2,o=i%2?step:-step;
-   line([[8,y],[4,y+2+o]],1,ink);line([[16,y],[20,y+2-o]],1,ink);
+   const lx=11+i*3,o=i%2?step:-step;
+   line([[lx,15],[lx-1,18],[lx-2+o,21]],1,ink);
   }
-  const abdomen=ellipse(12,17,4,4,C);
+  poly([[10,9],[4,5+flap],[5,11],[10,12]],A);
+  const abdomen=ellipse(7,12,4,4,C);
   pattern(abdomen,bodyPattern);
-  line([[9,15],[15,15]],1,C.dark,{outline:false});
-  line([[9,18],[15,18]],1,C.dark,{outline:false});
-  const [rx,ry]=H(6,5);
-  ellipse(12,9,rx,ry,C);
-  earPair(parts.ears==='horn'?'horn':'antenna',12,5,4);
-  face(12,9,3,13,'smile');
+  line([[5,9],[5,15]],1,C.dark,{outline:false});
+  line([[8,8],[8,16]],1,C.dark,{outline:false});
+  const thorax=ellipse(12,12,3,3,C.dark);
+  pattern(thorax,bodyPattern==='spots'?'spots':'none');
+  const [rx,ry]=H(4,3);
+  ellipse(17,11,rx,ry,C);
+  antenna(18,8,3,-3,false);antenna(19,9,3,-2,false);
+  eye(18,10,1.1);
+  dot(20,13,pink,1,1);dot(16,14,ink,2,1);
+  decorX=14;decorY=5;
  }else if(planId==='beetle'){
   /* 上から見た鞘翅と角 */
   for(let i=0;i<3;i++){
@@ -2664,9 +2684,12 @@ function buildCreatureSpriteUncached(sp,frame){
   ellipse(15,15,3,5,A,{outline:false});
   line([[12,10],[12,20]],1,ink,{outline:false});
   ellipse(12,8,5,4,C);
+  line([[7,10],[17,10]],1,ink,{outline:false});
+  antenna(8,6,-3,-3,false);antenna(16,6,3,-3,false);
   tri(10,2,5,4,brown,'up');
   dot(12,2,ink);
   face(12,8,3,11,'smile');
+  dot(9,12,ink);dot(15,12,ink);
   decorY=4;
  }else if(planId==='dragonfly'){
   poly([[11,9],[3,4+flap],[4,9],[11,11]],A.light);
@@ -2674,6 +2697,8 @@ function buildCreatureSpriteUncached(sp,frame){
   poly([[11,12],[4,10+flap],[5,15],[11,14]],A.light);
   poly([[13,12],[20,10-flap],[19,15],[13,14]],A.light);
   for(let i=0;i<4;i++)ellipse(12,14+i*2,2,1,i%2?A:C);
+  line([[10,15],[14,15]],1,C.dark,{outline:false});
+  line([[10,19],[14,19]],1,C.dark,{outline:false});
   ellipse(12,8,5,4,C);
   eye(9,7,1.3);eye(15,7,1.3);
   mouth(12,11,'smile');cheeks(12,10,5);
@@ -2688,13 +2713,15 @@ function buildCreatureSpriteUncached(sp,frame){
   pattern(body,bodyPattern);
   ellipse(14,16,4,4,bellyCol,{outline:false});
   poly([[9,11],[5,13+flap],[7,18],[11,17]],A);
+  line([[10,12],[7,14+flap],[9,17]],1,A.dark,{outline:false});
+  line([[11,13],[8,15+flap]],1,A.dark,{outline:false});
   const [rx,ry]=H(5,5);
   ellipse(15,8,Math.min(rx,4),ry,C);
   if(parts.ears==='crest')crestRow(14,5,3,A);
   poly([[18,8],[21,10],[18,12]],gold);
   eye(16,7);cheek(14,10);
-  line([[11,20],[11,22]],1,gold,{outline:false});
-  line([[14,20],[14,22]],1,gold,{outline:false});
+  line([[11,20],[10,21],[11,22]],1,gold,{outline:false});
+  line([[14,20],[15,21],[14,22]],1,gold,{outline:false});
   decorX=14;decorY=4;
  }else if(planId==='owl'){
   ellipse(5,13,2,6,A);ellipse(19,13,2,6,A);
@@ -2709,7 +2736,8 @@ function buildCreatureSpriteUncached(sp,frame){
   cheeks(12,13,6);
   ellipse(9,20,2,1,gold);ellipse(15,20,2,1,gold);
  }else if(planId==='penguin'){
-  fin(6,13,-1,.7,C);fin(17,13,1,.7,C);
+  poly([[7,10],[3,13],[5,18],[8,15]],C);
+  poly([[17,10],[21,13],[19,18],[16,15]],C);
   const [rx,ry]=H(7,9);
   const body=ellipse(12,12,rx,ry,C);
   pattern(body,bodyPattern);
@@ -2767,6 +2795,8 @@ function buildCreatureSpriteUncached(sp,frame){
   dot(21,bodyY-1,ink);
   eye(18,bodyY-1,.8);
   dot(22,bodyY,pink);
+  dot(17,bodyY,ink);
+  dot(6,20,ink);dot(8,20,ink);dot(14,20,ink);dot(16,20,ink);
  }else if(planId==='crocodile'){
   /* 横向き。水面から出す平たい体、長い吻と歯、背の鱗板、太く長い尾 */
   rect(7,17,2,3,C.dark);rect(15,17,2,3,C.dark);
@@ -2791,6 +2821,7 @@ function buildCreatureSpriteUncached(sp,frame){
   line([[2,19],[21,18]],2,brown);
   spiral(5,16,3,C);
   line([[9,16],[8,19]],2,C);line([[15,16],[16,18]],2,C);
+  dot(7,19,C.dark,2,1);dot(16,19,C.dark,2,1);
   const chamBody=ellipse(12,13,6,4,C);
   pattern(chamBody,'spots');
   crestRow(12,10,4,C.dark);
@@ -2804,17 +2835,23 @@ function buildCreatureSpriteUncached(sp,frame){
    const x=6+i*2.4,s=Math.round(Math.sin(fr/10+i)*1);
    tentacle([[x,14],[x+s,17],[x-s,20]],i%2?A:C,2,i%2===0);
   }
+  tentacle([[11,14],[10,18],[11,21]],A,2,false);
+  tentacle([[13,14],[14,18],[13,21]],A,2,false);
   const [rx,ry]=H(8,7);
   const dome=poly([[12-rx,15],[12-rx,9],[8,4],[16,4],[12+rx,9],[12+rx,15],
    [17,13],[14,16],[10,13],[7,16]],C);
   pattern(dome,bodyPattern);
+  line([[12,5],[8,12]],1,C.light,{outline:false});
+  line([[12,5],[16,12]],1,C.light,{outline:false});
+  line([[12,5],[12,12]],1,C.light,{outline:false});
   face(12,10,3,13,'o');
   dot(6,7,A.light,2,1);dot(17,7,A.light,2,1);
  }else if(planId==='crustacean'){
   for(let i=0;i<3;i++){
    const y=14+i*2,o=i%2?step:-step;
-   line([[7,y],[3,y+2+o]],1,ink);line([[17,y],[21,y+2-o]],1,ink);
+   line([[7,y],[4,y-1],[3,y+2+o]],1,ink);line([[17,y],[20,y-1],[21,y+2-o]],1,ink);
   }
+  line([[9,8],[3,3]],1,C.dark);line([[15,8],[21,3]],1,C.dark);
   claw(6,12,-1,.9,C);claw(18,12,1,.9,C);
   const [rx,ry]=H(7,7);
   const body=ellipse(12,14,rx,ry,C);
@@ -2827,8 +2864,9 @@ function buildCreatureSpriteUncached(sp,frame){
    mouth(12,15,'smile');cheeks(12,14,5);
   }else face(12,12,3,16,'smile');
  }else if(planId==='shrimp'){
-  /* 横向き。曲がった体と長い触角 */
+  /* 横向き。曲がった体と長い触角、頭胸部から伸びる額角 */
   antenna(18,7,2,-4);antenna(17,8,3,-3);
+  tri(19,8,4,2,C,'right');
   poly([[6,13],[2,9],[3,14],[2,19],[7,16]],A);
   for(let i=0;i<4;i++){
    const x=8+i*3,y=15-Math.round(Math.sin(i/3*Math.PI)*3);
@@ -2837,7 +2875,8 @@ function buildCreatureSpriteUncached(sp,frame){
   }
   const head=ellipse(17,11,4,4,C);
   pattern(head,bodyPattern==='spots'?'spots':'none');
-  for(let i=0;i<3;i++)line([[10+i*3,17],[9+i*3,20]],1,ink);
+  dot(9,12,C.dark);dot(12,11,C.dark);dot(14,13,C.dark);
+  for(let i=0;i<3;i++)line([[10+i*3,17],[9+i*3,19],[10+i*3,20]],1,ink);
   eye(18,10);cheek(16,13);mouth(19,14,'o');
   decorX=16;decorY=5;
  }else if(planId==='hermit'){
@@ -2851,6 +2890,7 @@ function buildCreatureSpriteUncached(sp,frame){
   const body=ellipse(17,13,4,4,C);
   pattern(body,bodyPattern==='spots'?'spots':'none');
   stalkEye(15,10,-1,-4);stalkEye(18,10,1,-4);
+  antenna(16,11,3,-2,false);
   mouth(17,15,'smile');cheek(14,14);
   decorX=16;decorY=4;
  }else if(planId==='plant'||planId==='flowercrown'){
@@ -2882,7 +2922,23 @@ function buildCreatureSpriteUncached(sp,frame){
   poly([[8,6],[17,6],[20,2],[11,2]],green);
   glow(12,17,A.light);
   face(12,12,3,15,'smile',.9);
- }else if(planId==='amphibian'||planId==='frog'){
+ }else if(planId==='amphibian'){
+  /* 横向きの有尾両生類。細長い胴、体と同じ高さの平たい頭、短い4脚、
+     根元が太く先細りの長い尾。カエルとは骨格から違う姿にする */
+  line([[6,14],[2,13],[1,15]],3,C);
+  line([[3,16],[1,18]],2,C);
+  rect(8,16,2,3,C.dark);rect(15,16,2,3,C.dark);
+  const salBody=ellipse(11,14,6,3,C);
+  pattern(salBody,bodyPattern);
+  rect(6,16,11,1,bellyCol,{outline:false,shade:false});
+  for(let lx=7;lx<=14;lx+=3)dot(lx,12,C.dark);
+  rect(7+step,16,2,3,C);rect(6+step,19,3,1,C);
+  rect(14-step,16,2,3,C);rect(13-step,19,3,1,C);
+  poly([[15,12],[19,12],[21,14],[19,16],[15,16]],C);
+  dot(20,13,ink);dot(18,16,pink,2,1);
+  eye(17,13,.8);
+  decorX=12;decorY=9;
+ }else if(planId==='frog'){
   ellipse(6,17,3,4,C);ellipse(18,17,3,4,C);
   ellipse(7,20,3,1,C);ellipse(17,20,3,1,C);
   if(planId==='amphibian'){
@@ -2892,6 +2948,9 @@ function buildCreatureSpriteUncached(sp,frame){
   const body=ellipse(12,16,6,5,C);
   pattern(body,bodyPattern);
   ellipse(12,18,4,3,bellyCol,{outline:false});
+  /* 後脚の大腿と趾: 折り畳んだ後脚の関節を出す */
+  ellipse(6,15,2,3,C.dark);ellipse(18,15,2,3,C.dark);
+  dot(4,20,ink);dot(6,20,ink);dot(18,20,ink);dot(20,20,ink);
   const [rx,ry]=H(7,5);
   ellipse(12,10,rx,ry,C);
   ellipse(8,6,3,3,C);ellipse(16,6,3,3,C);
@@ -2902,12 +2961,19 @@ function buildCreatureSpriteUncached(sp,frame){
  }
 
  else if(planId==='mollusk'){
-  const [rx,ry]=H(7,8);
-  const body=poly([[12-rx,20],[12-rx,12],[8,5],[16,5],[12+rx,12],[12+rx,20],
-   [17,18],[14,21],[10,18],[7,21]],C);
-  pattern(body,bodyPattern);
-  stalkEye(9,7,-2,-3);stalkEye(15,7,2,-3);
-  mouth(12,16,'smile',3);cheeks(12,15,5);
+  /* 横向きの軟体動物（ウミウシ／ナメクジ型）。平たい腹足の上に外套膜の
+     ドーム、頭部（右）に大小2対の触角。腹足で這う姿にする */
+  const foot=round(3,18,18,3,1,C.dark);
+  pattern(foot,'none');
+  const mantle=poly([[4,18],[5,12],[8,9],[13,8],[17,10],[19,14],[19,18]],C);
+  pattern(mantle,bodyPattern);
+  ellipse(13,11,3,2,C.light,{outline:false});
+  ellipse(19,14,3,4,C);
+  stalkEye(18,10,1,-4);stalkEye(20,10,2,-3);
+  antenna(19,15,2,2,false);
+  mouth(20,16,'smile',2);
+  line([[4,20],[20,20]],1,ink,{outline:false});
+  decorX=12;decorY=6;
  }else if(planId==='snail'){
   /* 横向き。殻は左、頭は右 */
   spiral(9,11,7,A);
@@ -2915,6 +2981,8 @@ function buildCreatureSpriteUncached(sp,frame){
   pattern(foot,bodyPattern==='stripes'?'stripes':'none');
   ellipse(17,14,4,5,C);
   stalkEye(15,10,-1,-5);stalkEye(18,10,1,-5);
+  antenna(17,15,2,2,false);
+  line([[5,20],[20,20]],1,C.dark,{outline:false});
   mouth(18,16,'smile',3);
   decorX=16;decorY=4;
  }else if(planId==='squid'){
@@ -2926,6 +2994,8 @@ function buildCreatureSpriteUncached(sp,frame){
   const [rx,ry]=H(6,8);
   const body=poly([[12,2],[12+rx,9],[17,18],[7,18],[12-rx,9]],C);
   pattern(body,bodyPattern);
+  dot(7,13,ink,2,2);dot(16,13,ink,2,2);dot(7,13,white);dot(16,13,white);
+  tri(11,17,2,3,A,'down');
   face(12,12,3,15,'o');
  }else if(planId==='crystal'){
   shard(5,14,4,11,A,-1);shard(19,14,4,11,A,1);
@@ -2948,17 +3018,23 @@ function buildCreatureSpriteUncached(sp,frame){
   sparkle(18,4,gold);
   face(12,13,3,16,'smile',.9);
  }else if(planId==='serpent'){
-  ellipse(12,18,8,3,C);
-  ellipse(12,15,6,3,A);
-  const coil=ellipse(12,18,5,2,C);
-  pattern(coil,bodyPattern==='spots'?'spots':'none');
-  line([[12,17],[11,11],[12,8]],4,C);
-  rect(11,10,2,6,cream,{outline:false,shade:false});
-  const [rx,ry]=H(5,4);
-  ellipse(12,7,rx,ry,C);
-  face(12,7,3,10,'smile',.9);
-  line([[12,11],[12,13]],1,pink,{outline:false});
-  dot(11,14,pink);dot(13,14,pink);
+  /* 横向きにうねるヘビ。S字にくねる胴（腹板つき）、先細りの尾（左）、
+     胴から連続する平たい頭（右）と二股の舌。とぐろ＋直立はやめる */
+  line([[8,18],[4,19],[2,17]],2,C);
+  const seg1=ellipse(7,16,4,3,C);
+  pattern(seg1,bodyPattern);
+  const seg2=ellipse(12,18,4,2,C.dark);
+  pattern(seg2,bodyPattern==='spots'?'spots':'none');
+  const seg3=ellipse(14,15,4,3,C);
+  pattern(seg3,bodyPattern);
+  rect(5,18,4,1,bellyCol,{outline:false,shade:false});
+  rect(11,19,4,1,bellyCol,{outline:false,shade:false});
+  for(let lx=6;lx<=15;lx+=3)dot(lx,14,C.dark);
+  poly([[15,13],[19,12],[22,14],[20,16],[16,16]],C);
+  eye(18,13,.8);dot(21,13,ink);
+  line([[22,14],[23,14]],1,pink,{outline:false});
+  dot(23,13,pink);dot(23,15,pink);
+  decorX=13;decorY=10;
  }else if(planId==='tsuchinoko'){
   /* 横向きの太く短い体。頭は右 */
   tri(2,14,5,4,C,'left');
@@ -2982,7 +3058,10 @@ function buildCreatureSpriteUncached(sp,frame){
   pattern(plates,'diamond');
   line([[11,8],[11,16]],1,A.dark,{outline:false});
   rect(3,18,16,2,C.dark);
+  line([[5,19],[17,19]],1,bellyCol,{outline:false});
+  if(planId!=='seaturtle'){dot(6,21,white);dot(8,21,white);dot(13,21,white);dot(15,21,white)}
   ellipse(20,13,2,3,C);
+  tri(21,14,2,2,C.light,'right',{outline:false,shade:false});
   eye(20,12,.8);mouth(21,15,'smile',2);
  }else if(planId==='bat'){
   const wingShape=(side)=>{
@@ -2990,6 +3069,10 @@ function buildCreatureSpriteUncached(sp,frame){
     [12+side*7,10],[12+side*7,15],[12+side*4,12],[12+side*3,16]],C);
   };
   wingShape(-1);wingShape(1);
+  line([[10,11],[5,7],[5,12]],1,C.dark,{outline:false});
+  line([[10,12],[6,14]],1,C.dark,{outline:false});
+  line([[14,11],[19,7],[19,12]],1,C.dark,{outline:false});
+  line([[14,12],[18,14]],1,C.dark,{outline:false});
   const body=ellipse(12,16,4,5,C);
   pattern(body,bodyPattern);
   ellipse(12,18,3,3,bellyCol,{outline:false});
@@ -3007,6 +3090,9 @@ function buildCreatureSpriteUncached(sp,frame){
   const head=poly([[12-rx,17],[6,9],[9,3],[15,3],[18,9],[12+rx,17],
    [16,15],[12,18],[8,15]],C);
   pattern(head,bodyPattern);
+  rect(5,11,3,2,ink,{outline:false,shade:false});dot(6,11,white);
+  rect(17,11,3,2,ink,{outline:false,shade:false});dot(18,11,white);
+  tri(18,15,3,2,A,'right');
   face(12,11,3,14,'o');
  }else if(planId==='seahorse'){
   /* 横向き。管状の口は右、尾は下で巻く */
@@ -3019,6 +3105,7 @@ function buildCreatureSpriteUncached(sp,frame){
   ellipse(14,7,4,4,C);
   rect(17,6,5,3,C);
   dot(21,6,ink,1,3);
+  fin(8,10,-1,.6,A);
   crestRow(13,5,3,A);
   eye(15,6);cheek(12,9);
   fin(16,13,1,.6,C);
@@ -3035,6 +3122,8 @@ function buildCreatureSpriteUncached(sp,frame){
   ellipse(12,10,rx,ry,C);
   eye(9,10,1.2);eye(15,10,1.2);
   dot(10,6,ink,2,2);dot(13,6,ink,2,2);
+  line([[10,13],[8,15]],1,C.dark);line([[14,13],[16,15]],1,C.dark);
+  dot(12,21,A.dark,2,1);
   mouth(12,14,'fang');cheeks(12,13,5);
  }else if(planId==='butterfly'){
   const wl=poly([[11,10],[4,4+flap],[3,11],[6,14],[4,19],[8,21],[11,16]],A);
@@ -3079,10 +3168,13 @@ function buildCreatureSpriteUncached(sp,frame){
   poly([[8,7],[10,5],[11,8]],C);poly([[16,7],[14,5],[13,8]],C);
   dot(9,8,ink,2,2);dot(14,8,ink,2,2);
   dot(10,13,ink);dot(11,14,ink);dot(12,14,ink);dot(13,14,ink);dot(14,13,ink);
+  line([[9,16],[10,17]],1,C.light,{outline:false});
+  line([[12,17],[12,18]],1,C.light,{outline:false});
+  line([[15,16],[14,17]],1,C.light,{outline:false});
  }else if(planId==='crab'){
   for(let i=0;i<3;i++){
    const y=14+i*2,o=i%2?step:-step;
-   line([[6,y],[3,y+2+o]],2,ink);line([[18,y],[20,y+2-o]],2,ink);
+   line([[6,y],[3,y-1],[2,y+2+o]],2,ink);line([[18,y],[21,y-1],[22,y+2-o]],2,ink);
   }
   claw(5,10,-1,1,C);claw(18,10,1,1,C);
   const [rx,ry]=H(8,6);
@@ -3102,7 +3194,10 @@ function buildCreatureSpriteUncached(sp,frame){
   ellipse(17,10,4,5,C);
   ellipse(15,10,3,4,C.dark);
   line([[20,11],[21,15],[19,18]],3,C);
+  dot(20,13,C.dark,2,1);dot(20,16,C.dark,2,1);
   dot(19,18,C.dark,2,1);
+  dot(6,21,white);dot(8,21,white);dot(13,21,white);dot(15,21,white);
+  ellipse(15,10,2,3,C.light,{outline:false});
   tri(18,13,2,3,white,'down',{outline:false,shade:false});
   eye(18,9,.8);
  }else if(planId==='tiger'){
@@ -3118,19 +3213,21 @@ function buildCreatureSpriteUncached(sp,frame){
    }
   });
  }else if(planId==='monkey'){
-  line([[8,18],[4,18],[3,13],[6,11]],2,C);
-  front({
-   headRx:6,headRy:6,headCy:9,bodyRx:5,bodyRy:4,bodyCy:17,eyeY:8,mouthY:12,
-   beforeHead:()=>{
-    ellipse(6,9,3,3,C);ellipse(18,9,3,3,C);
-    ellipse(6,9,1,1,pink,{outline:false,shade:false});
-    ellipse(18,9,1,1,pink,{outline:false,shade:false});
-   },
-   afterHead:()=>{
-    ellipse(12,10,5,4,cream,{outline:false});
-    ellipse(9,7,2,2,cream,{outline:false});ellipse(15,7,2,2,cream,{outline:false});
-   }
-  });
+  /* 横向き四足。長い尾は上へ巻き、長い腕と脚で歩く。
+     頭は胴と同じ高さで、顔の無毛部と耳を出す */
+  line([[6,13],[3,11],[3,7],[5,5]],2,C);
+  line([[9,16],[8,19],[9,21]],2,C.dark);
+  line([[14,16],[15,19],[14,21]],2,C.dark);
+  const monkBody=ellipse(11,13,6,4,C);
+  pattern(monkBody,bodyPattern);
+  ellipse(12,15,4,2,bellyCol,{outline:false});
+  line([[8,15],[6,18],[7,21]],2,C);
+  line([[15,15],[17,18],[16,21]],2,C);
+  ellipse(18,11,4,4,C);
+  ellipse(15,10,2,2,C);ellipse(15,10,1,1,pink,{outline:false,shade:false});
+  ellipse(19,13,3,2,cream,{outline:false});
+  eye(18,10,.9);dot(20,12,ink);mouth(19,14,'smile',2);
+  decorX=16;decorY=5;
  }else if(planId==='lion'){
   decorX=16;decorY=4;
   quad({
@@ -3153,7 +3250,9 @@ function buildCreatureSpriteUncached(sp,frame){
   rect(6,14,2,7,C);rect(11,14,2,7,C);
   dot(6,21,ink,2,1);dot(11,21,ink,2,1);
   poly([[12,11],[17,3],[19,4],[15,12]],C);
+  dot(13,9,A.dark);dot(14,7,A.dark);dot(15,5,A.dark);
   dot(15,8,A.base,2,2);dot(14,10,A.base,2,2);
+  dot(6,17,C.dark);dot(11,17,C.dark);dot(7,17,C.dark);dot(12,17,C.dark);
   rect(16,1,1,2,A.dark);rect(19,1,1,2,A.dark);
   dot(16,1,A.dark,2,1);dot(19,1,A.dark,2,1);
   ellipse(19,4,3,2,C);
@@ -3169,7 +3268,10 @@ function buildCreatureSpriteUncached(sp,frame){
   pattern(hipBody,'speckle');
   rect(6,16,3,4,C);rect(12,16,3,4,C);
   round(14,9,8,8,2,C);
+  line([[13,11],[13,16]],1,C.dark,{outline:false});
+  line([[6,10],[6,15]],1,C.dark,{outline:false});
   ellipse(15,8,2,2,C);dot(15,8,C.dark);
+  ellipse(17,7,1,1,C);
   eye(16,11,.8);
   dot(19,11,ink);dot(21,11,ink);
   line([[15,15],[21,15]],1,ink,{outline:false});
