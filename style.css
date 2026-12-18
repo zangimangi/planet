@@ -969,7 +969,7 @@ button.creatureBtn:focus-visible,button.orbitPlanet:focus-visible,button.areaNod
  .planetSide.focused .materialPick .grow span{font-size:10.5px}
 }
 
-/* v22 体型別バッジ（15/50/100種でレベルアップ）を1画面に収める */
+/* v22以降 体型別バッジ（15/50/100種でレベルアップ）を1画面に収める */
 .badgeGrid{gap:5px}
 .badgeItem{padding:3px 1px 3px;gap:0}
 .badgeIcon{width:34px;height:34px}
