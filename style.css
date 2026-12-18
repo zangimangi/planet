@@ -26,7 +26,7 @@ header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px
 .cardItem{background:#0b1626;border:2px solid #1d3a5f;padding:9px;box-shadow:3px 3px 0 #000;min-width:0}
 .cardItem canvas{width:100%;height:auto;display:block;background:#05070f;border:2px solid #2b4a73}
 .cardItem h3{margin:8px 0 4px;color:#fff;font-weight:normal;overflow-wrap:anywhere}
-.muted{color:#8aa5c4}.small{font-size:13px;line-height:1.55}.warn{color:#ffb347}.ok{color:#7dff8a}.rare{color:#ffe28a}.shiny{color:#ff9de2}
+.muted{color:#8aa5c4}.small{font-size:13px;line-height:1.55}.warn{color:#ffb347}.ok{color:#7dff8a}.rare{color:#ffe28a}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chip{border:2px solid #2b4a73;background:#0b1626;padding:4px 9px;box-shadow:2px 2px 0 #000}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
