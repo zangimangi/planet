@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v20 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v21 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -100,6 +100,85 @@ function planetVariantTypes(base){
  }));
 }
 const PLANET_TYPES=BASE_PLANET_TYPES.flatMap(b=>[b,...planetVariantTypes(b)]);
+
+/* 惑星の種類は96種を土台に、シードから無限に生成する。
+   生成した種類は、その惑星オブジェクトにだけ compact に持たせる。
+   未訪問の全種類を保存することはない。旧セーブの惑星は従来表示のまま。 */
+const KIND_MODIFIERS={
+ universal:['星明かりの','静寂の','潮騒の','虹色の','月影の','風渡る','光粒の','夢幻の','遠雷の','朝霧の','夕凪の','星屑の'],
+ forest:['霧深い','花咲く','夜光の','巨木の','苔むす','木漏れ日の','蔦絡む','泉湧く'],
+ desert:['夕焼けの','風紋の','星砂の','熱砂の','塩風の','岩陰の','乾いた','陽炎の'],
+ water:['澄んだ','泡立つ','深い青の','潮満ちる','波紋の','珊瑚色の','霧立つ','光る波の'],
+ rock:['柱状の','色づく岩の','洞窟の多い','風化した','黒曜石の','峡谷の','石塔の','地鳴りの'],
+ snow:['粉雪の','氷柱の','極夜の','白銀の','吹雪の','凍てつく','雪明かりの','氷晶の'],
+ float:['虹雲の','渦巻く','星屑の','雲海の','浮遊岩の','風層の','雷雲の','薄明の']
+};
+const KIND_FORMS=['環型','帯型','層型','相型','紋型','群型','域型','渦型','晶型','霧型'];
+const KIND_CLIMATES={
+ forest:['湿り気が多く穏やか','霧が濃く涼しい','木漏れ日が暖かい','雨上がりの香りが強い'],
+ desert:['乾いて風が強い','昼夜の寒暖差が大きい','熱い風が吹く','夜は急に冷え込む'],
+ water:['穏やかで湿り気が多い','潮風が強い','霧が水面を覆う','水温の変化が大きい'],
+ rock:['風が強く乾いている','昼は熱く夜は冷える','洞窟内は湿っている','静かで澄んでいる'],
+ snow:['寒く澄んでいる','粉雪が舞う','長い夜が続く','日差しで雪が輝く'],
+ float:['風の層が安定している','雲が厚く湿っている','上昇気流が強い','寒暖差が大きい']
+};
+const KIND_FOCUS={
+ forest:[['insect','butterfly','plant'],['beast','bird','spider'],['fungus','mollusk','amphibian'],['bat','ghost','serpent']],
+ desert:[['reptile','serpent','insect'],['beast','bird','spider'],['crustacean','crab','mech'],['plant','mollusk','ghost']],
+ water:[['fish','seahorse','turtle'],['octopus','jelly','mollusk'],['crab','crustacean','amphibian'],['bird','insect','plant']],
+ rock:[['reptile','spider','bat'],['crystal','mech','ghost'],['crustacean','mollusk','insect'],['beast','bird','serpent']],
+ snow:[['beast','bird','turtle'],['fish','amphibian','ghost'],['crystal','mech','insect'],['bat','spider','plant']],
+ float:[['jelly','bird','butterfly'],['crystal','ghost','mech'],['insect','bat','plant'],['beast','mollusk','spider']]
+};
+const KIND_ACCENTS=['#3fd8ff','#2fe8c8','#7dff8a','#ffe28a','#ffb347','#ff8ab0','#c792ff','#ffffff','#ff7a3d','#8ef6ff'];
+function planetKindFor(seed,type){
+ const g=rngFrom('planet-kind:'+seed+':'+type.id);
+ const modifier=g.pick((KIND_MODIFIERS[type.habitat]||[]).concat(KIND_MODIFIERS.universal));
+ const form=g.pick(KIND_FORMS);
+ const code=hashStr('kind-code:'+seed+':'+type.id).toString(36).toUpperCase().padStart(5,'0').slice(-5);
+ const shift=g.rf(.62,1.36),accentMix=g.pick(KIND_ACCENTS);
+ const pal={sky:shade(type.pal.sky,shift),
+  far:mixColor(shade(type.pal.far,shift),accentMix,g.rf(.04,.22)),
+  ground:mixColor(shade(type.pal.ground,shift),accentMix,g.rf(.02,.16)),
+  accent:mixColor(type.pal.accent,accentMix,g.rf(.25,.72))};
+ const focus=g.pick(KIND_FOCUS[type.habitat]||KIND_FOCUS.forest);
+ const focusNames=focus.map(id=>bodyPlanById(id).name.replace(/型$/,'')).join('・');
+ const areaPool=HABITAT_AREA_POOLS[type.habitat]||HABITAT_AREA_POOLS.forest;
+ const areaPrefixes=['静かな','光る','霧の','風の','星明かりの','深い','高い','古い','新しい','色づく',''];
+ const areas=g.shuffle(areaPool).slice(0,4).map((name,i)=>{
+  const prefix=i===0?'':g.pick(areaPrefixes);
+  return prefix&&!name.startsWith(prefix)?prefix+name:name;
+ });
+ return {
+  code,label:modifier+type.name+'・'+form+' '+code,
+  modifier,form,baseTypeId:type.id,
+  reqLevel:Math.min(8,type.reqLevel+(g.chance(.28)?1:0)),
+  climate:g.pick(KIND_CLIMATES[type.habitat]||KIND_CLIMATES.forest),
+  tendency:(type.tendency||'多様な生物が棲む')+'。特に'+focusNames+'型の生物が多く、'+
+   g.pick(['朝に活発になる','夜に姿を見せる','餌の香りに敏感','静かな場所を好む','群れで移動する','単独で暮らす','光に集まる','水辺や影に隠れる'])+'傾向がある',
+  focus:focus.slice(),
+  feature:g.pick(['地表の模様が場所ごとに変わる','空の色が時間で移ろう','遠くで未知の鳴き声がする','地面や水面が淡く光る','独特の香りが風に乗る','星空と地表の境界が曖昧に見える','小さな光が漂っている','静寂の中に微かな振動がある']),
+  pal,areas,
+  tempOffset:g.ri(-12,12),oxygenOffset:g.ri(-6,8),gravityOffset:Math.round(g.rf(-.25,.3)*10)/10,
+  humidityDelta:g.ri(-18,18),
+  visual:{variant:shift,pattern:g.pick(['continents','bands','craters','clouds','crystals','spots']),
+   cloud:g.rf(.02,.65),polar:g.chance(type.habitat==='snow'?.72:.32),
+   tilt:g.rf(-.45,.45),glow:g.chance(.38)}
+ };
+}
+function planetKind(planet){
+ if(!planet)return null;
+ if(planet.kind&&planet.kind.label)return planet.kind;
+ const type=typeById(planet.typeId);
+ return {code:'',label:type.name,modifier:'',form:'',baseTypeId:type.baseId||type.id,
+  reqLevel:type.reqLevel,climate:planet.climate||type.climate||'穏やか',
+  tendency:type.tendency||'',focus:[],feature:planet.feature||type.feature||'',
+  pal:type.pal,areas:(planet.areas||[]).map(a=>a.name),legacy:true};
+}
+function planetKindName(planet){const k=planetKind(planet);return k?k.label:typeById(planet.typeId).name}
+function planetReqLevel(planet){const k=planetKind(planet);return k?k.reqLevel:typeById(planet.typeId).reqLevel}
+function planetPalette(planet){const k=planetKind(planet);return (k&&k.pal)||typeById(planet.typeId).pal}
+
 const TYPE_BY_ID=new Map(PLANET_TYPES.map(t=>[t.id,t]));
 const typeById=id=>TYPE_BY_ID.get(id)||PLANET_TYPES[0];
 function shade(hex,f){const n=parseInt(hex.slice(1),16);const c=v=>clamp(Math.round(v*f),0,255);
@@ -111,17 +190,19 @@ function mixColor(a,b,t){const na=parseInt(a.slice(1),16),nb=parseInt(b.slice(1)
 function planetParams(planet){
  const g=rngFrom('params:'+planet.seed+':'+planet.typeId);
  const type=typeById(planet.typeId);
- const humidity=clamp((type.habitat==='water'?g.ri(70,98):type.habitat==='desert'?g.ri(2,25):g.ri(20,85))+(type.humidityDelta||0),0,99);
+ const kind=planetKind(planet);
+ const humidity=clamp((type.habitat==='water'?g.ri(70,98):type.habitat==='desert'?g.ri(2,25):g.ri(20,85))+(type.humidityDelta||0)+(kind.humidityDelta||0),0,99);
  return {
   humidity,
   atmosphere:g.pick(['澄んでいる','薄い霧','厚い雲','色づいた空','星が昼も見える','静電気を帯びる']),
   dayLength:Math.round(g.rf(9,38)*10)/10,
   moons:g.pick([0,1,1,1,2,2,3]),
   ring:g.chance(type.habitat==='float'?.45:.18),
-  tendency:type.tendency||{water:'水生の生物が多い',float:'浮遊する生物が多い',snow:'毛皮の生物が多い',forest:'森に棲む生物が多い',desert:'乾きに強い生物が多い',rock:'岩場に棲む生物が多い'}[type.habitat]||'',
-  skyDay:mixColor(type.pal.sky,'#7fb2d9',g.rf(.05,.4)),
-  skyNight:mixColor(type.pal.sky,'#02040c',g.rf(.35,.7)),
-  visual:{variant:g.rf(.78,1.28),pattern:(type.pattern&&g.chance(.65))?type.pattern:g.pick(['continents','bands','craters','clouds','crystals','spots']),
+  tendency:kind.tendency||type.tendency||{water:'水生の生物が多い',float:'浮遊する生物が多い',snow:'毛皮の生物が多い',forest:'森に棲む生物が多い',desert:'乾きに強い生物が多い',rock:'岩場に棲む生物が多い'}[type.habitat]||'',
+  skyDay:mixColor(planetPalette(planet).sky,'#7fb2d9',g.rf(.05,.4)),
+  skyNight:mixColor(planetPalette(planet).sky,'#02040c',g.rf(.35,.7)),
+  visual:kind.visual&&!kind.legacy?Object.assign({},kind.visual):
+   {variant:g.rf(.78,1.28),pattern:(type.pattern&&g.chance(.65))?type.pattern:g.pick(['continents','bands','craters','clouds','crystals','spots']),
    cloud:g.rf(.05,.5),polar:g.chance(.4),tilt:g.rf(-.35,.35),glow:g.chance(.3)}
  };
 }
@@ -130,17 +211,32 @@ const PERSONALITIES=['人懐こい','好奇心旺盛','のんびり','臆病','�
 const RARITIES=[['common','よくいる'],['uncommon','少し珍しい'],['rare','珍しい'],['legendary','幻の']];
 const NAME_A=['ルン','ポル','ミル','タリ','コロ','フィ','セラ','ノル','アミ','ユリ','ハル','モコ','ピコ','ララ','ソル','テト','クム','ニア','オル','ベル'];
 const NAME_B=['バナ','リス','モア','ティ','ポン','ラビ','セロ','ミミ','トル','ナギ','ホシ','ルカ','ペコ','サリ','ドリ','クジ','マロ','フィア','ノコ','レム'];
-const PLANET_A=['タリ','セロ','ミル','ノア','ルカ','フィア','オル','ベル','クム','ニア','ソル','テト','アミ','ユリ','ハル','モコ'];
-const PLANET_B=['ア','オス','イラ','ウン','エラ','イス','オラ','ウム','イア','エス'];
-function planetName(g){return g.pick(PLANET_A)+g.pick(PLANET_B)+'-'+g.ri(2,99)}
+const PLANET_A=['タリ','セロ','ミル','ノア','ルカ','フィア','オル','ベル','クム','ニア','ソル','テト','アミ','ユリ','ハル','モコ',
+ 'ルミ','セラ','ノル','アスト','ヴェラ','キア','リオ','エミ','サリ','トワ','ユナ','レム','イル','オーラ','ゼノ','ミオ',
+ 'カイ','ルナ','シル','エル','アリ','ノエ','ティア','ルイ','セイ','ハナ','コト','リク','アオ','ユキ','メイ','ソラ'];
+const PLANET_MID=['ナ','リ','ミ','ラ','フィ','セ','ル','ノ','ア','ユ','キ','モ','ティ','レ','サ','オ',''];
+const PLANET_B=['ア','オス','イラ','ウン','エラ','イス','オラ','ウム','イア','エス','イナ','オル','アム','イリス','エオ','ウラ','アリス','オニア'];
+/* 惑星名もシードからランダム生成する。生成済み・訪問済みの惑星名は保存値をそのまま使う。 */
+function planetName(g){
+ const base=g.pick(PLANET_A)+g.pick(PLANET_MID)+g.pick(PLANET_B);
+ const pattern=g.r();
+ if(pattern<.46)return base+'-'+g.ri(2,999);
+ if(pattern<.66)return base+' '+g.pick(['A','B','C','D','E','F','G','K','M','R','X'])+'-'+g.ri(2,99);
+ if(pattern<.82)return base;
+ if(pattern<.94)return base+'-'+g.ri(1000,9999);
+ return base+' '+g.pick(['I','II','III','IV','V','VI','VII','VIII','IX','X']);
+}
 function genPlanet(seed,typeId){
  const g=rngFrom('planet:'+seed);
  const type=typeId?typeById(typeId):g.pick(PLANET_TYPES);
- const p={id:'p'+hashStr(seed+':'+type.id).toString(36),seed:String(seed),typeId:type.id,name:planetName(g),
-  temp:g.ri(-30,45),oxygen:g.ri(5,38),gravity:Math.round(g.rf(.4,1.8)*10)/10,
-  climate:(type.climate&&g.chance(.78))?type.climate:g.pick(['穏やか','湿り気が多い','乾いている','風が強い','寒暖差が大きい','霧が多い']),
-  feature:(type.feature&&g.chance(.7))?type.feature:g.pick(['星空がよく見える','独特の香りがする','地面が淡く光る','遠くで鳴き声がする','色鮮やかな植物が多い','静かで落ち着く']),
-  areas:type.areas.map((name,i)=>({id:'a'+i,name,index:i}))};
+ const kind=planetKindFor(seed,type);
+ const p={id:'p'+hashStr(seed+':'+type.id).toString(36),seed:String(seed),typeId:type.id,kind,name:planetName(g),
+  temp:clamp(g.ri(-30,45)+kind.tempOffset,-45,60),
+  oxygen:clamp(g.ri(5,38)+kind.oxygenOffset,1,48),
+  gravity:Math.round(clamp(g.rf(.4,1.8)+kind.gravityOffset,.2,2.2)*10)/10,
+  climate:kind.climate,
+  feature:kind.feature,
+  areas:kind.areas.map((name,i)=>({id:'a'+i,name,index:i}))};
  Object.assign(p,planetParams(p));
  return p;
 }
@@ -185,12 +281,16 @@ function genSolarSystem(level,seed){
   if(list.some(x=>x.name===p.name))continue;
   list.push(p);
  }
- let accessible=list.filter(p=>typeById(p.typeId).reqLevel<=level).length;
+ let accessible=list.filter(p=>planetReqLevel(p)<=level).length;
  for(let i=0;accessible<2&&i<list.length;i++){
-  if(typeById(list[i].typeId).reqLevel>level){
+  if(planetReqLevel(list[i])>level){
    const easy=PLANET_TYPES.filter(t=>t.reqLevel<=level);
-   const np=genPlanet(seed+'-easy'+i,g.pick(easy).id);
-   list[i]=np;accessible++;
+   let np=null;
+   for(let k=0;k<80&&!np;k++){
+    const cand=genPlanet(seed+'-easy'+i+'-'+k,g.pick(easy).id);
+    if(planetReqLevel(cand)<=level&&!list.some((x,j)=>j!==i&&x.name===cand.name))np=cand;
+   }
+   if(np){list[i]=np;accessible++}
   }
  }
  assignOrbits(list,seed);
@@ -210,7 +310,7 @@ function canTravelTo(state,planet){
  if(!planet)return{ok:false,reason:'惑星が見つからない。'};
  if(state.currentPlanet&&state.currentPlanet.id===planet.id)return{ok:false,current:true,reason:'現在地'};
  if(state.visited&&state.visited[planet.id])return{ok:false,visited:true,reason:'訪問済み。一度離れた惑星には戻れない。'};
- const req=typeById(planet.typeId).reqLevel;
+ const req=planetReqLevel(planet);
  if(req>state.level)return{ok:false,locked:true,reqLevel:req,reason:'Lv '+req+'で解放される惑星'};
  return{ok:true};
 }
@@ -409,6 +509,7 @@ function bodyPlanWeights(env){
  if(/廃墟|磁|鉄|機械|塔/.test(area)){add('mech',14);add('crystal',8)}
  if(/月|夜|星|影|霧/.test(area)){add('bat',10);add('ghost',12);add('spider',6)}
  if(/砂|岩|石|谷/.test(area)){add('serpent',10);add('spider',6)}
+ if(Array.isArray(env.focus))env.focus.forEach((id,i)=>add(id,34-i*7));
  return w;
 }
 function pickBodyPlan(weights,g,slot){
@@ -523,8 +624,9 @@ const TRAP_DEFS=[
 function trapById(id){return TRAP_DEFS.find(t=>t.id===id)||TRAP_DEFS[0]}
 /* 相性: 通常の惑星では「相性の悪い罠」が1種、必要レベルの高い惑星
    （必要レベル5以上）では2種。
-   餌は素材を最大3つ組み合わせ、味への好みの合計が50以上で食いつく。
-   食いついても苦手な罠では捕まえられない。好みのヒントは表示しない。 */
+   餌は素材を最大3つ組み合わせ、味への好みの合計が50を超えると食いつく。
+   50ちょうどでは食いつかない。50を超えて食いついても、苦手な罠では
+   餌だけ食べられて捕まえられない。好みのヒントは表示しない。 */
 const PREFERENCE_STAGES=[
  {name:'とてもこのみ',score:70},{name:'このみ',score:40},{name:'ふつう',score:20},
  {name:'きらい',score:10},{name:'とてもきらい',score:-30}];
@@ -533,7 +635,7 @@ const BAIT_BITE_THRESHOLD=50;
 const HIGH_LEVEL_REQ=5;
 /* 味ごとの好みを段階で決める。既存データにも後付け生成する。
    旧仕様の main=とてもこのみ、sub=このみ、嫌いな味=とてもきらい を引き継ぎ、
-   残りの味はパターンで割り振る。どのパターンでも組み合わせ次第で50以上に届く。 */
+   残りの味はパターンで割り振る。どのパターンでも組み合わせ次第で50を超えられる。 */
 function ensureTastePreference(entity,pref,dislikedTrait){
  if(!entity||typeof entity!=='object')return null;
  const valid=entity.tastePreference&&BAIT_TRAITS.every(t=>
@@ -541,9 +643,9 @@ function ensureTastePreference(entity,pref,dislikedTrait){
  if(valid)return entity.tastePreference;
  const seedKey=entity.speciesId||entity.id||entity.speciesName||entity.name||'creature';
  const g=rngFrom('taste:'+seedKey);
- const patterns=[[70,40,20,10,-30],[70,20,10,10,-30],
-  [40,40,20,10,-30],[70,40,10,10,-30]];
- const scores=g.pick(patterns).slice();
+ const patterns=[[70,40,20,10,-30],[70,40,20,20,-30],[70,40,10,10,-30],
+  [70,40,20,10,10],[70,40,20,20,10],[40,40,20,10,-30]];
+ const scores=g.shuffle(g.pick(patterns).slice());
  const taste={};
  const take=score=>{const i=scores.indexOf(score);if(i>=0)scores.splice(i,1);return score};
  const main=pref&&BAIT_TRAITS.includes(pref.main)?pref.main:null;
@@ -554,7 +656,8 @@ function ensureTastePreference(entity,pref,dislikedTrait){
  if(sub)taste[sub]=take(scores.includes(40)?40:Math.max(...scores));
  if(disliked)taste[disliked]=take(-30);
  const rest=g.shuffle(BAIT_TRAITS.filter(t=>!(t in taste)));
- rest.forEach(t=>{taste[t]=scores.shift()});
+ const restScores=g.shuffle(scores);
+ rest.forEach(t=>{taste[t]=restScores.shift()});
  entity.tastePreference=taste;
  return taste;
 }
@@ -731,7 +834,7 @@ function trapTypes(level){
 function baitMatch(sp,bait){
  const compat=ensureCompatibility(sp);
  const score=baitScore(sp,bait);
- return {score,bites:score>=BAIT_BITE_THRESHOLD,
+ return {score,bites:score>BAIT_BITE_THRESHOLD,
   badTrap:compat.badTrap,badTraps:compat.badTraps||[compat.badTrap]};
 }
 function attemptTrap(state,planet,sp,baitId,trapId){
@@ -740,21 +843,61 @@ function attemptTrap(state,planet,sp,baitId,trapId){
  if(!bait)return{ok:false,reason:'餌を選ぼう。現地素材で作れる。'};
  const trap=trapTypes(state.level).find(t=>t.id===trapId)||trapTypes(state.level)[0];
  const match=baitMatch(sp,bait);
- /* 好みの合計50以上で食いつく。食いついても苦手な罠
-    （通常1種・高レベル惑星2種）では捕まえられない */
+ /* 好みの合計が50を超えると食いつく。50ちょうどでは寄ってこない。
+    食いついても苦手な罠（通常1種・高レベル惑星2種）では、
+    餌だけ食べられて捕まえられない */
  let outcome='capture';
  if(!match.bites)outcome='noBite';
  else if(match.badTraps.includes(trap.id))outcome='badTrap';
  if(outcome==='badTrap'){
-  /* 餌には寄ってきたが罠を警戒して逃げた。餌は食べられた */
+  /* 食いついたが、苦手な罠では餌だけ食べられて逃げた */
   baitState.baits=baitState.baits.filter(b=>b.id!==bait.id);
  }
  return {ok:true,outcome,match,bait,trap,
   reason:outcome==='capture'?'その生物が寄ってきて、'+trap.name+'にかかった。':
    outcome==='noBite'?'その生物は匂いを嗅いで離れた。餌は回収した。':
-   'その生物は餌に寄ってきたが、警戒して逃げた。'};
+   'その生物は餌だけ食べて、警戒して逃げた。'};
 }
 const COLORS=['#7dff8a','#3fd8ff','#ffb347','#ff8ab0','#c792ff','#ffe28a','#2fe8c8','#ff7a3d','#a8e063','#8ef6ff','#f4f1de','#e07a5f'];
+
+/* 生物の姿は22体型を土台に、シード由来のゲノムで無限に変える。
+   ゲノムは捕まえた生物と、その種の図鑑記録にだけ保存する。 */
+function hexToHsl(hex){
+ const n=parseInt(hex.slice(1),16),r=((n>>16)&255)/255,g=((n>>8)&255)/255,b=(n&255)/255;
+ const max=Math.max(r,g,b),min=Math.min(r,g,b);let h=0;const l=(max+min)/2;
+ if(max!==min){const d=max-min;
+  h=max===r?((g-b)/d+(g<b?6:0)):max===g?(b-r)/d+2:(r-g)/d+4;h*=60}
+ const s=max===min?0:(l>.5?(max-min)/(2-max-min):(max-min)/(max+min));
+ return {h,s,l};
+}
+function hslToHex(h,s,l){
+ h=((h%360)+360)%360;s=clamp(s,0,1);l=clamp(l,0,1);
+ const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+ let rgb=[0,0,0];
+ if(h<60)rgb=[c,x,0];else if(h<120)rgb=[x,c,0];else if(h<180)rgb=[0,c,x];
+ else if(h<240)rgb=[0,x,c];else if(h<300)rgb=[x,0,c];else rgb=[c,0,x];
+ return '#'+rgb.map(v=>clamp(Math.round((v+m)*255),0,255).toString(16).padStart(2,'0')).join('');
+}
+function shiftHue(hex,degrees,satScale,lightDelta){
+ const c=hexToHsl(hex);
+ return hslToHex(c.h+degrees,c.s*(satScale||1),c.l+(lightDelta||0));
+}
+function creatureGenome(g,def){
+ const decorPool=['none','horn','antenna','crest','fin','leaf','star','spikes','tuft','ring'];
+ return {
+  body:Math.round(g.rf(.82,1.2)*1000)/1000,
+  height:Math.round(g.rf(.82,1.2)*1000)/1000,
+  eye:Math.round(g.rf(.72,1.42)*1000)/1000,
+  pattern:Math.round(g.rf(.55,1.8)*1000)/1000,
+  pattern2:g.chance(.42)?g.pick(def.patterns.concat(['rings','checker','zigzag','heart','stars','speckle'])):null,
+  decor2:g.chance(.38)?g.pick(decorPool):null,
+  hue:Math.round(g.rf(-58,58)*10)/10,
+  accentHue:Math.round(g.rf(-90,90)*10)/10,
+  saturation:Math.round(g.rf(.72,1.3)*1000)/1000,
+  lightness:Math.round(g.rf(-.09,.09)*1000)/1000,
+  scale:Math.round(g.rf(.72,1.3)*1000)/1000
+ };
+}
 function genSpecies(planet,areaIndex,daypart,slot,event){
  const type=typeById(planet.typeId);
  const key=[planet.seed,planet.typeId,areaIndex,daypart,slot,event&&slot===2?event.id:''].join(':');
@@ -762,7 +905,8 @@ function genSpecies(planet,areaIndex,daypart,slot,event){
  const rarityRoll=g.r();
  const rarity=rarityRoll>.97?'legendary':rarityRoll>.88?'rare':rarityRoll>.62?'uncommon':'common';
  const areaName=(planet.areas&&planet.areas[areaIndex]&&planet.areas[areaIndex].name)||'';
- const weights=bodyPlanWeights({typeId:planet.typeId,habitat:type.habitat,room:type.room,areaName});
+ const kind=planetKind(planet);
+ const weights=bodyPlanWeights({typeId:planet.typeId,habitat:type.habitat,room:type.room,areaName,focus:kind.focus});
  if(event&&slot===2)event.plans.forEach(id=>{weights[id]=(weights[id]||0)+55});
  const plan=pickBodyPlan(weights,g,slot);
  const def=bodyPlanById(plan);
@@ -774,10 +918,14 @@ function genSpecies(planet,areaIndex,daypart,slot,event){
  g.pick(['none','spots','stripes','belly','stars','crescent','diamond','speckle']);
  g.pick(PERSONALITIES);g.pick(FOODS);g.pick(['小さい','中くらい','大きい']);
  const pg=rngFrom('plan:'+key+':'+plan);
- const color=pg.pick(def.colors);
- let accent=pg.pick(COLORS.concat(def.colors));if(accent===color)accent=pg.pick(COLORS);
+ const genome=creatureGenome(pg,def);
+ const baseColor=pg.pick(def.colors);
+ const color=shiftHue(baseColor,genome.hue,genome.saturation,genome.lightness);
+ let accentBase=pg.pick(COLORS.concat(def.colors));if(accentBase===baseColor)accentBase=pg.pick(COLORS);
+ const accent=shiftHue(accentBase,genome.accentHue,pg.rf(.8,1.25),pg.rf(-.06,.06));
  const parts=Object.assign(planParts(plan,pg),{eyes:pg.pick(def.eyes),pattern:pg.pick(def.patterns)});
  const personality=pg.chance(.78)?pg.pick(def.personalities):pg.pick(PERSONALITIES);
+ const temperament=pg.pick(PERSONALITIES.filter(x=>x!==personality));
  const favorite=pg.pick(def.foods);
  const size=pg.pick(def.sizes);
  const motion=pg.pick(def.motions);
@@ -789,8 +937,10 @@ function genSpecies(planet,areaIndex,daypart,slot,event){
  const mainTrait=areaTraits.includes(favTrait)&&pg.chance(.75)?favTrait:pg.pick(areaTraits);
  const subTrait=pg.pick(areaTraits.filter(t=>t!==mainTrait).concat(['甘い','香ばしい']).filter(t=>t!==mainTrait));
  const baitPreference={main:mainTrait,sub:subTrait};
- const trait=pg.chance(.72)?pg.pick(def.traits):pg.pick(['尾先が淡く光る','頬の模様が感情で色づく','驚くと一瞬だけ跳ねる',
+ const traitBase=pg.chance(.72)?pg.pick(def.traits):pg.pick(['尾先が淡く光る','頬の模様が感情で色づく','驚くと一瞬だけ跳ねる',
   '影を追いかける癖がある','新しい匂いを必ず確かめる','歩くたびに小さな足跡が光る']);
+ const traitExtra=pg.pick(['模様の濃さが個体ごとに違う','体の比率が少し変わっている','鳴き声の高さに個性がある','好みの場所をよく覚えている','周囲の色に合わせて少し色づく','眠る姿勢が決まっている']);
+ const trait=pg.chance(.55)?traitBase+'。'+traitExtra:traitBase;
  const habitatLine={water:'水の流れに身を任せ、浅瀬と深みを行き来する',float:'風の層を読み、雲の切れ間を漂う',
   snow:'雪に潜って体温を保ち、吹雪の日は巣で丸くなる',forest:'木陰と茂みを渡り歩き、葉の音で身を隠す',
   desert:'昼の熱を避け、岩陰と砂の中に潜む',rock:'岩の隙間を住処にし、高い場所から周囲を見回す'}[type.habitat]||'';
@@ -800,12 +950,12 @@ function genSpecies(planet,areaIndex,daypart,slot,event){
   'のんびり':'急ぐことがなく、よく昼寝をする','臆病':'物音に敏感で、すぐに身を隠す',
   '警戒心が強い':'距離を保ちながらじっと観察する','食いしん坊':'食べ物の匂いにすぐ反応する',
   '甘えん坊':'仲間のそばを離れたがらない','マイペース':'周囲に流されず自分のリズムで動く'}[personality]||'';
- const ecology=areaName+'に棲む'+def.name+'。'+adaptation+'。'+habitatLine+'。'+timeLine+'。'+persLine+'。好物は'+FOOD_NAME[favorite]+'。';
+ const ecology=areaName+'に棲む'+def.name+'。'+adaptation+'。'+habitatLine+'。'+timeLine+'。'+persLine+'。'+temperament+'な一面もある。好物は'+FOOD_NAME[favorite]+'。';
  const sp={id:'sp'+hashStr(key).toString(36),name:'未知の生物',unnamed:true,planetId:planet.id,planetName:planet.name,
   typeId:planet.typeId,areaIndex,daypart,bodyPlan:plan,bodyPlanName:def.name,adaptation,parts,color,accent,personality,favorite,size,rarity,
   rarityName:(RARITIES.find(r=>r[0]===rarity)||RARITIES[0])[1],ecology,habitat:type.habitat,room:type.room,
-  motion,voice,trait,baitPreference};
- ensureCompatibility(sp,type.reqLevel);
+  motion,voice,trait,baitPreference,genome,temperament,scale:genome.scale};
+ ensureCompatibility(sp,planetReqLevel(planet));
  return sp;
 }
 function speciesForArea(planet,areaIndex,daypart,event){
@@ -824,8 +974,8 @@ function makeIndividual(sp,opts){
   speciesId:sp.id,speciesName:opts.name||'未命名',name:opts.name||'未命名',shiny,
   color:shiny?shiftColor(sp.color):sp.color,accent:shiny?shiftColor(sp.accent):sp.accent,
   bodyPlan:sp.bodyPlan,bodyPlanName:sp.bodyPlanName,adaptation:sp.adaptation,parts:Object.assign({},sp.parts),personality:sp.personality,favorite:sp.favorite,size:sp.size,rarity:sp.rarity,rarityName:sp.rarityName,
-  ecology:sp.ecology,habitat:sp.habitat,room:sp.room,motion:sp.motion||'walk',voice:sp.voice||null,trait:sp.trait||'',baitPreference:sp.baitPreference||null,tastePreference:sp.tastePreference?Object.assign({},sp.tastePreference):null,captureCompatibility:sp.captureCompatibility?Object.assign({},sp.captureCompatibility):null,
-  scale:Math.round(g.rf(.78,1.3)*({'とても小さい':.72,'小さい':.88,'中くらい':1,'大きい':1.14,'とても大きい':1.3}[sp.size]||1)*100)/100,
+  ecology:sp.ecology,habitat:sp.habitat,room:sp.room,motion:sp.motion||'walk',voice:sp.voice||null,trait:sp.trait||'',temperament:sp.temperament||'',genome:sp.genome?Object.assign({},sp.genome):null,baitPreference:sp.baitPreference||null,tastePreference:sp.tastePreference?Object.assign({},sp.tastePreference):null,captureCompatibility:sp.captureCompatibility?Object.assign({},sp.captureCompatibility):null,
+  scale:Math.round(g.rf(.86,1.16)*(sp.scale||1)*({'とても小さい':.82,'小さい':.92,'中くらい':1,'大きい':1.08,'とても大きい':1.16}[sp.size]||1)*1000)/1000,
   planetName:opts.planetName||sp.planetName,areaName:opts.areaName||'',caughtAt:opts.caughtAt||new Date().toISOString().slice(0,10),
   perch:g.ri(0,2),ornament:g.pick(['plant','rock','lamp','none'])};
 }
@@ -873,14 +1023,96 @@ function xpToNextLevel(state){
 function cumulativeXpForLevel(level){
  let total=0;for(let lv=1;lv<level;lv++)total+=xpForLevel(lv);return total;
 }
+
+/* ---------- バッジ（勲章） ---------- */
+const BADGE_DEFS=[
+ {id:'planet-1',name:'初の着陸',metric:'planets',target:1,icon:'planet',color:'#3fd8ff'},
+ {id:'planet-5',name:'惑星巡り',metric:'planets',target:5,icon:'planet',color:'#2fe8c8'},
+ {id:'planet-10',name:'星の旅人',metric:'planets',target:10,icon:'planet',color:'#7dff8a'},
+ {id:'planet-25',name:'銀河の記録者',metric:'planets',target:25,icon:'planet',color:'#ffe28a'},
+ {id:'species-1',name:'初の命名',metric:'species',target:1,icon:'creature',color:'#ff8ab0'},
+ {id:'species-5',name:'収集家',metric:'species',target:5,icon:'creature',color:'#ffb347'},
+ {id:'species-10',name:'図鑑編纂者',metric:'species',target:10,icon:'creature',color:'#c792ff'},
+ {id:'species-25',name:'生命の守り手',metric:'species',target:25,icon:'creature',color:'#ffe28a'},
+ {id:'shiny-1',name:'色違い発見',metric:'shiny',target:1,icon:'sparkle',color:'#8ef6ff'},
+ {id:'shiny-3',name:'きらめき収集家',metric:'shiny',target:3,icon:'sparkle',color:'#ff9de2'},
+ {id:'system-3',name:'星系渡り',metric:'systems',target:3,icon:'orbit',color:'#7dffc8'},
+ {id:'system-10',name:'深宇宙探査',metric:'systems',target:10,icon:'orbit',color:'#ffe28a'}
+];
+const BADGE_METRIC_LABELS={planets:'訪れた惑星',species:'名前をつけた生物',
+ shiny:'色違いの種',systems:'訪れた星系'};
+function visitedPlanetCount(state){
+ const ids=new Set();
+ Object.keys(state.visited||{}).forEach(id=>{if(state.visited[id])ids.add(id)});
+ Object.keys(state.planetDex||{}).forEach(id=>ids.add(id));
+ return ids.size;
+}
+function shinySpeciesCount(state){
+ const ids=new Set();
+ Object.entries(state.speciesDex||{}).forEach(([id,e])=>{if(e&&e.shinySeen)ids.add(id)});
+ (state.creatures||[]).forEach(c=>{if(c&&c.shiny&&c.speciesId)ids.add(c.speciesId)});
+ return ids.size;
+}
+function visitedSystemNames(state){
+ const names=new Set((state.visitedSystems||[]).filter(Boolean));
+ Object.values(state.planetDex||{}).forEach(e=>{
+  if(e&&e.planet&&e.planet.systemName)names.add(e.planet.systemName);
+ });
+ if(state.currentPlanet&&state.currentPlanet.systemName)names.add(state.currentPlanet.systemName);
+ if(state.solarSystem&&state.solarSystem.star&&state.solarSystem.star.systemName)
+  names.add(state.solarSystem.star.systemName);
+ return [...names];
+}
+function badgeMetrics(state){
+ return {planets:visitedPlanetCount(state),
+  species:namedSpeciesDexEntries(state).length,
+  shiny:shinySpeciesCount(state),
+  systems:visitedSystemNames(state).length};
+}
+function ensureBadgeState(state){
+ if(!Array.isArray(state.badges))state.badges=[];
+ const valid=new Set(BADGE_DEFS.map(b=>b.id));
+ state.badges=[...new Set(state.badges.filter(id=>valid.has(id)))];
+ if(!Array.isArray(state.visitedSystems))state.visitedSystems=[];
+ state.visitedSystems=[...new Set(state.visitedSystems.filter(x=>typeof x==='string'&&x))];
+ visitedSystemNames(state).forEach(name=>{
+  if(!state.visitedSystems.includes(name))state.visitedSystems.push(name);
+ });
+ return state;
+}
+/* 条件を満たしたバッジを付与し、新しく得た分だけ返す。
+   既存データでは読み込み時に現在の記録から判定する。 */
+function syncBadges(state){
+ ensureBadgeState(state);
+ const metrics=badgeMetrics(state),earned=new Set(state.badges),fresh=[];
+ BADGE_DEFS.forEach(b=>{
+  if(metrics[b.metric]>=b.target&&!earned.has(b.id)){
+   earned.add(b.id);state.badges.push(b.id);fresh.push(b);
+  }
+ });
+ return fresh;
+}
+function badgeProgress(state){
+ ensureBadgeState(state);
+ const metrics=badgeMetrics(state),earned=new Set(state.badges);
+ return BADGE_DEFS.map(b=>Object.assign({},b,{
+  value:Math.min(metrics[b.metric],b.target),rawValue:metrics[b.metric],
+  earned:earned.has(b.id),
+  condition:BADGE_METRIC_LABELS[b.metric]+' '+b.target}));
+}
+function recordVisitedSystem(state,systemName){
+ ensureBadgeState(state);
+ if(systemName&&!state.visitedSystems.includes(systemName))
+  state.visitedSystems.push(systemName);
+}
 function defaultState(){
- return {v:20,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,
+ return {v:21,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=20;delete out.shipFilter;delete out.shipPlanet;
+ const out=Object.assign(d,s);out.v=21;delete out.shipFilter;delete out.shipPlanet;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -914,11 +1146,17 @@ function normalizeState(s){
  if(out.currentPlanet&&out.solarSystem&&out.solarSystem.planets.some(pl=>pl.id===out.currentPlanet.id)){
   out.currentPlanet.systemName=out.solarSystem.star.systemName;out.currentPlanet.starName=out.solarSystem.star.name;delete out.currentPlanet.sunCode;
  }
- Object.values(out.planetDex).forEach(e=>{if(e&&e.planet&&e.planet.systemName&&!/星系$/.test(e.planet.systemName)){delete e.planet.systemName;delete e.planet.starName}});
+ Object.values(out.planetDex).forEach(e=>{
+  if(!e)return;
+  delete e.encountered;
+  if(e.planet&&e.planet.systemName&&!/星系$/.test(e.planet.systemName)){delete e.planet.systemName;delete e.planet.starName}
+ });
  /* 旧セーブの生物・図鑑の種に体型を後付けする */
  out.creatures.forEach(c=>{ensureBodyPlan(c);if(c.name)c.speciesName=c.name});
- Object.values(out.speciesDex).forEach(e=>{
-  if(!e||!e.species)return;
+ Object.keys(out.speciesDex).forEach(id=>{
+  const e=out.speciesDex[id];
+  /* 保存するのは捕まえた生物だけ。遭遇しただけの種は残さない */
+  if(!e||!e.species||!e.caughtAt){delete out.speciesDex[id];return}
   ensureBodyPlan(e.species);
   const owned=out.creatures.find(c=>c.speciesId===e.species.id);
   const rawName=e.playerName||(owned&&owned.name);
@@ -932,6 +1170,8 @@ function normalizeState(s){
  out.eventCycle=Math.max(0,+s.eventCycle||0);
  ensureBaitState(out,out.currentPlanet||null);
  out.xp=Math.max(0,+s.xp||0);out.level=levelFromXp(out.xp).level;
+ /* 既存データでも、訪れた惑星・生物・色違い・星系の記録からバッジを判定する */
+ syncBadges(out);
  return out;
 }
 function gainXp(state,amount){
@@ -986,17 +1226,17 @@ function applyCapture(state,sp,individual,baitId){
 }
 function registerPlanet(state,planet){
  state.visited[planet.id]=true;
- if(!state.planetDex[planet.id])state.planetDex[planet.id]={planet,encountered:{},firstVisit:new Date().toISOString().slice(0,10)};
+ recordVisitedSystem(state,planet.systemName);
+ if(!state.planetDex[planet.id])state.planetDex[planet.id]={planet,firstVisit:new Date().toISOString().slice(0,10)};
  else state.planetDex[planet.id].planet=planet;
  return state.planetDex[planet.id];
 }
 function registerEncounter(state,planet,sp){
  ensureBodyPlan(sp);
- const e=registerPlanet(state,planet);
- e.encountered[sp.id]={name:sp.name,areaIndex:sp.areaIndex,daypart:sp.daypart};
+ registerPlanet(state,planet);
  const known=state.speciesDex[sp.id];
- if(known&&isPlayerNamed(known.playerName)){sp.name=known.playerName;sp.unnamed=false}
- if(!known)state.speciesDex[sp.id]={species:sp,seenAt:new Date().toISOString().slice(0,10),caughtAt:null,planetName:planet.name,areaName:'',shinySeen:false};
+ if(known&&known.caughtAt&&isPlayerNamed(known.playerName)){sp.name=known.playerName;sp.unnamed=false}
+ /* 遭遇しただけの生物は保存しない。捕まえた時にだけ図鑑へ入る */
 }
 function migrateV9(collection){
  const state=defaultState();state.migrated=true;
@@ -1022,9 +1262,10 @@ function migrateV9(collection){
   state.xp+=30;
  });
  state.level=levelFromXp(state.xp).level;
+ syncBadges(state);
  return state;
 }
-function exportState(state){return JSON.stringify({app:'PLANET',v:20,state},null,2)}
+function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:21,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -1040,8 +1281,9 @@ function drawStars(ctx,w,h,seed,n){
 }
 function drawPlanetArt(ctx,planet,w,h,opts){
  const pl=planetWithParams(planet),type=typeById(pl.typeId),v=pl.visual;
- const pal={sky:shade(type.pal.sky,v.variant),far:shade(type.pal.far,v.variant),
-  ground:shade(type.pal.ground,v.variant),accent:shade(type.pal.accent,Math.min(1.25,v.variant+.08))};
+ const kindPal=planetPalette(pl);
+ const pal={sky:shade(kindPal.sky,pl.kind?1:v.variant),far:shade(kindPal.far,pl.kind?1:v.variant),
+  ground:shade(kindPal.ground,pl.kind?1:v.variant),accent:shade(kindPal.accent,pl.kind?1:Math.min(1.25,v.variant+.08))};
  const g=rngFrom('art:'+pl.seed+pl.typeId);
  if(!(opts&&opts.transparent)){px(ctx,0,0,w,h,'#04070d');drawStars(ctx,w,h,pl.seed,60)}
  const cx=w/2,cy=h/2,r=Math.min(w,h)*((opts&&opts.radiusFactor)||.33),cell=Math.max(3,Math.round(r/15));
@@ -1093,7 +1335,7 @@ function drawPlanetArt(ctx,planet,w,h,opts){
 }
 function drawScene(ctx,planet,areaIndex,daypart,w,h,roomId,eventId){
  const type=roomId?null:typeById(planet.typeId);
- const pal=roomId?roomById(roomId):type.pal;
+ const pal=roomId?roomById(roomId):planetPalette(planet);
  const seed=roomId?('room:'+roomId):(planet.seed+':'+areaIndex);
  const g=rngFrom('scene:'+seed);
  const night=daypart==='night';
@@ -1181,14 +1423,14 @@ function drawEventOverlay(ctx,eventId,w,h,seed){
 function drawAreaMap(ctx,planet,areaIndex,daypart,w,h){
  const type=typeById(planet.typeId),pl=planetWithParams(planet);
  const g=rngFrom('areamapart:'+planet.seed+':'+planet.typeId);
- px(ctx,0,0,w,h,daypart==='night'?shade(pl.skyNight,.9):shade(type.pal.sky,.75));
+ px(ctx,0,0,w,h,daypart==='night'?shade(pl.skyNight,.9):shade(planetPalette(planet).sky,.75));
  /* 地表の地形 */
  for(let i=0;i<46;i++){
   const x=g.r()*w,y=g.r()*h,r=30+g.r()*110;
-  ctx.fillStyle=i%3?shade(type.pal.ground,.82+g.r()*.35):shade(type.pal.far,.9+g.r()*.3);
+  const kindPal=planetPalette(planet);ctx.fillStyle=i%3?shade(kindPal.ground,.82+g.r()*.35):shade(kindPal.far,.9+g.r()*.3);
   ctx.beginPath();ctx.ellipse(x,y,r,r*.42,g.r()*.8-.4,0,Math.PI*2);ctx.fill();
  }
- for(let i=0;i<260;i++)px(ctx,g.r()*w,g.r()*h,5,5,g.r()<.22?type.pal.accent:'rgba(0,0,0,.25)');
+ for(let i=0;i<260;i++)px(ctx,g.r()*w,g.r()*h,5,5,g.r()<.22?planetPalette(planet).accent:'rgba(0,0,0,.25)');
  /* 水系・道 */
  ctx.strokeStyle='rgba(120,220,255,.65)';ctx.lineWidth=7;ctx.beginPath();
  ctx.moveTo(-20,h*.82);
@@ -1202,7 +1444,7 @@ function drawAreaMap(ctx,planet,areaIndex,daypart,w,h){
  pos.forEach((pt,i)=>{
   const x=pt.x/100*w,y=pt.y/100*h;
   px(ctx,x-13,y-13,26,26,i===areaIndex?'#ffe28a':'#0b1626');
-  px(ctx,x-8,y-8,16,16,i===areaIndex?'#14532d':type.pal.accent);
+  px(ctx,x-8,y-8,16,16,i===areaIndex?'#14532d':planetPalette(planet).accent);
  });
  /* 方位と昼夜 */
  px(ctx,w-54,18,36,36,'rgba(5,11,24,.85)');
@@ -1260,7 +1502,8 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  opts=opts||{};ensureBodyPlan(sp);
  const parts=sp.parts||{},plan=sp.bodyPlan||'beast',color=sp.color||'#7dff8a',accent=sp.accent||'#ffe28a';
  const fr=frame||0,motion=sp.motion||bodyPlanById(plan).motions[0];
- const effScale=clamp(opts.scale||sp.scale||1,.72,1.08);
+ const genome=sp.genome||{};
+ const effScale=clamp(opts.scale||sp.scale||1,.62,1.18);
  const s=Math.min(w,h)*.9*effScale;
  let bob=Math.sin(fr/9)*s*.025,sway=0;
  if(motion==='hop')bob=-Math.abs(Math.sin(fr/7))*s*.09;
@@ -1287,11 +1530,12 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  /* 地面の影（泳ぐ・飛ぶ・漂う体型は薄く） */
  const airy=['fish','bird','jelly','crystal','bat','butterfly','ghost','mech','octopus','seahorse'].includes(plan)||motion==='fly';
  px(ctx,cx-s*.3,h*.9,s*.6,Math.max(4,s*.035),airy?'rgba(0,0,0,.16)':'rgba(0,0,0,.32)');
- const B=(x,y,bw,bh,col)=>px(ctx,cx+x*s,cy+y*s,Math.max(2,bw*s),Math.max(2,bh*s),col);
+ const gx=genome.body||1,gy=genome.height||1;
+ const B=(x,y,bw,bh,col)=>px(ctx,cx+x*gx*s,cy+y*gy*s,Math.max(2,bw*gx*s),Math.max(2,bh*gy*s),col);
  const P=(pts,col)=>{ctx.fillStyle=col;ctx.beginPath();pts.forEach((p,i)=>{
-  const x=cx+p[0]*s,y=cy+p[1]*s;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.fill()};
+  const x=cx+p[0]*gx*s,y=cy+p[1]*gy*s;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.fill()};
  const L=(pts,col,width)=>{ctx.strokeStyle=col;ctx.lineWidth=Math.max(2,(width||.035)*s);ctx.lineCap='square';
-  ctx.beginPath();pts.forEach((p,i)=>{const x=cx+p[0]*s,y=cy+p[1]*s;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()};
+  ctx.beginPath();pts.forEach((p,i)=>{const x=cx+p[0]*gx*s,y=cy+p[1]*gy*s;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()};
  const blob=(x,y,rx,ry,col)=>{
   const step=Math.max(3,s*.045);
   for(let yy=-ry;yy<ry;yy+=step/s){
@@ -1300,7 +1544,7 @@ function drawCreature(ctx,sp,frame,w,h,opts){
   }
  };
  const eye=(x,y,scale)=>{
-  const k=scale||1,blink=(fr%96)>90;
+  const k=(scale||1)*(genome.eye||1),blink=(fr%96)>90;
   if(blink||parts.eyes==='sleepy')B(x-.035*k,y,.07*k,.018,ink);
   else if(parts.eyes==='big'){B(x-.04*k,y-.055*k,.08*k,.11*k,ink);B(x-.018*k,y-.04*k,.028*k,.028*k,'#fff')}
   else if(parts.eyes==='star'){B(x-.045*k,y-.012,.09*k,.024,ink);B(x-.012,y-.045*k,.024,.09*k,ink)}
@@ -1308,26 +1552,28 @@ function drawCreature(ctx,sp,frame,w,h,opts){
   else if(parts.eyes==='triple'){B(x-.03*k,y-.02*k,.06*k,.08*k,ink);B(x-.012,y-.09*k,.024,.024,ink);B(x-.012,y-.035*k,.02,.02,'#fff')}
   else{B(x-.028*k,y-.045*k,.056*k,.09*k,ink);B(x-.01,y-.032*k,.02,.02,'#fff')}
  };
- const pattern=(x,y,rx,ry)=>{
-  const g=rngFrom('pattern:'+(sp.id||sp.name));
-  if(parts.pattern==='spots'){for(let i=0;i<7;i++){const a=g.r()*6.28,d=g.r()*.72;
+ const pattern=(x,y,rx,ry,patternName)=>{
+  const g=rngFrom('pattern:'+(sp.id||sp.name)+':'+(patternName||parts.pattern));
+  const pat=patternName||parts.pattern,density=genome.pattern||1;
+  if(pat==='spots'){for(let i=0;i<Math.round(7*density);i++){const a=g.r()*6.28,d=g.r()*.72;
    B(x+Math.cos(a)*rx*d-.025,y+Math.sin(a)*ry*d-.025,.05,.05,accent)}}
-  else if(parts.pattern==='stripes'){for(let i=-1;i<=1;i++)B(x+i*rx*.48-.022,y-ry*.82,.044,ry*1.64,accent)}
-  else if(parts.pattern==='belly')blob(x,y+ry*.42,rx*.58,ry*.48,cream);
-  else if(parts.pattern==='crescent'){blob(x,y,rx*.48,ry*.72,accent);blob(x+rx*.24,y,rx*.48,ry*.72,color)}
-  else if(parts.pattern==='diamond')P([[x,y-ry*.62],[x+rx*.42,y],[x,y+ry*.62],[x-rx*.42,y]],accent);
-  else if(parts.pattern==='speckle'){for(let i=0;i<24;i++){const a=g.r()*6.28,d=Math.sqrt(g.r())*.85;
+  else if(pat==='stripes'){const n=Math.max(2,Math.round(3*density));for(let i=0;i<n;i++)B(x+(i-(n-1)/2)*rx*.42-.022,y-ry*.82,.044,ry*1.64,accent)}
+  else if(pat==='belly')blob(x,y+ry*.42,rx*.58,ry*.48,cream);
+  else if(pat==='crescent'){blob(x,y,rx*.48,ry*.72,accent);blob(x+rx*.24,y,rx*.48,ry*.72,color)}
+  else if(pat==='diamond')P([[x,y-ry*.62],[x+rx*.42,y],[x,y+ry*.62],[x-rx*.42,y]],accent);
+  else if(pat==='speckle'){for(let i=0;i<Math.round(24*density);i++){const a=g.r()*6.28,d=Math.sqrt(g.r())*.85;
    B(x+Math.cos(a)*rx*d-.014,y+Math.sin(a)*ry*d-.014,.028,.028,accent)}}
-  else if(parts.pattern==='stars'){B(x-rx*.45,y-.015,.09,.03,accent);B(x-rx*.45+.03,y-.045,.03,.09,accent);
+  else if(pat==='stars'){B(x-rx*.45,y-.015,.09,.03,accent);B(x-rx*.45+.03,y-.045,.03,.09,accent);
    B(x+rx*.25,y+ry*.25,.07,.025,accent);B(x+rx*.25+.022,y+ry*.25-.035,.025,.07,accent)}
-  else if(parts.pattern==='rings'){for(let i=3;i>0;i--)blob(x,y,rx*.24*i,ry*.24*i,i%2?accent:color)}
-  else if(parts.pattern==='checker'){for(let i=0;i<4;i++)for(let j=0;j<3;j++)if((i+j)%2)
+  else if(pat==='rings'){for(let i=3;i>0;i--)blob(x,y,rx*.24*i,ry*.24*i,i%2?accent:color)}
+  else if(pat==='checker'){for(let i=0;i<4;i++)for(let j=0;j<3;j++)if((i+j)%2)
    B(x-rx*.7+i*rx*.38,y-ry*.55+j*ry*.42,rx*.34,ry*.38,accent)}
-  else if(parts.pattern==='zigzag'){for(let i=0;i<4;i++)
+  else if(pat==='zigzag'){for(let i=0;i<4;i++)
    P([[x-rx*.7+i*rx*.38,y+ry*.2],[x-rx*.5+i*rx*.38,y-ry*.25],[x-rx*.3+i*rx*.38,y+ry*.2]],accent)}
-  else if(parts.pattern==='heart'){blob(x-rx*.18,y-ry*.12,rx*.22,ry*.22,accent);
+  else if(pat==='heart'){blob(x-rx*.18,y-ry*.12,rx*.22,ry*.22,accent);
    blob(x+rx*.18,y-ry*.12,rx*.22,ry*.22,accent);
    P([[x-rx*.36,y-ry*.05],[x+rx*.36,y-ry*.05],[x,y+ry*.5]],accent)}
+  if(!patternName&&genome.pattern2&&genome.pattern2!==pat)pattern(x,y,rx*.82,ry*.82,genome.pattern2);
  };
  const cheek=(x,y)=>{B(x-.035,y,.07,.04,'rgba(255,138,176,.8)')};
  const step=Math.sin(fr/6)*.035,flap=Math.sin(fr/5)*.09;
@@ -1955,10 +2201,12 @@ function landOn(planet,first){
  ensureBaitState(state,planet);
  const isNew=!state.visited[planet.id];
  registerPlanet(state,planet);
+ const newBadges=syncBadges(state);
  screen='planet';modal=null;save();
  AudioSys.startBgm(planet);
- if(isNew)modal={kind:'landing',planet};
+ if(isNew)modal={kind:'landing',planet,newBadges};
  render();
+ if(!isNew&&newBadges.length)showModal({kind:'badges',badges:newBadges});
  return true;
 }
 function goAnotherSystem(){
@@ -1966,7 +2214,10 @@ function goAnotherSystem(){
  state.solarSystem=genSolarSystem(state.level,state.nearbySeed);
  state.nearby=state.solarSystem.planets;
  state.currentPlanet=null;state.areaIndex=0;selected=null;sceneCreatures=[];modal=null;clearBait(state);selectedMaterials=[];selectedBaitId=null;
+ recordVisitedSystem(state,state.solarSystem.star.systemName);
+ const newBadges=syncBadges(state);
  screen='universe';save();render();
+ if(newBadges.length)showModal({kind:'badges',badges:newBadges});
 }
 function visibleSpecies(){
  const p=currentPlanet();if(!p)return[];
@@ -1991,9 +2242,9 @@ function headerHtml(){
  '<div><div class="logoSmall">PLANET</div><span class="shipPlate">EXPLORER STATION / CONTROL</span></div></div>'+
  '<button class="shipStatusPanel" data-act="shipDetail" aria-label="レベルと船の詳細を見る">'+
  '<span class="sysCell"><span>レベル</span><b>Lv '+state.level+'</b></span>'+
- '<span class="sysCell"><span>XP</span><b>'+lv.into+' / '+lv.next+'</b></span>'+
+ '<span class="sysCell"><span>経験値</span><b>'+lv.into+' / '+lv.next+'</b></span>'+
  '<span class="sysCell"><span>船の生物</span><b>'+state.creatures.length+'匹</b></span>'+
- '<span class="sysCell"><span>部屋</span><b>'+esc(roomById(state.room).name)+'</b></span>'+
+ '<span class="sysCell"><span>訪れた惑星</span><b>'+visitedPlanetCount(state)+'</b></span>'+
  '<span class="shipXpBar" aria-hidden="true"><i style="width:'+Math.round(lv.into/lv.next*100)+'%"></i></span></button>'+
  '<button class="powerBtn" data-act="mute" aria-label="音の切り替え">'+(state.muted?'音 OFF':'音 ON')+'</button></header>';
 }
@@ -2002,7 +2253,7 @@ function sidePanelHtml(){
  let cells;
  if(p){const pl=planetWithParams(p),ev=currentEvent();
   cells=[['星系',p.systemName||system.star.systemName],['惑星',p.name],
-  ['種別',typeById(p.typeId).name],['エリア',p.areas[state.areaIndex].name],
+  ['種別',planetKindName(p)],['エリア',p.areas[state.areaIndex].name],
   ['気候',p.climate],['気温',p.temp+'℃'],['湿度',pl.humidity+'%'],
   ['重力',p.gravity+'G'],['酸素',p.oxygen+'%'],['大気',pl.atmosphere],
   ['時刻',(state.daypart==='day'?'昼':'夜')+'・1日'+pl.dayLength+'h'],
@@ -2055,15 +2306,15 @@ function titleHtml(){
 function universeHtml(){
  const system=ensureSystem(),star=system.star;
  const planets=solarLayout(system).map(({planet:p,index:i,x,y})=>{
-  const t=typeById(p.typeId),locked=t.reqLevel>state.level;
+  const t=typeById(p.typeId),req=planetReqLevel(p),locked=req>state.level;
   const isCurrent=state.currentPlanet&&state.currentPlanet.id===p.id;
   const visited=!isCurrent&&state.visited[p.id];
   const size=78+i*4;
   return '<button class="orbitPlanet'+(locked?' locked':'')+(isCurrent?' current':'')+(visited?' visited':'')+'"'+
   ' data-act="planetPreview" data-id="'+p.id+'" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%;--ps:'+size+'px"'+
-  ' aria-label="'+esc(p.name)+'（'+esc(t.name)+'）">'+
+  ' aria-label="'+esc(p.name)+'（'+esc(planetKindName(p))+'）">'+
   '<canvas class="orbitPlanetCv" width="160" height="160" data-planet="'+i+'"></canvas>'+
-  (locked?'<span class="lockBadge">Lv'+t.reqLevel+'</span>':'')+
+  (locked?'<span class="lockBadge">Lv'+req+'</span>':'')+
   (isCurrent?'<span class="hereBadge">現在地</span>':'')+
   '<span class="tag'+((y<50&&!isCurrent)?' tagUp':'')+(x<26?' tagLeft':x>74?' tagRight':'')+'">'+esc(p.name)+(visited?'・訪問済み':'')+'</span></button>';
  }).join('');
@@ -2100,7 +2351,7 @@ function planetPanelsHtml(p){
   '<button class="panelClose" data-act="deselectCreature" aria-label="生物の情報を閉じる">閉じる</button></div>'+
   '<div class="captureTop"><canvas class="bigCreature" id="selectedCv" width="300" height="300"></canvas>'+
   '<div class="rows"><div><span>珍しさ</span><b>'+esc(sp.rarityName)+'</b></div>'+
-  '<div><span>性格</span><b>'+esc(sp.personality)+'</b></div>'+
+  '<div><span>性格</span><b>'+esc(sp.personality+(sp.temperament?'・'+sp.temperament:''))+'</b></div>'+
   '<div><span>大きさ</span><b>'+esc(sp.size)+'</b></div></div></div>'+
   '<p class="small muted">'+esc(sp.ecology)+'</p>'+
   '<h3>罠を仕掛ける</h3>'+
@@ -2150,7 +2401,7 @@ function planetHtml(){
   '<button class="creatureBtn '+(selected===i?'selected':'')+'" data-act="selectCreature" data-i="'+i+'" style="left:'+sc.x+'%;top:'+sc.y+'%" aria-label="'+esc(sc.sp.bodyPlanName||'生物')+(sc.shiny?'（色違い）':'')+'">'+
   '<canvas class="sceneCreature" width="128" height="128" data-i="'+i+'"></canvas></button>').join('');
  return '<div class="planetLayout"><section class="panel planetHero"><div class="planetHeroHead"><h2>'+esc(p.name)+'</h2>'+
- '<span class="muted">'+esc(typeById(p.typeId).name)+(p.systemName?' ／ '+esc(p.systemName):'')+'</span>'+
+ '<span class="muted">'+esc(planetKindName(p))+(p.systemName?' ／ '+esc(p.systemName):'')+'</span>'+
  (ev?'<span class="eventChip">'+esc(ev.name)+'</span>':'')+
  '<span class="heroActions"><button data-act="daypart">'+(state.daypart==='day'?'夜にする':'朝にする')+'</button>'+
  '<button data-act="planetInfo">惑星情報</button></span></div>'+
@@ -2218,7 +2469,7 @@ function dexHtml(){
  return tabs+'<div class="grid">'+entries.map(e=>{
   const p=e.planet,t=typeById(p.typeId);
   return '<div class="cardItem"><canvas class="dexPlanet" width="360" height="260" data-pid="'+p.id+'"></canvas>'+
-  '<h3>'+esc(p.name)+'</h3><div class="small muted">'+(p.systemName?esc(p.systemName)+' ／ ':'')+esc(t.name)+' ／ '+esc(p.climate)+' ／ '+p.temp+'℃</div>'+
+  '<h3>'+esc(p.name)+'</h3><div class="small muted">'+(p.systemName?esc(p.systemName)+' ／ ':'')+esc(planetKindName(p))+' ／ '+esc(p.climate)+' ／ '+p.temp+'℃</div>'+
   '<div class="chips"><span class="chip">'+p.temp+'℃</span><span class="chip">湿度 '+planetWithParams(p).humidity+'%</span>'+
   '<span class="chip">重力 '+p.gravity+'G</span><span class="chip">衛星 '+planetWithParams(p).moons+'</span></div>'+
   '<div class="small">'+esc(t.desc)+'</div>'+  '</div>';
@@ -2242,16 +2493,46 @@ function planetModalActions(m,p,t){
  if(check.ok)main='<button class="primary" data-act="travelSystem" data-id="'+p.id+'">この惑星へ行く</button>';
  else if(check.current)main='<button class="primary" data-act="closeModal">現在地（探索に戻る）</button>';
  else main='<button disabled>'+esc(check.reason)+'</button>';
- return '<div class="rows"><div><span>必要レベル</span><b>'+t.reqLevel+(check.locked?'（未到達）':'')+'</b></div>'+
+ return '<div class="rows"><div><span>必要レベル</span><b>'+planetReqLevel(p)+(check.locked?'（未到達）':'')+'</b></div>'+
  '<div><span>軌道</span><b>内側から '+(p.distance||((p.orbitIndex||0)+1))+' 番目</b></div></div>'+
  '<div class="actions">'+main+'<button data-act="closeModal">閉じる</button></div>';
+}
+
+function badgeIconHtml(b,earned){
+ const main=earned?b.color:'#334155',dark=earned?'#8a5a12':'#1e293b',
+  light=earned?'#fff3c4':'#64748b',ribbon=earned?'#315f9e':'#263449',
+  ribbon2=earned?'#7c2d4e':'#1c2738';
+ let emblem='';
+ if(b.icon==='planet')emblem='<rect x="17" y="13" width="14" height="4" fill="'+dark+'"/><rect x="14" y="17" width="20" height="12" fill="'+main+'"/><rect x="17" y="29" width="14" height="4" fill="'+dark+'"/><rect x="10" y="24" width="28" height="3" fill="'+light+'"/><rect x="20" y="19" width="5" height="5" fill="'+light+'"/>';
+ else if(b.icon==='creature')emblem='<rect x="15" y="11" width="4" height="7" fill="'+dark+'"/><rect x="29" y="11" width="4" height="7" fill="'+dark+'"/><rect x="14" y="16" width="20" height="16" fill="'+main+'"/><rect x="18" y="21" width="4" height="5" fill="#07101f"/><rect x="27" y="21" width="4" height="5" fill="#07101f"/><rect x="21" y="28" width="7" height="3" fill="'+light+'"/>';
+ else if(b.icon==='sparkle')emblem='<rect x="21" y="10" width="6" height="26" fill="'+main+'"/><rect x="11" y="20" width="26" height="6" fill="'+main+'"/><rect x="18" y="17" width="12" height="12" fill="'+light+'"/><rect x="34" y="11" width="4" height="4" fill="'+light+'"/><rect x="10" y="32" width="4" height="4" fill="'+light+'"/>';
+ else emblem='<rect x="19" y="18" width="10" height="10" fill="'+main+'"/><rect x="10" y="14" width="5" height="4" fill="'+light+'"/><rect x="33" y="28" width="5" height="4" fill="'+light+'"/><rect x="13" y="30" width="22" height="3" fill="'+dark+'"/><rect x="13" y="13" width="22" height="3" fill="'+dark+'"/><rect x="10" y="16" width="3" height="14" fill="'+dark+'"/><rect x="35" y="16" width="3" height="14" fill="'+dark+'"/>';
+ return '<svg class="badgeIcon" viewBox="0 0 48 48" shape-rendering="crispEdges" aria-hidden="true">'+
+ '<polygon points="15,2 22,2 24,14 17,14" fill="'+ribbon+'"/><polygon points="26,2 33,2 31,14 24,14" fill="'+ribbon2+'"/>'+
+ '<rect x="15" y="8" width="18" height="4" fill="'+dark+'"/><rect x="11" y="12" width="26" height="4" fill="'+dark+'"/>'+
+ '<rect x="8" y="16" width="32" height="20" fill="'+dark+'"/><rect x="11" y="36" width="26" height="4" fill="'+dark+'"/>'+
+ '<rect x="15" y="40" width="18" height="4" fill="'+dark+'"/><rect x="11" y="14" width="26" height="24" fill="'+(earned?'#172a42':'#0b1626')+'"/>'+
+ emblem+'</svg>';
+}
+function badgeAwardHtml(badges){
+ if(!badges||!badges.length)return'';
+ return '<div class="badgeAward"><h3>バッジ獲得</h3><div class="badgeAwardList">'+
+ badges.map(b=>'<span>'+badgeIconHtml(b,true)+'<b>'+esc(b.name)+'</b></span>').join('')+'</div></div>';
+}
+function badgeGridHtml(){
+ const list=badgeProgress(state),earned=list.filter(b=>b.earned).length;
+ return '<div class="badgeSection"><div class="badgeHead"><h3>バッジ</h3><span>'+earned+' / '+list.length+'</span></div>'+
+ '<div class="badgeGrid">'+list.map(b=>
+  '<div class="badgeItem'+(b.earned?' earned':' locked')+'" title="'+esc(b.condition)+'">'+
+  badgeIconHtml(b,b.earned)+'<b>'+esc(b.name)+'</b><span>'+b.value+' / '+b.target+'</span></div>').join('')+
+ '</div></div>';
 }
 function modalHtml(){
  const m=modal;if(!m)return'';
  if(m.kind==='landing'||m.kind==='planetInfo'||m.kind==='planetPreview'){
   const p=m.planet,t=typeById(p.typeId);
   return '<div class="modal"><div class="modalCard planetModalCard '+m.kind+'Card'+(m.kind==='planetPreview'?' planetPreviewCard':'')+'"><canvas id="landingCv" width="560" height="380"></canvas>'+
-  '<h2>'+esc(p.name)+'</h2><div class="muted">'+esc(t.name)+'</div>'+
+  '<h2>'+esc(p.name)+'</h2><div class="muted">'+esc(planetKindName(p))+'</div>'+
   '<div class="rows">'+(p.systemName?'<div><span>星系</span><b>'+esc(p.systemName)+(p.starName?'（'+esc(p.starName)+'）':'')+'</b></div>':'')+
   '<div><span>気候</span><b>'+esc(p.climate)+'</b></div>'+
   '<div><span>気温</span><b>'+p.temp+'℃</b></div><div><span>酸素</span><b>'+p.oxygen+'%</b></div>'+
@@ -2262,7 +2543,7 @@ function modalHtml(){
   '<div><span>生物の傾向</span><b>'+esc(planetWithParams(p).tendency)+'</b></div>'+
   '<div><span>エリア</span><b>'+p.areas.map(a=>esc(a.name)).join('・')+'</b></div>'+
   '<div><span>特徴</span><b>'+esc(p.feature)+'</b></div></div>'+
-  '<p class="small">'+esc(t.desc)+'</p>'+planetModalActions(m,p,t)+'</div></div>';
+  '<p class="small">'+esc(t.desc)+'</p>'+badgeAwardHtml(m.newBadges)+planetModalActions(m,p,t)+'</div></div>';
  }
  if(m.kind==='name'){
   return '<div class="modal"><div class="modalCard nameModalCard"><canvas id="nameCv" width="320" height="320"></canvas>'+
@@ -2281,7 +2562,7 @@ function modalHtml(){
   return '<div class="modal"><div class="modalCard levelModalCard"><h2>レベル '+state.level+'</h2>'+
   '<div class="rows unlockRows">'+rows+'</div>'+
   (next?'<p class="small muted">次は Lv '+next.level+'：'+esc(unlockLabels(next).join('、'))+'</p>'
-       :'<p class="small muted">惑星と部屋は全て解放された。</p>')+
+       :'<p class="small muted">惑星と部屋は全て解放された。</p>')+badgeAwardHtml(m.newBadges)+
   '<div class="actions"><button class="primary" data-act="closeModal">つづける</button></div></div></div>';
  }
  if(m.kind==='trap'){
@@ -2291,28 +2572,37 @@ function modalHtml(){
  }
  if(m.kind==='trapResult'){
   return '<div class="modal"><div class="modalCard trapResultCard"><canvas id="trapCv" width="640" height="400"></canvas>'+
-  '<h2>'+(m.outcome==='badTrap'?'警戒して逃げた':m.outcome==='noBite'?'寄ってこなかった':'反応なし')+'</h2><p>'+esc(m.reason)+'</p>'+
+  '<h2>'+(m.outcome==='badTrap'?'餌だけ食べられて逃げた':m.outcome==='noBite'?'寄ってこなかった':'反応なし')+'</h2><p>'+esc(m.reason)+'</p>'+
   '<div class="actions"><button class="primary" data-act="closeModal">つづける</button></div></div></div>';
  }
  if(m.kind==='shipDetail'){
   const lv=levelFromXp(state.xp),next=nextUnlock(state.level),xpLeft=xpToNextLevel(state);
-  const p=currentPlanet(),system=ensureSystem();
-  const unlockedRooms=ROOMS.filter(r=>r.level<=state.level).length;
+  const metrics=badgeMetrics(state);
   const shinyCount=state.creatures.filter(c=>c.shiny).length;
-  return '<div class="modal"><div class="modalCard shipDetailCard"><h2>探索者と船</h2>'+
-  '<div class="rows"><div><span>レベル</span><b>Lv '+state.level+'</b></div>'+
-  '<div><span>XP</span><b>'+lv.into+' / '+lv.next+'（合計 '+state.xp+'）</b></div>'+
-  '<div><span>生物図鑑</span><b>'+namedSpeciesDexEntries(state).length+'種</b></div>'+
-  '<div><span>惑星図鑑</span><b>'+Object.keys(state.planetDex).length+'惑星</b></div>'+
-  '<div><span>船の生物</span><b>'+state.creatures.length+'匹'+(shinyCount?'（色違い '+shinyCount+'匹）':'')+'</b></div>'+
-  '<div><span>部屋</span><b>'+esc(roomById(state.room).name)+' ／ 解放 '+unlockedRooms+' / '+ROOMS.length+'</b></div>'+
-  '<div><span>現在地</span><b>'+(p?esc(p.name)+'（'+esc(p.systemName||system.star.systemName)+'）':esc(system.star.systemName))+'</b></div>'+
-  (next?'<div><span>次の解放</span><b>Lv '+next.level+'（あと '+xpLeft+' XP）</b></div>'+
+  const nextRows=next?
+   '<div><span>次のレベル</span><b>Lv '+next.level+'（あと '+xpLeft+' XP）</b></div>'+
    (next.planets.length?'<div><span>行ける惑星</span><b>'+esc(unlockPlanetSummary(next))+'</b></div>':'')+
    (next.rooms.length?'<div><span>船の部屋</span><b>'+next.rooms.map(r=>esc(r.name)).join('・')+'</b></div>':'')+
    (next.traps.length?'<div><span>罠</span><b>'+next.traps.map(t=>esc(t.name)).join('・')+'</b></div>':'')
-       :'<div><span>解放</span><b class="ok">惑星と部屋は全解放</b></div>')+
-  '</div><div class="actions"><button class="primary" data-act="closeModal">閉じる</button></div></div></div>';
+   :'<div><span>次のレベル</span><b class="ok">惑星と部屋は全解放</b></div>';
+  return '<div class="modal"><div class="modalCard shipDetailCard"><h2>探索者と船</h2>'+
+  '<div class="rows shipSummaryRows"><div><span>レベル</span><b>Lv '+state.level+'</b></div>'+
+  '<div><span>経験値</span><b>'+lv.into+' / '+lv.next+'（合計 '+state.xp+'）</b></div>'+
+  '<div><span>生物図鑑</span><b>'+metrics.species+'種</b></div>'+
+  '<div><span>惑星図鑑</span><b>'+Object.keys(state.planetDex).length+'惑星</b></div>'+
+  '<div><span>船の生物</span><b>'+state.creatures.length+'匹'+(shinyCount?'（色違い '+shinyCount+'匹）':'')+'</b></div>'+
+  '<div><span>訪れた惑星</span><b>'+metrics.planets+'</b></div>'+
+  '<div><span>訪れた星系</span><b>'+metrics.systems+'</b></div>'+
+  '<div><span>色違いの種</span><b>'+metrics.shiny+'</b></div></div>'+
+  '<div class="nextUnlockBox"><h3>次のレベルで得られるもの</h3><div class="rows nextUnlockRows">'+nextRows+'</div></div>'+
+  badgeGridHtml()+
+  '<div class="actions"><button class="primary" data-act="closeModal">閉じる</button></div></div></div>';
+ }
+ if(m.kind==='badges'){
+  return '<div class="modal"><div class="modalCard badgeModalCard"><h2>バッジ獲得</h2>'+
+  '<div class="badgeAwardList large">'+(m.badges||[]).map(b=>
+   '<span>'+badgeIconHtml(b,true)+'<b>'+esc(b.name)+'</b><small>'+esc(BADGE_METRIC_LABELS[b.metric])+' '+b.target+'</small></span>').join('')+'</div>'+
+  '<div class="actions"><button class="primary" data-act="closeModal">つづける</button></div></div></div>';
  }
  if(m.kind==='creature'){
   const c=state.creatures.find(x=>x.id===m.id);if(!c)return'';
@@ -2320,7 +2610,7 @@ function modalHtml(){
   return '<div class="modal"><div class="modalCard creatureCard"><canvas id="cardCv" width="640" height="440"></canvas>'+
   '<h2>'+esc(c.name)+(c.shiny?' <span class="shiny">色違い</span>':'')+'</h2><div class="muted">'+esc(c.bodyPlanName||'')+' ／ '+esc(c.rarityName)+'</div>'+
   '<div class="rows"><div><span>体型</span><b>'+esc(c.bodyPlanName||bodyPlanById(c.bodyPlan).name)+'</b></div>'+
-  '<div><span>性格</span><b>'+esc(c.personality)+'</b></div>'+
+  '<div><span>性格</span><b>'+esc(c.personality+(c.temperament?'・'+c.temperament:''))+'</b></div>'+
   '<div><span>好物</span><b>'+FOOD_NAME[c.favorite]+'</b></div>'+
   '<div><span>大きさ</span><b>'+esc(c.size)+'（個体差 '+Math.round((c.scale||1)*100)+'%）</b></div>'+
   (c.trait?'<div><span>特徴</span><b>'+esc(c.trait)+'</b></div>':'')+
@@ -2377,7 +2667,7 @@ function drawTrapScene(ctx,m,frame,w,h){
  const status=document.getElementById('trapStatus');
  if(status)status.textContent=m.outcome==='noBite'?(elapsed<.5?'様子を見ている…':'匂いを嗅いで離れた…'):
   elapsed<.45?'匂いに気づいた':
-  m.outcome==='badTrap'&&elapsed>.8?'罠を警戒して逃げた…':'寄ってくる…';
+  m.outcome==='badTrap'&&elapsed>.8?'餌だけ食べて逃げた…':'寄ってくる…';
 }
 function drawCardScene(ctx,c,frame,w,h){
  ensureBodyPlan(c);
@@ -2642,10 +2932,12 @@ function confirmName(){
  const input=document.getElementById('nameInput');
  modal.individual.name=(input&&input.value.trim().slice(0,16))||'未命名';
  const result=applyCapture(state,modal.sp,modal.individual,modal.method);
+ const newBadges=result.ok?syncBadges(state):[];
  const idx=modal.sceneIndex;modal=null;selected=null;
  if(result.ok)sceneCreatures.splice(idx,1);
  save();render();
- if(result.levelUp){AudioSys.sfx('level');showModal({kind:'level',unlocked:result.unlocked,unlockDetails:result.unlockDetails})}
+ if(result.levelUp){AudioSys.sfx('level');showModal({kind:'level',unlocked:result.unlocked,unlockDetails:result.unlockDetails,newBadges})}
+ else if(newBadges.length){AudioSys.sfx('level');showModal({kind:'badges',badges:newBadges})}
  else toast(result.ok?(result.note+' XP +'+result.xp):result.reason);
 }
 function bind(root){
@@ -2708,7 +3000,10 @@ function bind(root){
      else{const dex=state.speciesDex[c.speciesId];
       if(dex){delete dex.playerName;if(dex.species){dex.species.name='未知の生物';delete dex.species.playerName;dex.species.unnamed=true}}}
      c.room=document.getElementById('roomSelect').value;c.perch=+document.getElementById('perchSelect').value;state.room=c.room;}
-    modal=null;screen='ship';save();render();toast('保存した。')}
+    const newBadges=syncBadges(state);
+    modal=null;screen='ship';save();render();
+    if(newBadges.length){AudioSys.sfx('level');showModal({kind:'badges',badges:newBadges})}
+    else toast('保存した。')}
    else if(act==='release'){state.creatures=state.creatures.filter(x=>x.id!==el.dataset.id);modal=null;save();render();toast('惑星へ帰した。')}
    else if(act==='shareCreature'){const c=state.creatures.find(x=>x.id===el.dataset.id);if(c)shareCreatureImage(c)}
    else if(act==='shareDex'){const c=state.creatures[0];if(c)shareCreatureImage(c);else toast('共有できる生物がまだいない。')}
@@ -2732,10 +3027,10 @@ function bind(root){
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=20')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=21')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
  module.exports={PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,
- registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor,planetParams,planetWithParams,typeById};
+ registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_METRIC_LABELS,badgeMetrics,badgeProgress,syncBadges,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName};
 }
