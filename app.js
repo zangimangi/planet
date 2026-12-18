@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v26 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v27 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1154,13 +1154,13 @@ function recordVisitedSystem(state,systemName){
   state.visitedSystems.push(systemName);
 }
 function defaultState(){
- return {v:26,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
+ return {v:27,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=26;delete out.shipFilter;delete out.shipPlanet;
+ const out=Object.assign(d,s);out.v=27;delete out.shipFilter;delete out.shipPlanet;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -1313,7 +1313,7 @@ function migrateV9(collection){
  syncBadges(state);
  return state;
 }
-function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:26,state},null,2)}
+function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:27,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -2356,11 +2356,10 @@ function headerHtml(){
  '<span class="sysCell"><span>訪れた惑星</span><b>'+visitedPlanetCount(state)+'</b></span>'+
  '<span class="shipXpBar" aria-hidden="true"><i style="width:'+Math.round(lv.into/lv.next*100)+'%"></i></span></button></header>';
 }
-function logHtml(){
- const labels={universe:'宇宙マップ',planet:'惑星探索',ship:'船内区画',dex:'図鑑記録',settings:'システム設定'};
- const p=currentPlanet(),ev=p?currentEvent():null;
- const log=toastMsg||(ev?('環境変化: '+ev.name+' — '+ev.desc):p?('探索中: '+p.name+' / '+p.areas[state.areaIndex].name+' / '+(state.daypart==='day'?'昼':'夜')):'航行中: '+ensureSystem().star.systemName);
- return '<div class="systemLog"><span>LOG</span><b>'+esc(labels[screen]||screen)+'</b><p>'+esc(log)+'<i class="cursorBlock" aria-hidden="true"></i></p></div>';
+function earthMessageHtml(){
+ return '<section class="sideEarthMessage" aria-label="地球からの通信">'+
+ '<div class="earthMessageHead"><span>地球からの通信</span><span>FROM '+esc(earthMessage.sender)+'</span></div>'+
+ '<p>'+esc(earthMessage.message)+'</p></section>';
 }
 function sidePanelHtml(){
  const p=currentPlanet(),system=ensureSystem();
@@ -2380,7 +2379,7 @@ function sidePanelHtml(){
  }
  return '<aside class="statusPanel sideLeft envConsole" aria-label="環境センサー"><div class="panelHead"><span>ENVIRONMENT</span><i class="led ledCyan"></i></div>'+
  '<div class="envScreen"><div class="radar" aria-hidden="true"><i class="radarSweep"></i><i class="radarDot d1"></i><i class="radarDot d2"></i><i class="radarDot d3"></i></div>'+
- '<div class="envCells">'+cells.map(c=>'<div class="envCell"><span>'+esc(c[0])+'</span><b'+(c[2]?' class="'+c[2]+'"':'')+'>'+esc(c[1])+'</b></div>').join('')+'</div></div>'+logHtml()+'</aside>';
+ '<div class="envCells">'+cells.map(c=>'<div class="envCell"><span>'+esc(c[0])+'</span><b'+(c[2]?' class="'+c[2]+'"':'')+'>'+esc(c[1])+'</b></div>').join('')+'</div></div>'+earthMessageHtml()+'</aside>';
 }
 function commandHtml(){
  return '<footer class="commandDeck"><nav class="nav" aria-label="機能画面">'+
@@ -3147,7 +3146,7 @@ function bind(root){
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=26')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=27')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
