@@ -63,3 +63,54 @@ textarea{min-height:110px;resize:vertical}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100;background:#0b1626;border:2px solid #7dff8a;box-shadow:4px 4px 0 #000;padding:10px 14px;max-width:calc(100vw - 24px);text-align:center}
 @media(max-width:820px){.twoCol{grid-template-columns:1fr}.creatureBtn{width:76px;height:76px}}
 @media(max-width:430px){#app{padding:7px 7px 24px}.nav{grid-template-columns:repeat(5,1fr);gap:4px}.nav button{font-size:13px;padding:8px 1px}.grid{grid-template-columns:1fr}.creatureBtn{width:64px;height:64px}.creatureBtn .tag{font-size:11px}.logoSmall{font-size:19px}.listRow{align-items:flex-start}.listRow canvas{width:62px;height:62px}}
+/* ---- v11 船内UI ---- */
+body{background:#02040a}
+#app{padding:8px 8px 26px}
+.hull{position:relative;background:linear-gradient(180deg,#0d1a2c 0,#081222 120px,#050b18 100%);
+ border:3px solid #33517a;box-shadow:inset 0 0 0 3px #0a1626,inset 0 0 60px rgba(0,0,0,.75),8px 8px 0 rgba(0,0,0,.6);
+ padding:12px 12px 16px}
+.hull::before,.hull::after{content:"";position:absolute;top:0;bottom:0;width:10px;pointer-events:none;
+ background:repeating-linear-gradient(180deg,#1d3a5f 0 26px,#0d1a2c 26px 30px),linear-gradient(90deg,#33517a,#0d1a2c)}
+.hull::before{left:0;border-right:2px solid #2b4a73}
+.hull::after{right:0;border-left:2px solid #2b4a73}
+.console{display:flex;align-items:center;gap:12px;background:linear-gradient(180deg,#12263f,#0a1626);
+ border:2px solid #33517a;box-shadow:inset 0 0 0 2px #050b18,4px 4px 0 rgba(0,0,0,.55);padding:8px 10px}
+#headerWindow{width:172px;height:48px;flex:none;border:3px solid #33517a;box-shadow:inset 0 0 12px #000;background:#02040c}
+.shipPlate{display:block;font-size:10px;letter-spacing:4px;color:#5f86ad;margin-top:2px}
+.consoleReadout{color:#7dffc8;font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav{background:#0a1626;border:2px solid #33517a;padding:6px;box-shadow:4px 4px 0 rgba(0,0,0,.55)}
+.nav button{display:flex;align-items:center;justify-content:center;gap:6px;background:linear-gradient(180deg,#16294a,#0d1a2c)}
+.nav .lamp{width:8px;height:8px;flex:none;background:#274b73;box-shadow:inset 0 0 3px #000}
+.nav button.on .lamp{background:#7dff8a;box-shadow:0 0 8px #7dff8a}
+.panel,.cardItem,.modalCard{background:linear-gradient(180deg,#0b1a2e,#07101f);border-color:#33517a;
+ box-shadow:inset 0 0 0 2px rgba(51,81,122,.35),5px 5px 0 rgba(0,0,0,.55)}
+.panel h2,.panel h3{letter-spacing:2px}
+.sceneWrap{border:3px solid #33517a;box-shadow:inset 0 0 0 2px #050b18,5px 5px 0 rgba(0,0,0,.55)}
+.habitat{margin-top:8px}
+.habitatPlate{position:absolute;top:8px;left:8px;z-index:3;background:rgba(5,11,24,.88);border:2px solid #33517a;
+ color:#ffe28a;padding:3px 10px;font-size:13px;letter-spacing:2px;pointer-events:none}
+.corridor{gap:4px;background:#050b18;border:2px solid #33517a;padding:6px}
+.corridor button{position:relative;background:linear-gradient(180deg,#1a2f4f,#0d1a2c);border-color:#33517a;padding-top:14px}
+.corridor button::before{content:"";position:absolute;top:5px;left:50%;transform:translateX(-50%);
+ width:26px;height:5px;background:#274b73}
+.corridor button.on::before{background:#7dff8a;box-shadow:0 0 8px #7dff8a}
+.filterChips{align-items:center}
+.filterChips button{min-height:38px;padding:6px 10px}
+.filterChips select{width:auto;min-height:38px;flex:0 1 190px}
+.creatureCard canvas{max-width:560px;border:3px solid #33517a;background:#050b18}
+.modalCard{border-color:#3fd8ff}
+.chip{background:#0d1a2c;border-color:#33517a}
+button{background:linear-gradient(180deg,#142a47,#0d1a2c);border-color:#33517a}
+button.primary{background:linear-gradient(180deg,#1a5c33,#0f3d22)}
+@media(max-width:640px){
+ #headerWindow{display:none}
+ .hull{padding:8px 12px 14px}
+ .console{gap:8px;padding:7px 8px}
+ .filterChips select{flex:1 1 150px}
+}
+
+.rows span{flex:none}
+.console{flex-wrap:nowrap}
+.levelBox{min-width:0}
+@media(max-width:640px){.logoSmall{font-size:17px;letter-spacing:1px}.shipPlate{letter-spacing:2px}
+ .console button{padding:8px;flex:none}.consoleReadout{font-size:11px}}

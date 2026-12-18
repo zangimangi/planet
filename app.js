@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v10 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v11 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -49,6 +49,30 @@ const TYPE_ROWS=[
 ];
 const PLANET_TYPES=TYPE_ROWS.map(r=>({id:r[0],name:r[1],reqLevel:r[2],room:r[3],pal:{sky:r[4],far:r[5],ground:r[6],accent:r[7]},habitat:r[8],areas:r[9],desc:r[10]}));
 const typeById=id=>PLANET_TYPES.find(t=>t.id===id)||PLANET_TYPES[0];
+function shade(hex,f){const n=parseInt(hex.slice(1),16);const c=v=>clamp(Math.round(v*f),0,255);
+ return '#'+[c((n>>16)&255),c((n>>8)&255),c(n&255)].map(v=>v.toString(16).padStart(2,'0')).join('')}
+function mixColor(a,b,t){const na=parseInt(a.slice(1),16),nb=parseInt(b.slice(1),16);
+ const c=(x,y)=>clamp(Math.round(x+(y-x)*t),0,255);
+ return '#'+[c((na>>16)&255,(nb>>16)&255),c((na>>8)&255,(nb>>8)&255),c(na&255,nb&255)].map(v=>v.toString(16).padStart(2,'0')).join('')}
+/* 惑星ごとの個別パラメータ。seedから決まるので旧セーブの惑星にも後付けできる */
+function planetParams(planet){
+ const g=rngFrom('params:'+planet.seed+':'+planet.typeId);
+ const type=typeById(planet.typeId);
+ const humidity=type.habitat==='water'?g.ri(70,98):type.habitat==='desert'?g.ri(2,25):g.ri(20,85);
+ return {
+  humidity,
+  atmosphere:g.pick(['澄んでいる','薄い霧','厚い雲','色づいた空','星が昼も見える','静電気を帯びる']),
+  dayLength:Math.round(g.rf(9,38)*10)/10,
+  moons:g.pick([0,1,1,1,2,2,3]),
+  ring:g.chance(type.habitat==='float'?.45:.18),
+  tendency:{water:'水生の生物が多い',float:'浮遊する生物が多い',snow:'毛皮の生物が多い',forest:'森に棲む生物が多い',desert:'乾きに強い生物が多い',rock:'岩場に棲む生物が多い'}[type.habitat]||'',
+  skyDay:mixColor(type.pal.sky,'#7fb2d9',g.rf(.05,.4)),
+  skyNight:mixColor(type.pal.sky,'#02040c',g.rf(.35,.7)),
+  visual:{variant:g.rf(.78,1.28),pattern:g.pick(['continents','bands','craters','clouds','crystals','spots']),
+   cloud:g.rf(.05,.5),polar:g.chance(.4),tilt:g.rf(-.35,.35),glow:g.chance(.3)}
+ };
+}
+function planetWithParams(planet){return planet&&planet.visual?planet:Object.assign({},planet,planetParams(planet))}
 const PERSONALITIES=['人懐こい','好奇心旺盛','のんびり','臆病','警戒心が強い','食いしん坊','甘えん坊','マイペース'];
 const RARITIES=[['common','よくいる'],['uncommon','少し珍しい'],['rare','珍しい'],['legendary','幻の']];
 const NAME_A=['ルン','ポル','ミル','タリ','コロ','フィ','セラ','ノル','アミ','ユリ','ハル','モコ','ピコ','ララ','ソル','テト','クム','ニア','オル','ベル'];
@@ -65,6 +89,7 @@ function genPlanet(seed,typeId){
   climate:g.pick(['穏やか','湿り気が多い','乾いている','風が強い','寒暖差が大きい','霧が多い']),
   feature:g.pick(['星空がよく見える','独特の香りがする','地面が淡く光る','遠くで鳴き声がする','色鮮やかな植物が多い','静かで落ち着く']),
   areas:type.areas.map((name,i)=>({id:'a'+i,name,index:i}))};
+ Object.assign(p,planetParams(p));
  return p;
 }
 function genNearby(level,seed){
@@ -97,20 +122,33 @@ function genSpecies(planet,areaIndex,daypart,slot){
  const body=g.pick(BODY_BY_HABITAT[type.habitat]||BODY_BY_HABITAT.forest);
  const color=g.pick(COLORS);let accent=g.pick(COLORS);if(accent===color)accent=g.pick(COLORS);
  const parts={body,head:g.pick(['round','pointy','flat','long']),eyes:g.pick(['dot','big','sleepy','star']),
-  ears:g.pick(['none','round','pointy','horn','antenna','fin']),limbs:body==='swim'?'fin':body==='float'?'none':g.pick(['legs','legs','wing','fin']),
-  tail:g.pick(['none','curl','long','fluffy','fin','leaf']),pattern:g.pick(['none','spots','stripes','belly','stars'])};
+  ears:g.pick(['none','round','pointy','horn','antenna','fin','crest','gills']),limbs:body==='swim'?'fin':body==='float'?'none':g.pick(['legs','legs','wing','fin']),
+  tail:g.pick(['none','curl','long','fluffy','fin','leaf']),pattern:g.pick(['none','spots','stripes','belly','stars','crescent','diamond','speckle'])};
  const personality=g.pick(PERSONALITIES);
  const favorite=g.pick(FOODS)[0];
  const size=g.pick(['小さい','中くらい','大きい']);
- const ecology=g.pick([
-  '朝露を好み、静かな場所でよく眠る。','音に敏感で、風の向きで居場所を変える。',
-  '仲間と鳴き交わしながら移動する。','日向ぼっこが好きで、温かい岩の上に集まる。',
-  '夜になると目が淡く光る。','雨上がりに活発になる。','花の香りに引き寄せられる。',
-  '水辺で毛づくろいをする姿がよく見られる。','高い場所から周囲を見回すのが好き。',
-  '地面の振動で近づくものを察知する。']);
+ const areaName=(planet.areas&&planet.areas[areaIndex]&&planet.areas[areaIndex].name)||'';
+ const motion=body==='swim'?'swim':body==='float'||parts.limbs==='wing'?'float':
+  g.pick(['hop','walk','walk','dart','sleepy']);
+ const voice={wave:g.pick(['sine','triangle','square']),base:Math.round(g.rf(520,1500)),
+  notes:g.pick([[1,1.25],[1,1.5,1.25],[1.25,1],[1,1,1.5],[1.5,1.25,1]]),label:g.pick(['ピィ','クルル','ポロン','ミャー','チリチリ','ホゥ','パタパタ','リン'])};
+ const trait=g.pick(['尾先が淡く光る','頬の模様が感情で色づく','眠ると小さく鼻を鳴らす','驚くと一瞬だけ跳ねる',
+  '好きな音に合わせて体を揺らす','雨の日は機嫌がいい','影を追いかける癖がある','集めた木の実を隠す場所を覚えている',
+  '仲間の鳴き声を真似るのが上手い','日向でうたた寝するのが日課','新しい匂いを必ず確かめる','歩くたびに小さな足跡が光る']);
+ const habitatLine={water:'水の流れに身を任せ、浅瀬と深みを行き来する',float:'風の層を読み、雲の切れ間を漂う',
+  snow:'雪に潜って体温を保ち、吹雪の日は巣で丸くなる',forest:'木陰と茂みを渡り歩き、葉の音で身を隠す',
+  desert:'昼の熱を避け、岩陰と砂の中に潜む',rock:'岩の隙間を住処にし、高い場所から周囲を見回す'}[type.habitat]||'';
+ const timeLine=daypart==='night'?'夜に目覚め、星明かりの下で活発になる':daypart==='both'?'昼も夜も姿を見せる':
+  '朝の光とともに動き出し、夕方には巣へ戻る';
+ const persLine={'人懐こい':'人影を見ると近づいてくる','好奇心旺盛':'見慣れないものを必ず調べに来る',
+  'のんびり':'急ぐことがなく、よく昼寝をする','臆病':'物音に敏感で、すぐに身を隠す',
+  '警戒心が強い':'距離を保ちながらじっと観察する','食いしん坊':'食べ物の匂いにすぐ反応する',
+  '甘えん坊':'仲間のそばを離れたがらない','マイペース':'周囲に流されず自分のリズムで動く'}[personality]||'';
+ const ecology=areaName+'に棲み、'+habitatLine+'。'+timeLine+'。'+persLine+'。好物は'+FOOD_NAME[favorite]+'。';
  return {id:'sp'+hashStr(key).toString(36),name:speciesName(g),planetId:planet.id,planetName:planet.name,
   typeId:planet.typeId,areaIndex,daypart,parts,color,accent,personality,favorite,size,rarity,
-  rarityName:(RARITIES.find(r=>r[0]===rarity)||RARITIES[0])[1],ecology,habitat:type.habitat,room:type.room};
+  rarityName:(RARITIES.find(r=>r[0]===rarity)||RARITIES[0])[1],ecology,habitat:type.habitat,room:type.room,
+  motion,voice,trait};
 }
 function speciesForArea(planet,areaIndex,daypart){
  const out=[];
@@ -127,7 +165,8 @@ function makeIndividual(sp,opts){
   speciesId:sp.id,speciesName:sp.name,name:opts.name||sp.name,shiny,
   color:shiny?shiftColor(sp.color):sp.color,accent:shiny?shiftColor(sp.accent):sp.accent,
   parts:sp.parts,personality:sp.personality,favorite:sp.favorite,size:sp.size,rarity:sp.rarity,rarityName:sp.rarityName,
-  ecology:sp.ecology,habitat:sp.habitat,room:sp.room,scale:Math.round(g.rf(.82,1.22)*100)/100,
+  ecology:sp.ecology,habitat:sp.habitat,room:sp.room,motion:sp.motion||'walk',voice:sp.voice||null,trait:sp.trait||'',
+  scale:Math.round(g.rf(.78,1.3)*100)/100,
   planetName:opts.planetName||sp.planetName,areaName:opts.areaName||'',caughtAt:opts.caughtAt||new Date().toISOString().slice(0,10),
   perch:g.ri(0,2),ornament:g.pick(['plant','rock','lamp','none'])};
 }
@@ -149,7 +188,7 @@ const UNLOCKS={
 };
 function stockCapacity(level){return{fruit:4+level,bug:4+level,fish:4+level,nectar:4+level,trap:level>=2?2+level:0,net:level>=4?1+level:0}}
 function defaultState(){
- return {v:10,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,
+ return {v:11,shipFilter:'all',shipPlanet:'',xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,
   areaIndex:0,daypart:'day',stock:{fruit:5,bug:5,fish:5,nectar:5,trap:0,net:0},
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
 }
@@ -243,7 +282,7 @@ function migrateV9(collection){
  refillStock(state);
  return state;
 }
-function exportState(state){return JSON.stringify({app:'PLANET',v:10,state},null,2)}
+function exportState(state){return JSON.stringify({app:'PLANET',v:11,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -258,20 +297,57 @@ function drawStars(ctx,w,h,seed,n){
  for(let i=0;i<(n||70);i++){const s=g.r()<.12?3:2;px(ctx,g.r()*w,g.r()*h,s,s,g.pick(['#ffffff','#c9d6e8','#ffe8b8','#8ef6ff']))}
 }
 function drawPlanetArt(ctx,planet,w,h){
- const type=typeById(planet.typeId),pal=type.pal,g=rngFrom('art:'+planet.seed+planet.typeId);
- px(ctx,0,0,w,h,'#04070d');drawStars(ctx,w,h,planet.seed,60);
- const cx=w/2,cy=h/2,r=Math.min(w,h)*.34,cell=Math.max(4,Math.round(r/14));
+ const pl=planetWithParams(planet),type=typeById(pl.typeId),v=pl.visual;
+ const pal={sky:shade(type.pal.sky,v.variant),far:shade(type.pal.far,v.variant),
+  ground:shade(type.pal.ground,v.variant),accent:shade(type.pal.accent,Math.min(1.25,v.variant+.08))};
+ const g=rngFrom('art:'+pl.seed+pl.typeId);
+ px(ctx,0,0,w,h,'#04070d');drawStars(ctx,w,h,pl.seed,60);
+ const cx=w/2,cy=h/2,r=Math.min(w,h)*.33,cell=Math.max(3,Math.round(r/15));
+ /* 大陸・模様の種 */
+ const blobs=Array.from({length:7},()=>({x:g.rf(-.8,.8),y:g.rf(-.8,.8),r:g.rf(.18,.45)}));
+ const craters=Array.from({length:8},()=>({x:g.rf(-.75,.75),y:g.rf(-.75,.75),r:g.rf(.07,.16)}));
+ const drawRing=(front)=>{
+  if(!pl.ring)return;
+  for(let i=-26;i<=26;i++){
+   const x=cx+i*(r/16),y=cy+r*.3+Math.sin(i/7+v.tilt*3)*r*.06+i*v.tilt*r*.07;
+   const inside=Math.hypot(x-cx,y-cy)<r;
+   if(front===inside&&Math.abs(i)>7)continue;
+   if(!front&&inside)continue;
+   px(ctx,x,y,cell,Math.max(2,cell*.55),i%3?pal.accent:shade(pal.accent,.65));
+  }
+ };
+ drawRing(false);
  for(let y=-r;y<r;y+=cell)for(let x=-r;x<r;x+=cell){
-  const d=Math.sqrt(x*x+y*y);if(d>r)continue;
-  const band=Math.sin((y/r)*4+g.rf(0,1));
-  let col=d>r*.94?pal.accent:(band>.35?pal.far:band<-.4?pal.ground:pal.sky);
-  if(g.r()<.08)col=pal.accent;if(x<-r*.45&&y<-r*.3&&g.r()<.5)col='#ffffff';
+  const d=Math.hypot(x,y);if(d>r)continue;
+  const nx=x/r,ny=y/r;let col;
+  if(v.pattern==='bands'){const band=Math.sin(ny*5.2+v.tilt*3);col=band>.35?pal.far:band<-.4?pal.ground:pal.sky}
+  else if(v.pattern==='continents'){col=pal.sky;
+   for(const b of blobs)if(Math.hypot(nx-b.x,ny-b.y)<b.r)col=pal.ground;
+   if(col===pal.ground&&g.r()<.12)col=pal.far}
+  else if(v.pattern==='craters'){col=pal.ground;
+   for(const c of craters)if(Math.hypot(nx-c.x,ny-c.y)<c.r)col=shade(pal.ground,.62);
+   if(g.r()<.06)col=pal.far}
+  else if(v.pattern==='crystals'){col=g.r()<.16?pal.accent:(Math.sin((nx+ny)*7)>.2?pal.far:pal.sky)}
+  else if(v.pattern==='spots'){col=pal.far;for(const b of blobs)if(Math.hypot(nx-b.x,ny-b.y)<b.r*.7)col=pal.accent}
+  else{col=Math.sin(ny*3.4)>.1?pal.far:pal.sky}
+  if(v.polar&&ny<-.78)col='#eef7ff';
+  if(v.polar&&ny>.84)col='#eef7ff';
+  if(g.r()<v.cloud*.28)col=mixColor(col,'#ffffff',.55);
+  /* 明暗: 左上から光 */
+  const light=clamp(1.12-(nx*.35+ny*.3),.55,1.18);
+  col=shade(col,light);
+  if(d>r*.95)col=mixColor(col,pal.accent,.55);
   px(ctx,cx+x,cy+y,cell,cell,col);
  }
- if(['gas','gravity','magnetic','prism'].includes(planet.typeId)){
-  for(let i=-18;i<=18;i++){const x=cx+i*(r/12),y=cy+r*.42+Math.sin(i/5)*4;px(ctx,x,y,cell,cell*.7,pal.accent)}
+ drawRing(true);
+ if(v.glow){ctx.strokeStyle='rgba(143,246,255,.35)';ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(cx,cy,r+cell*.8,0,Math.PI*2);ctx.stroke()}
+ /* 衛星 */
+ for(let i=0;i<pl.moons;i++){
+  const mx=cx+r*(1.05+i*.34)*(i%2?1:-1),my=cy-r*(.72-i*.28),mr=cell*(1.5-i*.3);
+  px(ctx,mx-mr/2,my-mr/2,mr,mr,i?'#c9d6e8':'#e8f4ff');
+  px(ctx,mx-mr/2,my+mr*.18,mr,mr*.3,'rgba(0,0,0,.25)');
  }
- px(ctx,cx+r*.72,cy-r*.78,cell*1.4,cell*1.4,'#e8f4ff');
 }
 function drawScene(ctx,planet,areaIndex,daypart,w,h,roomId){
  const type=roomId?null:typeById(planet.typeId);
@@ -279,10 +355,26 @@ function drawScene(ctx,planet,areaIndex,daypart,w,h,roomId){
  const seed=roomId?('room:'+roomId):(planet.seed+':'+areaIndex);
  const g=rngFrom('scene:'+seed);
  const night=daypart==='night';
- px(ctx,0,0,w,h,night?'#050a1c':pal.sky);
+ const pl=planet?planetWithParams(planet):null;
+ px(ctx,0,0,w,h,roomId?pal.sky:(night?pl.skyNight:pl.skyDay));
  if(!roomId&&night)drawStars(ctx,w,h*.62,seed,80);
- if(roomId){for(let x=0;x<w;x+=64)px(ctx,x,0,3,h,'rgba(255,255,255,.08)');px(ctx,0,0,w,10,'#0b1626')}
- else if(night){px(ctx,w*.82,34,34,34,'#e8f4ff');px(ctx,w*.82+22,28,26,26,'#050a1c')}
+ if(roomId){
+  /* 船内の壁: パネル・配管・窓・ランプ */
+  px(ctx,0,0,w,h*.16,'#0d1a2c');
+  for(let x=0;x<w;x+=96){px(ctx,x,0,3,h,'rgba(160,200,240,.13)');px(ctx,x+8,8,6,6,'#33517a');px(ctx,x+8,h-18,6,6,'#33517a')}
+  px(ctx,0,h*.16,w,4,'#2b4a73');
+  /* 窓（星が見える） */
+  const wx=w*.78,wy=h*.03,ww=w*.17,wh=h*.1;
+  px(ctx,wx-6,wy-6,ww+12,wh+12,'#33517a');px(ctx,wx,wy,ww,wh,'#02040c');
+  ctx.save();ctx.beginPath();ctx.rect(wx,wy,ww,wh);ctx.clip();
+  ctx.translate(wx,wy);drawStars(ctx,ww,wh,'win2'+roomId,22);ctx.restore();
+  /* 配管とランプ */
+  px(ctx,0,h*.2,w,7,'#1d3a5f');px(ctx,0,h*.2,w,2,'#3d6e9e');
+  for(let x=40;x<w;x+=150){px(ctx,x,h*.2-5,10,17,'#2b4a73');
+   px(ctx,x+2,h*.2+16,6,6,(x/150)%2?'#7dff8a':'#ffe28a')}
+ }
+ else if(night){px(ctx,w*.82,34,34,34,'#e8f4ff');px(ctx,w*.82+22,28,26,26,pl.skyNight);
+  for(let i=1;i<pl.moons;i++)px(ctx,w*(.82-i*.14),44+i*16,16,16,'#c9d6e8')}
  else{px(ctx,w*.84,30,38,38,'#ffe28a');px(ctx,w*.84+6,24,26,50,'rgba(255,226,138,.35)')}
  /* 遠景 */
  for(let i=0;i<9;i++){
@@ -304,8 +396,24 @@ function drawScene(ctx,planet,areaIndex,daypart,w,h,roomId){
 }
 function drawCreature(ctx,sp,frame,w,h,opts){
  opts=opts||{};const parts=sp.parts||{},color=sp.color||'#7dff8a',accent=sp.accent||'#ffe28a';
- const bob=Math.sin((frame||0)/9)*h*.025;
- const cx=w/2,cy=h*.6+bob,s=Math.min(w,h)*.82*(opts.scale||sp.scale||1);
+ const fr=frame||0,motion=sp.motion||'walk';
+ let bob=Math.sin(fr/9)*h*.025,sway=0;
+ if(motion==='hop')bob=-Math.abs(Math.sin(fr/7))*h*.09;
+ else if(motion==='swim'){bob=Math.sin(fr/11)*h*.035;sway=Math.sin(fr/13)*w*.045}
+ else if(motion==='float')bob=Math.sin(fr/16)*h*.05;
+ else if(motion==='dart'){sway=Math.sin(fr/6)*w*.03;bob=Math.sin(fr/5)*h*.02}
+ else if(motion==='sleepy')bob=Math.sin(fr/22)*h*.012;
+ const cx=w/2+sway,cy=h*.6+bob,s=Math.min(w,h)*.82*(opts.scale||sp.scale||1);
+ if(sp.shiny){
+  /* 色違い: 発光と星のきらめき */
+  const glow=ctx.createRadialGradient(cx,cy,s*.1,cx,cy,s*.85);
+  glow.addColorStop(0,'rgba(255,226,138,.4)');glow.addColorStop(1,'rgba(255,226,138,0)');
+  ctx.fillStyle=glow;ctx.fillRect(cx-s,cy-s,s*2,s*2);
+  const gg=rngFrom('shiny'+(sp.id||sp.name));
+  for(let i=0;i<9;i++){const a=gg.r()*6.28+fr/40,d=s*(.42+gg.r()*.3);
+   const sx=cx+Math.cos(a)*d,sy=cy+Math.sin(a)*d*.8;
+   px(ctx,sx-7,sy-2,14,4,'#ffe28a');px(ctx,sx-2,sy-7,4,14,'#fff3c4')}
+ }
  const dark='rgba(0,0,0,.28)';
  ctx.clearRect(0,0,w,h);
  px(ctx,cx-s*.3,h*.88,s*.6,6,'rgba(0,0,0,.3)');
@@ -331,6 +439,9 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  if(parts.pattern==='spots'){const g=rngFrom(sp.id||sp.name);for(let i=0;i<7;i++)px(ctx,cx-bw/2+g.r()*bw*.85,cy-bh/2+g.r()*bh*.8,9,9,accent)}
  else if(parts.pattern==='stripes'){for(let i=0;i<3;i++)px(ctx,cx-bw*.3+i*bw*.28,cy-bh/2,9,bh,accent)}
  else if(parts.pattern==='belly'){px(ctx,cx-bw*.26,cy+bh*.08,bw*.52,bh*.36,'#fff8e8')}
+ else if(parts.pattern==='crescent'){px(ctx,cx-bw*.2,cy-bh*.3,bw*.4,bh*.6,accent);px(ctx,cx-bw*.08,cy-bh*.3,bw*.4,bh*.6,color)}
+ else if(parts.pattern==='diamond'){ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(cx,cy-bh*.34);ctx.lineTo(cx+bw*.2,cy);ctx.lineTo(cx,cy+bh*.34);ctx.lineTo(cx-bw*.2,cy);ctx.closePath();ctx.fill()}
+ else if(parts.pattern==='speckle'){const g=rngFrom(sp.id||sp.name);for(let i=0;i<26;i++)px(ctx,cx-bw/2+g.r()*bw*.92,cy-bh/2+g.r()*bh*.9,5,5,accent)}
  else if(parts.pattern==='stars'){px(ctx,cx-bw*.28,cy-8,16,6,accent);px(ctx,cx-bw*.28+5,cy-13,6,16,accent);px(ctx,cx+bw*.18,cy+bh*.12,12,5,accent);px(ctx,cx+bw*.18+4,cy+bh*.12-4,5,13,accent)}
  /* 頭 */
  const hy=cy-bh*.62;
@@ -341,6 +452,8 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  else if(parts.ears==='antenna'){px(ctx,cx-3,hy-s*.34,6,s*.3,accent);px(ctx,cx-9,hy-s*.44,18,14,accent)}
  else if(parts.ears==='fin'){ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(cx-s*.24,hy);ctx.lineTo(cx-s*.48,hy-s*.16);ctx.lineTo(cx-s*.42,hy+s*.18);ctx.closePath();ctx.fill();
   ctx.beginPath();ctx.moveTo(cx+s*.24,hy);ctx.lineTo(cx+s*.48,hy-s*.16);ctx.lineTo(cx+s*.42,hy+s*.18);ctx.closePath();ctx.fill()}
+ else if(parts.ears==='crest'){for(let i=0;i<5;i++)px(ctx,cx-s*.2+i*s*.1,hy-s*.3-Math.sin(i/4*Math.PI)*s*.14,s*.07,s*.3,accent)}
+ else if(parts.ears==='gills'){for(let i=0;i<3;i++){px(ctx,cx-s*.34-i*5,hy-s*.02+i*8,s*.16,6,accent);px(ctx,cx+s*.18+i*5,hy-s*.02+i*8,s*.16,6,accent)}}
  px(ctx,cx-s*.22,hy-s*.08,s*.44,s*.42,color);
  px(ctx,cx-s*.22,hy-s*.08,s*.44,7,'rgba(255,255,255,.3)');
  /* 目 */
@@ -400,8 +513,10 @@ function makeDexCardImage(creature){
  ctx.fillText(creature.speciesName+(creature.shiny?'（色違い）':''),400,620);
  ctx.font='28px DotGothic16, monospace';ctx.fillStyle='#9fc6e8';
  ctx.fillText(creature.personality+' ／ 好物 '+FOOD_NAME[creature.favorite],400,685);
- ctx.fillText(creature.planetName+(creature.areaName?'・'+creature.areaName:''),400,745);
- ctx.fillText('捕獲日 '+creature.caughtAt,400,805);
+ ctx.fillText(creature.planetName+(creature.areaName?'・'+creature.areaName:''),400,735);
+ ctx.fillText(roomById(creature.room).name+' ／ 捕獲日 '+creature.caughtAt,400,790);
+ if(creature.trait){ctx.fillStyle='#d8ff7a';ctx.font='25px DotGothic16, monospace';
+  ctx.fillText(creature.trait,400,845)}
  ctx.fillStyle='#7dff8a';ctx.font='40px DotGothic16, monospace';ctx.fillText('PLANET',400,920);
  return cv;
 }
@@ -415,6 +530,8 @@ const AudioSys={ctx:null,timer:null,step:0,planet:null,
   const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type||'square';o.frequency.value=freq;
   g.gain.setValueAtTime(vol||.035,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
   o.connect(g).connect(this.ctx.destination);o.start(t);o.stop(t+dur+.02)},
+ voice(sp){if(state.muted||!sp||!sp.voice||!this.ensure())return;
+  const v=sp.voice;v.notes.forEach((n,i)=>this.tone(v.base*n,.14,v.wave,.032,i*.13))},
  sfx(kind){if(state.muted||!this.ensure())return;
   if(kind==='capture'){[523,659,784,1046].forEach((f,i)=>this.tone(f,.16,'square',.04,i*.09))}
   else if(kind==='level'){[392,523,659,784].forEach((f,i)=>this.tone(f,.2,'triangle',.05,i*.11))}
@@ -438,7 +555,7 @@ const AudioSys={ctx:null,timer:null,step:0,planet:null,
  stop(){if(this.timer)clearInterval(this.timer);this.timer=null}
 };
 /* ---------- 状態と画面 ---------- */
-let state=defaultState(),screen='title',modal=null,selected=null,toastMsg='',animFrame=0,animId=null,sceneCreatures=[];
+let state=defaultState(),screen='title',modal=null,selected=null,toastMsg='',animFrame=0,animId=null,sceneCreatures=[],shipPos={};
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}}
 function load(){
  try{
@@ -484,12 +601,15 @@ function spawnScene(){
  save();
 }
 function headerHtml(){
- const lv=levelFromXp(state.xp);
- return '<header><div class="logoSmall">PLANET</div><div class="levelBox"><div class="levelTop"><span>Lv '+state.level+'</span><span>XP '+lv.into+' / '+lv.next+'</span></div>'+
- '<div class="bar"><i style="width:'+Math.round(lv.into/lv.next*100)+'%"></i></div></div>'+
+ const lv=levelFromXp(state.xp),p=currentPlanet();
+ return '<header class="console"><canvas id="headerWindow" width="260" height="72" aria-hidden="true"></canvas>'+
+ '<div class="logoSmall">PLANET<span class="shipPlate">EXPLORER SHIP</span></div>'+
+ '<div class="levelBox"><div class="levelTop"><span>Lv '+state.level+'</span><span>XP '+lv.into+' / '+lv.next+'</span></div>'+
+ '<div class="bar"><i style="width:'+Math.round(lv.into/lv.next*100)+'%"></i></div>'+
+ '<div class="consoleReadout">'+(p?esc(p.name)+' ／ '+esc(typeById(p.typeId).name):'航行中')+'</div></div>'+
  '<button data-act="mute">'+(state.muted?'音 OFF':'音 ON')+'</button></header>'+
  '<nav class="nav">'+[['universe','宇宙'],['planet','惑星'],['ship','宇宙船'],['dex','図鑑'],['settings','設定']].map(x=>
-  '<button data-act="nav" data-screen="'+x[0]+'" class="'+(screen===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'</nav>';
+  '<button data-act="nav" data-screen="'+x[0]+'" class="'+(screen===x[0]?'on':'')+'"><i class="lamp"></i>'+x[1]+'</button>').join('')+'</nav>';
 }
 function stockHtml(){
  const cap=stockCapacity(state.level);
@@ -502,14 +622,15 @@ function render(){
  const app=document.getElementById('app');if(!app)return;
  if(animId)cancelAnimationFrame(animId);
  let h='';
- if(screen==='title')h=titleHtml();
- else{
+ if(screen==='title')h='<div class="hull">'+titleHtml()+'</div>';
+ else{h='<div class="hull">';
   h=headerHtml();
   if(screen==='universe')h+=universeHtml();
   else if(screen==='planet')h+=planetHtml();
   else if(screen==='ship')h+=shipHtml();
   else if(screen==='dex')h+=dexHtml();
   else if(screen==='settings')h+=settingsHtml();
+  h+='</div>';
  }
  if(modal)h+=modalHtml();
  if(toastMsg)h+='<div class="toast">'+esc(toastMsg)+'</div>';
@@ -527,9 +648,13 @@ function universeHtml(){
  ensureNearby();
  const cards=state.nearby.map((p,i)=>{
   const t=typeById(p.typeId),locked=t.reqLevel>state.level;
+  const pp=planetWithParams(p);
   return '<div class="cardItem"><canvas class="planetCv" width="320" height="220" data-planet="'+i+'"></canvas>'+
   '<h3>'+esc(p.name)+'</h3><div class="muted small">'+esc(t.name)+' ／ 距離 '+p.distance+'</div>'+
-  '<div class="small">'+esc(t.desc)+'</div>'+
+  '<div class="chips"><span class="chip">'+p.temp+'℃</span><span class="chip">湿度 '+pp.humidity+'%</span>'+
+  '<span class="chip">重力 '+p.gravity+'G</span><span class="chip">衛星 '+pp.moons+'</span>'+
+  (pp.ring?'<span class="chip">環あり</span>':'')+'<span class="chip">1日 '+pp.dayLength+'時間</span></div>'+
+  '<div class="small">'+esc(t.desc)+'</div><div class="small muted">'+esc(pp.tendency)+' ／ '+esc(p.feature)+'</div>'+
   (locked?'<p class="warn">必要レベル '+t.reqLevel+'（宇宙船と探索者の強化）</p>':'')+
   '<div class="actions"><button data-act="travel" data-i="'+i+'" '+(locked?'disabled':'')+'>'+(locked?'まだ行けない':'この惑星へ')+'</button></div></div>';
  }).join('');
@@ -579,18 +704,28 @@ function shipHtml(){
  const inRoom=state.creatures.filter(c=>c.room===state.room);
  const btns=inRoom.map((c,i)=>{
   const x=16+(i%6)*14+(c.perch||0)*2,y=78-Math.floor(i/6)*22;
-  return '<button class="creatureBtn" data-act="creatureCard" data-id="'+c.id+'" style="left:'+clamp(x,14,88)+'%;top:'+clamp(y,34,84)+'%" aria-label="'+esc(c.name)+'">'+
+  return '<button class="creatureBtn" data-act="creatureCard" data-id="'+c.id+'" data-x="'+clamp(x,14,88)+'" data-y="'+clamp(y,34,84)+'" style="left:'+clamp(x,14,88)+'%;top:'+clamp(y,34,84)+'%" aria-label="'+esc(c.name)+'">'+
   '<canvas class="shipCreature" width="160" height="160" data-id="'+c.id+'"></canvas><span class="tag">'+esc(c.name)+'</span></button>';
  }).join('');
- const list=state.creatures.length?'<div class="list">'+state.creatures.map(c=>
+ const planets=[...new Set(state.creatures.map(c=>c.planetName))];
+ const filtered=state.creatures.filter(c=>
+  (state.shipFilter==='all'||(state.shipFilter==='room'&&c.room===state.room)||
+   (state.shipFilter==='shiny'&&c.shiny)||(state.shipFilter==='planet'&&c.planetName===state.shipPlanet)));
+ const filterHtml='<div class="chips filterChips">'+[['all','すべて'],['room','この部屋'],['shiny','色違いのみ']].map(x=>
+  '<button data-act="shipFilter" data-f="'+x[0]+'" class="'+(state.shipFilter===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+
+  '<select id="shipPlanetSelect" aria-label="惑星で絞り込み"><option value="">惑星で絞る</option>'+
+  planets.map(n=>'<option value="'+esc(n)+'" '+(state.shipFilter==='planet'&&state.shipPlanet===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>';
+ const list=state.creatures.length?filterHtml+(filtered.length?'<div class="list">'+filtered.map(c=>
   '<div class="listRow"><canvas class="thumbCreature" width="140" height="140" data-id="'+c.id+'"></canvas><div class="grow"><b>'+esc(c.name)+'</b> <span class="muted">'+esc(c.speciesName)+(c.shiny?'・色違い':'')+'</span><br>'+
   '<span class="small muted">'+esc(c.planetName)+' ／ '+esc(roomById(c.room).name)+'</span></div>'+
   '<button data-act="creatureCard" data-id="'+c.id+'">見る</button></div>').join('')+'</div>'
+  :'<p class="muted">この条件の生物はいない。</p>')
   :'<p class="muted">まだ生物がいない。惑星で捕まえよう。</p>';
- return '<section class="panel"><h2>宇宙船</h2>'+stockHtml()+
+ return '<section class="panel shipPanel"><h2>宇宙船</h2>'+stockHtml()+
  '<div class="actions"><button class="primary" data-act="refill">餌と道具を補充</button></div>'+
- '<div class="roomTabs">'+tabs+'</div>'+
- '<div class="sceneWrap"><canvas id="roomScene" width="960" height="520"></canvas>'+btns+'</div>'+
+ '<div class="roomTabs corridor">'+tabs+'</div>'+
+ '<div class="sceneWrap habitat"><div class="habitatPlate">'+esc(room.name)+' ／ HABITAT</div>'+
+ '<canvas id="roomScene" width="960" height="520"></canvas>'+btns+'</div>'+
  (inRoom.length?'':'<p class="muted">この部屋にはまだ生物がいない。生物カードから配置できる。</p>')+
  '</section><section class="panel"><h3>船の生物</h3>'+list+'</section>';
 }
@@ -615,6 +750,8 @@ function dexHtml(){
   const p=e.planet,t=typeById(p.typeId),enc=Object.values(e.encountered||{});
   return '<div class="cardItem"><canvas class="dexPlanet" width="360" height="260" data-pid="'+p.id+'"></canvas>'+
   '<h3>'+esc(p.name)+'</h3><div class="small muted">'+esc(t.name)+' ／ '+esc(p.climate)+' ／ '+p.temp+'℃</div>'+
+  '<div class="chips"><span class="chip">'+p.temp+'℃</span><span class="chip">湿度 '+planetWithParams(p).humidity+'%</span>'+
+  '<span class="chip">重力 '+p.gravity+'G</span><span class="chip">衛星 '+planetWithParams(p).moons+'</span></div>'+
   '<div class="small">'+esc(t.desc)+'</div>'+
   '<div class="small muted">出会った生物: '+(enc.length?enc.map(x=>esc(x.name)).join('、'):'まだいない')+'</div>'+
   '<div class="actions"><button data-act="revisit" data-pid="'+p.id+'">再訪する</button></div></div>';
@@ -638,7 +775,13 @@ function modalHtml(){
   '<h2>'+esc(p.name)+'</h2><div class="muted">'+esc(t.name)+'</div>'+
   '<div class="rows"><div><span>気候</span><b>'+esc(p.climate)+'</b></div>'+
   '<div><span>気温</span><b>'+p.temp+'℃</b></div><div><span>酸素</span><b>'+p.oxygen+'%</b></div>'+
-  '<div><span>重力</span><b>'+p.gravity+'G</b></div><div><span>特徴</span><b>'+esc(p.feature)+'</b></div></div>'+
+  '<div><span>重力</span><b>'+p.gravity+'G</b></div><div><span>湿度</span><b>'+planetWithParams(p).humidity+'%</b></div>'+
+  '<div><span>大気</span><b>'+esc(planetWithParams(p).atmosphere)+'</b></div>'+
+  '<div><span>1日の長さ</span><b>'+planetWithParams(p).dayLength+'時間</b></div>'+
+  '<div><span>衛星</span><b>'+planetWithParams(p).moons+(planetWithParams(p).ring?' ／ 環あり':'')+'</b></div>'+
+  '<div><span>生物の傾向</span><b>'+esc(planetWithParams(p).tendency)+'</b></div>'+
+  '<div><span>エリア</span><b>'+p.areas.map(a=>esc(a.name)).join('・')+'</b></div>'+
+  '<div><span>特徴</span><b>'+esc(p.feature)+'</b></div></div>'+
   '<p class="small">'+esc(t.desc)+'</p><div class="actions"><button class="primary" data-act="closeModal">探索する</button></div></div></div>';
  }
  if(m.kind==='name'){
@@ -655,10 +798,14 @@ function modalHtml(){
  if(m.kind==='creature'){
   const c=state.creatures.find(x=>x.id===m.id);if(!c)return'';
   const roomOptions=ROOMS.map(r=>'<option value="'+r.id+'" '+(c.room===r.id?'selected':'')+(r.level>state.level?' disabled':'')+'>'+esc(r.name)+(r.level>state.level?' Lv'+r.level:'')+'</option>').join('');
-  return '<div class="modal"><div class="modalCard"><canvas id="cardCv" width="360" height="360"></canvas>'+
-  '<h2>'+esc(c.name)+'</h2><div class="muted">'+esc(c.speciesName)+(c.shiny?'（色違い）':'')+' ／ '+esc(c.rarityName)+'</div>'+
+  return '<div class="modal"><div class="modalCard creatureCard"><canvas id="cardCv" width="640" height="440"></canvas>'+
+  '<h2>'+esc(c.name)+(c.shiny?' <span class="shiny">色違い</span>':'')+'</h2><div class="muted">'+esc(c.speciesName)+' ／ '+esc(c.rarityName)+'</div>'+
   '<div class="rows"><div><span>性格</span><b>'+esc(c.personality)+'</b></div>'+
-  '<div><span>好物</span><b>'+FOOD_NAME[c.favorite]+'</b></div><div><span>大きさ</span><b>'+esc(c.size)+'</b></div>'+
+  '<div><span>好物</span><b>'+FOOD_NAME[c.favorite]+'</b></div>'+
+  '<div><span>大きさ</span><b>'+esc(c.size)+'（個体差 '+Math.round((c.scale||1)*100)+'%）</b></div>'+
+  (c.trait?'<div><span>特徴</span><b>'+esc(c.trait)+'</b></div>':'')+
+  (c.voice?'<div><span>鳴き声</span><b>「'+esc(c.voice.label)+'」</b></div>':'')+
+  '<div><span>部屋</span><b>'+esc(roomById(c.room).name)+'</b></div>'+
   '<div><span>捕まえた場所</span><b>'+esc(c.planetName)+(c.areaName?'・'+esc(c.areaName):'')+'</b></div>'+
   '<div><span>捕獲日</span><b>'+esc(c.caughtAt)+'</b></div></div>'+
   '<p class="small muted">'+esc(c.ecology)+'</p>'+
@@ -673,6 +820,12 @@ function modalHtml(){
  return'';
 }
 
+function drawCardScene(ctx,c,frame,w,h){
+ drawScene(ctx,null,0,'day',w,h,c.room);
+ const tmp=document.createElement('canvas');tmp.width=380;tmp.height=380;
+ drawCreature(tmp.getContext('2d'),c,frame,380,380,{});
+ ctx.drawImage(tmp,w/2-190,h-392);
+}
 function paintCanvases(){
  const title=document.getElementById('titleScene');
  if(title){const p=genPlanet('title','jungle');drawScene(title.getContext('2d'),p,0,'night',960,420);
@@ -686,7 +839,11 @@ function paintCanvases(){
    const tmp=document.createElement('canvas');tmp.width=150;tmp.height=150;drawPlanetArt(tmp.getContext('2d'),p,150,150);
    ctx.globalAlpha=typeById(p.typeId).reqLevel>state.level?.38:1;ctx.drawImage(tmp,x-55,y-55,110,110);ctx.globalAlpha=1;
    ctx.fillStyle='#e6eef8';ctx.font='20px DotGothic16, monospace';ctx.textAlign='center';ctx.fillText(p.name,x,y+78);});
-  px(ctx,470,140,16,16,'#ffffff');px(ctx,462,132,32,4,'#ffe28a');}
+  ctx.strokeStyle='rgba(95,134,173,.35)';ctx.lineWidth=2;
+  state.nearby.forEach((p,i)=>{const g2=rngFrom('uni'+state.nearbySeed);
+   const pts=state.nearby.map((q,j)=>[90+j*155+g2.rf(-25,25),80+(j%2)*130+g2.rf(-25,25)]);
+   ctx.beginPath();ctx.moveTo(480,150);ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke()});
+  px(ctx,474,144,12,12,'#ffffff');px(ctx,466,149,28,3,'#ffe28a');}
  document.querySelectorAll('.planetCv').forEach(cv=>{const p=state.nearby[+cv.dataset.planet];if(p)drawPlanetArt(cv.getContext('2d'),p,320,220)});
  const area=document.getElementById('areaScene');
  if(area&&currentPlanet())drawScene(area.getContext('2d'),currentPlanet(),state.areaIndex,state.daypart,960,600);
@@ -703,7 +860,13 @@ function paintCanvases(){
  const nameCv=document.getElementById('nameCv');
  if(nameCv&&modal&&modal.individual)drawCreature(nameCv.getContext('2d'),modal.individual,24,320,320,{});
  const card=document.getElementById('cardCv');
- if(card&&modal&&modal.id){const c=state.creatures.find(x=>x.id===modal.id);if(c)drawCreature(card.getContext('2d'),c,24,360,360,{})}
+ if(card&&modal&&modal.id){const c=state.creatures.find(x=>x.id===modal.id);if(c)drawCardScene(card.getContext('2d'),c,24,640,440)}
+ const hw=document.getElementById('headerWindow');
+ if(hw){const ctx=hw.getContext('2d');px(ctx,0,0,260,72,'#02040c');drawStars(ctx,260,72,'header',46);
+  const p=currentPlanet();
+  if(p){const tmp=document.createElement('canvas');tmp.width=110;tmp.height=72;
+   drawPlanetArt(tmp.getContext('2d'),p,110,72);ctx.drawImage(tmp,150,0)}
+  px(ctx,0,0,260,4,'#33517a');px(ctx,0,68,260,4,'#33517a');px(ctx,128,0,4,72,'#33517a')}
 }
 function startAnimation(){
  const tick=()=>{
@@ -718,11 +881,23 @@ function startAnimation(){
   document.querySelectorAll('.shipCreature').forEach((cv,i)=>{
    const c=state.creatures.find(x=>x.id===cv.dataset.id);if(!c)return;
    const btn=cv.parentElement;
-   btn.style.marginLeft=Math.sin(animFrame/60+i*1.7)*14+'px';
+   if(!shipPos[c.id])shipPos[c.id]={x:+btn.dataset.x||50,y:+btn.dataset.y||78,tx:+btn.dataset.x||50,ty:+btn.dataset.y||78,wait:i*90};
+   const pos=shipPos[c.id];
+   if(--pos.wait<=0){pos.tx=14+Math.random()*72;pos.ty=c.habitat==='water'||c.room==='aquarium'?44+Math.random()*38:
+     c.habitat==='float'||c.room==='floating'?38+Math.random()*36:62+Math.random()*22;pos.wait=260+Math.random()*420}
+   const speed=c.motion==='dart'?.05:c.motion==='sleepy'?.008:.022;
+   const dx=pos.tx-pos.x,dy=pos.ty-pos.y;
+   pos.x+=dx*speed;pos.y+=dy*speed;
+   btn.style.left=pos.x+'%';btn.style.top=pos.y+'%';
+   cv.style.transform=dx<-0.4?'scaleX(-1)':'';
    drawCreature(cv.getContext('2d'),c,animFrame+i*13,160,160,{});
   });
+  if(animFrame%480===0&&AudioSys.ctx&&!state.muted&&screen==='ship'){
+   const inRoom=state.creatures.filter(c=>c.room===state.room);
+   if(inRoom.length)AudioSys.voice(inRoom[Math.floor(Math.random()*inRoom.length)]);
+  }
   const card=document.getElementById('cardCv');
-  if(card&&modal&&modal.id){const c=state.creatures.find(x=>x.id===modal.id);if(c)drawCreature(card.getContext('2d'),c,animFrame,360,360,{})}
+  if(card&&modal&&modal.id){const c=state.creatures.find(x=>x.id===modal.id);if(c)drawCardScene(card.getContext('2d'),c,animFrame,640,440)}
   const sel=document.getElementById('selectedCv');
   if(sel&&selected!=null&&sceneCreatures[selected]){const sc=sceneCreatures[selected];
    drawCreature(sel.getContext('2d'),Object.assign({},sc.sp,{shiny:sc.shiny,color:sc.shiny?shiftColor(sc.sp.color):sc.sp.color}),animFrame,300,300,{})}
@@ -755,7 +930,7 @@ function doCapture(method){
  }
  const individual=makeIndividual(sc.sp,{shiny:sc.shiny,planetName:p.name,areaName:p.areas[state.areaIndex].name});
  modal={kind:'name',sp:sc.sp,individual,method,sceneIndex:selected};
- AudioSys.sfx('capture');render();
+ AudioSys.sfx('capture');AudioSys.voice(sc.sp);render();
  const input=document.getElementById('nameInput');if(input){input.focus();input.select()}
 }
 function confirmName(){
@@ -782,13 +957,14 @@ function bind(){
    else if(act==='daypart'){state.daypart=state.daypart==='day'?'night':'day';selected=null;sceneCreatures=[];save();render()}
    else if(act==='planetInfo'){modal={kind:'planetInfo',planet:currentPlanet()};render()}
    else if(act==='goShip'){screen='ship';render()}
-   else if(act==='selectCreature'){selected=+el.dataset.i;AudioSys.sfx('click');render()}
+   else if(act==='selectCreature'){selected=+el.dataset.i;if(sceneCreatures[selected])AudioSys.voice(sceneCreatures[selected].sp);render()}
    else if(act==='capture')doCapture(el.dataset.method);
    else if(act==='confirmName')confirmName();
    else if(act==='closeModal'){modal=null;render()}
-   else if(act==='room'){state.room=el.dataset.room;save();render()}
+   else if(act==='room'){state.room=el.dataset.room;AudioSys.sfx('click');save();render()}
+   else if(act==='shipFilter'){state.shipFilter=el.dataset.f;save();render()}
    else if(act==='refill'){refillStock(state);save();toast('餌と道具を補充した。')}
-   else if(act==='creatureCard'){modal={kind:'creature',id:el.dataset.id};render()}
+   else if(act==='creatureCard'){modal={kind:'creature',id:el.dataset.id};const c=state.creatures.find(x=>x.id===el.dataset.id);if(c)AudioSys.voice(c);render()}
    else if(act==='saveCreature'){const c=state.creatures.find(x=>x.id===el.dataset.id);
     if(c){const n=document.getElementById('renameInput');if(n&&n.value.trim())c.name=n.value.trim().slice(0,16);
      c.room=document.getElementById('roomSelect').value;c.perch=+document.getElementById('perchSelect').value;state.room=c.room;}
@@ -806,6 +982,12 @@ function bind(){
    else if(act==='importFileBtn'){ev.preventDefault();document.getElementById('importFile').click()}
   });
  });
+ const planetSel=document.getElementById('shipPlanetSelect');
+ if(planetSel)planetSel.addEventListener('change',()=>{
+  if(planetSel.value){state.shipFilter='planet';state.shipPlanet=planetSel.value}
+  else state.shipFilter='all';
+  save();render();
+ });
  const file=document.getElementById('importFile');
  if(file)file.addEventListener('change',()=>{
   const f=file.files[0];if(!f)return;
@@ -816,10 +998,10 @@ function bind(){
 }
 if(typeof document!=='undefined'){
  load();ensureNearby();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=10')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=11')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
  module.exports={PLANET_TYPES,ROOMS,genPlanet,genNearby,genSpecies,speciesForArea,makeIndividual,captureCheck,applyCapture,
- registerPlanet,registerEncounter,refillStock,stockCapacity,gainXp,levelFromXp,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor};
+ registerPlanet,registerEncounter,refillStock,stockCapacity,gainXp,levelFromXp,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor,planetParams,planetWithParams,typeById};
 }
