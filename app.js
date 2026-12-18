@@ -1,5 +1,5 @@
 'use strict';
-/* RETURN WINDOW v2 — survival main */
+/* RETURN WINDOW v3 — survival main */
 const SAVE_KEY='return-window-v2';
 const OLD_KEY='return-window-v1';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -782,13 +782,11 @@ function resRow(run){
   +'<span class="res'+(run.ship.power<20?' low':'')+'"><i style="background:#ffe28a"></i>電力 '+Math.round(run.ship.power)+'</span>'
   +'<span class="res"><i style="background:#ffb347"></i>SP '+run.sp+'</span></div>';
 }
-function terminalHtml(run){
+function logHtml(run){
   const lines=run.log.slice(-60).map(l=>
-    '<div class="term-line '+l.kind+'"><span class="time">[DAY '+l.day+']</span> '+esc(l.text)+'</div>').join('');
-  return '<div class="terminal"><div class="term-bar"><span class="term-dot r"></span><span class="term-dot y"></span><span class="term-dot g"></span>'
-    +'<div class="term-title">crew@return-window: ~/shelter — '+esc(run.planet.name)+'</div></div>'
-    +'<div class="term-body" id="termBody"><div class="term-line"><span class="prompt">crew@return-window:~$</span> tail -f survival.log</div>'
-    +lines+'<div class="term-line"><span class="prompt">crew@return-window:~$</span> <span class="term-cursor"></span></div></div></div>';
+    '<div class="log-line '+l.kind+'"><span class="time">[DAY '+l.day+']</span> '+esc(l.text)+'</div>').join('');
+  return '<div class="console-log"><div class="log-head">LOG</div>'
+    +'<div class="log-body" id="logBody">'+lines+'</div></div>';
 }
 function shelterHtml(run){
   const chips=FACILITIES.map(f=>{
@@ -999,8 +997,8 @@ function render(){
       +(G.best?'<div class="best-line">BEST '+G.best.score.toLocaleString()+'</div>':'')
       +'<button class="btn primary wide next-btn" data-act="new">もう一度挑戦</button>'
       +'<button class="btn wide" style="margin-top:8px" data-act="title">タイトルへ</button>'
-      +'</div><div style="margin-top:8px">'+terminalHtml(run)+'</div></div>';
-    scrollTerm(); return;
+      +'</div><div style="margin-top:8px">'+logHtml(run)+'</div></div>';
+    scrollLog(); return;
   }
   const obj=objectiveText(run);
   let modal='';
@@ -1025,15 +1023,15 @@ function render(){
     +'<div class="frame panel"><h2 style="font-size:17px">物資</h2>'+resRow(run)+'</div>'
     +'<div class="frame panel"><h2 style="font-size:17px">クルー</h2><div class="crew-list">'
     +run.crew.map(c=>crewCard(c)).join('')+'</div></div>'
-    +terminalHtml(run)
+    +logHtml(run)
     +'</div></div>'+modal;
   drawShelter(run);
   document.querySelectorAll('[data-avatar]').forEach(cv=>drawAvatar(cv,+cv.dataset.avatar));
   document.querySelectorAll('[data-map]').forEach(cv=>drawMap(cv,run));
   const pc=document.getElementById('planetCanvas'); if(pc)drawPlanet(pc,run.planet);
-  scrollTerm();
+  scrollLog();
 }
-function scrollTerm(){ const t=document.getElementById('termBody'); if(t)t.scrollTop=t.scrollHeight; }
+function scrollLog(){ const t=document.getElementById('logBody'); if(t)t.scrollTop=t.scrollHeight; }
 
 /* ---------- pixel drawing ---------- */
 function px(ctx,x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x|0,y|0,w|0,h|0);}
@@ -1201,7 +1199,7 @@ if(typeof document!=='undefined')document.addEventListener('click',e=>{
 if(typeof document!=='undefined'&&document.getElementById('app')){
   load(); render();
   if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
-    navigator.serviceWorker.register('sw.js?v=2').catch(()=>{});
+    navigator.serviceWorker.register('sw.js?v=3').catch(()=>{});
   }
 }
 if(typeof module!=='undefined'&&module.exports){
