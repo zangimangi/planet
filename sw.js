@@ -1,11 +1,11 @@
-const CACHE = 'return-window-v9';
+const CACHE = 'planet-v10';
 const ASSETS = [
   './',
-  './index.html?v=9',
-  './style.css?v=9',
-  './app.js?v=9',
-  './icon.svg?v=9',
-  './manifest.webmanifest?v=9'
+  './index.html?v=10',
+  './style.css?v=10',
+  './app.js?v=10',
+  './icon.svg?v=10',
+  './manifest.webmanifest?v=10'
 ];
 
 self.addEventListener('install', (event) => {

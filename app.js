@@ -1,1358 +1,825 @@
 'use strict';
-/* PLANET v9 — 収集系ローグライクシミュレーション */
-const SAVE_KEY='return-window-v9';
-const COLLECTION_KEY='return-window-collection-v9';
-const OLD_KEYS=['return-window-v8','return-window-v7','return-window-v6','return-window-v5','return-window-v4','return-window-v2','return-window-v1'];
-const W=30,H=22,TURN_MIN=20;
+/* PLANET v10 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
 function mulberry(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function rnd(run){const r=mulberry(run.rngState)();run.rngState=(run.rngState+0x6D2B79F5)>>>0;return r;}
-function ri(run,a,b){return a+Math.floor(rnd(run)*(b-a+1));}
-function rf(run,a,b){return a+rnd(run)*(b-a);}
-function pick(run,arr){return arr[Math.floor(rnd(run)*arr.length)];}
-function shuffle(run,arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd(run)*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-
-const RES=[['food','食料','#ffb347'],['water','水','#3fd8ff'],['metal','金属','#c9d6e8'],['fiber','繊維','#7dff8a'],['elec','電子部品','#ffe28a'],['energy','エネルギー','#c792ff'],['med','医薬品','#ff8ab0'],['bait','餌','#a8e063'],['trap','罠','#ff9de2']];
-const RES_NAME=Object.fromEntries(RES.map(r=>[r[0],r[1]]));
-
-const PLANETS=[
- {id:'jungle',name:'密林惑星',oxy:[18,30],food:[60,95],water:[55,90],temp:[20,34],tox:[20,55],rad:[0,20],storm:[20,50],grav:[0.9,1.2],pal:{sky:'#06281c',far:'#0b3d2a',ground:'#14532d',accent:'#2fe8c8'},tiles:{forest:30,water:10,rock:8,wreck:3,cave:5,ruin:3,crystal:4,hazard:5},note:'植物と水は豊富。毒性と病気に注意。'},
- {id:'desert',name:'砂漠惑星',oxy:[14,24],food:[10,35],water:[5,30],temp:[30,46],tox:[0,20],rad:[10,35],storm:[25,60],grav:[0.8,1.1],pal:{sky:'#2a1608',far:'#5a3410',ground:'#8a5a24',accent:'#ffb347'},tiles:{forest:6,water:4,rock:16,wreck:5,cave:6,ruin:4,crystal:6,hazard:6},note:'水と食料が乏しく高温。残骸と岩場が多い。'},
- {id:'ice',name:'氷結惑星',oxy:[16,28],food:[15,40],water:[50,85],temp:[-34,-12],tox:[0,15],rad:[5,25],storm:[30,65],grav:[0.9,1.3],pal:{sky:'#0a1a33',far:'#274b73',ground:'#9fc6e8',accent:'#bfe9ff'},tiles:{forest:8,water:12,rock:14,wreck:4,cave:6,ruin:3,crystal:7,hazard:5},note:'極寒。焚き火と空調なしでは体温が奪われる。'},
- {id:'volcano',name:'火山惑星',oxy:[8,18],food:[10,35],water:[10,35],temp:[34,52],tox:[35,70],rad:[10,40],storm:[10,35],grav:[1.0,1.4],pal:{sky:'#260a06',far:'#571f10',ground:'#3a2018',accent:'#ff7a59'},tiles:{forest:5,water:4,rock:18,wreck:4,cave:7,ruin:3,crystal:10,hazard:12},note:'金属とエネルギーは豊富。熱と溶岩地帯が危険。'},
- {id:'crystal',name:'結晶惑星',oxy:[12,22],food:[20,45],water:[25,55],temp:[2,20],tox:[10,35],rad:[15,45],storm:[5,30],grav:[0.6,1.0],pal:{sky:'#160a2e',far:'#35205e',ground:'#4a3577',accent:'#c792ff'},tiles:{forest:8,water:7,rock:12,wreck:3,cave:6,ruin:5,crystal:16,hazard:5},note:'エネルギーが豊富で重力が軽い。放射線に注意。'},
- {id:'swamp',name:'湿地惑星',oxy:[16,26],food:[50,85],water:[65,95],temp:[16,30],tox:[30,65],rad:[0,20],storm:[30,60],grav:[0.9,1.2],pal:{sky:'#0d2412',far:'#1d4423',ground:'#2c5a2e',accent:'#a8e063'},tiles:{forest:24,water:16,rock:6,wreck:3,cave:4,ruin:3,crystal:3,hazard:9},note:'食料と水は多いが毒性ガスと病気が多い。'},
- {id:'radiation',name:'放射線惑星',oxy:[10,20],food:[15,40],water:[20,50],temp:[0,24],tox:[25,55],rad:[55,90],storm:[15,45],grav:[0.9,1.3],pal:{sky:'#1c2408',far:'#3d4d14',ground:'#556b1e',accent:'#d8ff5e'},tiles:{forest:10,water:7,rock:15,wreck:7,cave:6,ruin:5,crystal:8,hazard:10},note:'放射線が強い。遮蔽板と防護スーツが命綱。'},
- {id:'ocean',name:'海洋惑星',oxy:[18,30],food:[45,80],water:[80,100],temp:[14,30],tox:[0,25],rad:[0,20],storm:[35,70],grav:[0.9,1.1],pal:{sky:'#06203d',far:'#0d3d66',ground:'#c2a86b',accent:'#3fd8ff'},tiles:{forest:14,water:8,rock:8,wreck:4,cave:3,ruin:3,crystal:4,hazard:4,sea:42},note:'海のみの惑星。島を渡り歩く。筏があれば海を渡れる。嵐に注意。'},
- {id:'gas',name:'ガス惑星',oxy:[4,12],food:[20,50],water:[20,50],temp:[-6,18],tox:[45,85],rad:[10,40],storm:[40,75],grav:[0.5,0.9],pal:{sky:'#241233',far:'#4a2566',ground:'#6b4a8a',accent:'#ff9de2'},tiles:{forest:12,water:6,rock:10,wreck:4,cave:4,ruin:4,crystal:9,hazard:8,gasgap:34},note:'ガスに包まれた浮遊島。酸素が薄く毒性が高い。橋キットでガス帯を渡れる。'},
- {id:'rock',name:'岩石惑星',oxy:[8,18],food:[5,30],water:[10,35],temp:[-10,26],tox:[0,20],rad:[10,35],storm:[10,40],grav:[1.1,1.5],pal:{sky:'#14161f',far:'#2e3242',ground:'#4c5064',accent:'#c9d6e8'},tiles:{forest:5,water:5,rock:24,wreck:5,cave:9,ruin:4,crystal:6,hazard:6},note:'金属は豊富だが食料と酸素が乏しい。重力が強い。'},
- {id:'fungus',name:'菌類惑星',oxy:[14,26],food:[55,90],water:[45,80],temp:[10,26],tox:[40,75],rad:[0,25],storm:[15,45],grav:[0.8,1.1],pal:{sky:'#1d0f2b',far:'#3a1d54',ground:'#4f2d6e',accent:'#7dffce'},tiles:{forest:28,water:10,rock:7,wreck:3,cave:7,ruin:4,crystal:5,hazard:9},note:'食べられる菌類が多いが毒性も高い。'},
- {id:'storm',name:'嵐惑星',oxy:[14,26],food:[25,55],water:[35,70],temp:[4,26],tox:[10,40],rad:[5,30],storm:[65,95],grav:[0.9,1.3],pal:{sky:'#0d1626',far:'#24365a',ground:'#3d5578',accent:'#ffe28a'},tiles:{forest:14,water:9,rock:13,wreck:6,cave:5,ruin:4,crystal:7,hazard:7},note:'嵐が頻繁に来る。遮蔽と拠点の備えが重要。'},
+function rngFrom(seed){const r=mulberry(typeof seed==='string'?hashStr(seed):seed);return{r,ri:(a,b)=>a+Math.floor(r()*(b-a+1)),rf:(a,b)=>a+r()*(b-a),pick:a=>a[Math.floor(r()*a.length)],chance:p=>r()<p,
+ shuffle:a=>{const x=a.slice();for(let i=x.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}}}
+const FOODS=[['fruit','木の実'],['bug','虫'],['fish','小魚'],['nectar','花蜜']];
+const FOOD_NAME=Object.fromEntries(FOODS);
+const ROOMS=[
+ {id:'forest',name:'森の部屋',level:1,sky:'#123d2a',far:'#1d5c3a',ground:'#2e7d46',accent:'#a8e063'},
+ {id:'aquarium',name:'水槽',level:1,sky:'#07304d',far:'#0b4a6e',ground:'#0e6b8f',accent:'#3fd8ff'},
+ {id:'desert',name:'砂漠の部屋',level:1,sky:'#4a2c14',far:'#7a4a1e',ground:'#c98f3d',accent:'#ffe28a'},
+ {id:'snow',name:'雪原の部屋',level:2,sky:'#274b73',far:'#7fb2d9',ground:'#e8f4ff',accent:'#ffffff'},
+ {id:'floating',name:'浮遊空間',level:3,sky:'#241243',far:'#3b1d6e',ground:'#5b3a9e',accent:'#ff9de2'},
+ {id:'volcano',name:'火山の部屋',level:4,sky:'#2b0d0d',far:'#571d14',ground:'#3a2a2a',accent:'#ff7a3d'},
+ {id:'crystal',name:'結晶の部屋',level:5,sky:'#10233f',far:'#274b73',ground:'#3d6e9e',accent:'#8ef6ff'},
+ {id:'mushroom',name:'菌類の部屋',level:6,sky:'#1d2b12',far:'#35551d',ground:'#4a6e2e',accent:'#d8ff7a'}
 ];
-const NAME_A=['ロギ','ケプラ','ヴェガ','ノクス','アストラ','ミラ','セレス','オルフェ','タリ','ゼノ','ルーメ','カイロ'];
-const NAME_B=['ティ','オン','ア','イス','エラ','ウム','オス','イナ','エク','アラ'];
-
-const TILE={
- plain:{name:'平地',yield:{fiber:1},charges:2},
- forest:{name:'植物群',yield:{food:2,fiber:1},charges:3},
- water:{name:'水源',yield:{water:3},charges:3},
- rock:{name:'岩場',yield:{metal:2},charges:3},
- wreck:{name:'船の残骸',yield:{elec:2,metal:1},charges:2},
- crystal:{name:'結晶',yield:{energy:2},charges:3},
- cave:{name:'洞窟',yield:{metal:2,energy:1},charges:2},
- ruin:{name:'古代遺跡',yield:{elec:3,energy:1},charges:1,xp:14},
- hazard:{name:'危険地帯',yield:{},charges:0},
- sea:{name:'海',yield:{food:1},charges:2},
- gasgap:{name:'ガス帯',yield:{energy:1},charges:2},
- base:{name:'宇宙船（拠点）',yield:{},charges:0},
- seed:{name:'惑星の種の聖域',yield:{},charges:0},
-};
-const FACILITIES=[
- {id:'campfire',name:'焚き火',cost:{fiber:6,metal:2},desc:'餌作りと休息の拠点。生物が寄ってきやすい'},
- {id:'purifier',name:'浄水装置',cost:{metal:8,elec:3},desc:'水を自動生産'},
- {id:'greenhouse',name:'温室',cost:{metal:6,fiber:8,elec:2},desc:'食料を自動生産'},
- {id:'generator',name:'発電機',cost:{metal:10,elec:5},desc:'エネルギーを自動生産'},
- {id:'filter',name:'空気フィルター',cost:{metal:6,elec:4,fiber:4},desc:'ガス惑星へ行くための準備になる'},
- {id:'aircon',name:'空調ユニット',cost:{metal:8,elec:4,energy:4},desc:'氷結・火山惑星へ行くための準備になる'},
- {id:'shield',name:'遮蔽板',cost:{metal:12,elec:3},desc:'放射線・嵐惑星へ行くための準備になる'},
- {id:'storage',name:'飼育スペース',cost:{metal:6,fiber:6},desc:'船内の生物の元気度が回復しやすい。毎朝食料と水を少量補給'},
- {id:'workbench',name:'作業台',cost:{metal:8,fiber:4},desc:'製作と施設のコスト-20%'},
- {id:'antenna',name:'スキャナー塔',cost:{metal:6,elec:8},desc:'生物のスキャン範囲と捕獲率UP、経験値UP'},
+const roomById=id=>ROOMS.find(r=>r.id===id)||ROOMS[0];
+/* id,name,reqLevel,room,sky,far,ground,accent,habitat,areas,desc */
+const TYPE_ROWS=[
+ ['jungle','密林惑星',1,'forest','#06281c','#0b3d2a','#14532d','#2fe8c8','forest',['林の入口','川辺','巨木の根元','霧の奥地'],'湿った空気と巨木の影。葉の擦れる音が絶えない。'],
+ ['desert','砂漠惑星',1,'desert','#3d2410','#7a4a1e','#c98f3d','#ffe28a','desert',['砂丘','オアシス','岩陰','古い遺跡'],'乾いた風と熱い砂。影に生き物の気配がある。'],
+ ['wetland','湿地惑星',1,'aquarium','#0a2e2a','#14524a','#1d6e5c','#7dffc8','water',['浅瀬','葦原','泥の島','霧の池'],'水と泥と葦。水面に波紋が広がる。'],
+ ['rock','岩石惑星',1,'desert','#1a1f2e','#333d52','#596579','#c9d6e8','rock',['岩原','峡谷','石の塔','洞窟の口'],'風化した岩と静かな谷。石の隙間に巣がある。'],
+ ['moss','苔惑星',1,'forest','#102b16','#1d4a24','#2e6e35','#b8ff8a','forest',['苔の丘','朽ち木の森','泉','緑の洞窟'],'一面の苔が光を吸い、柔らかい緑に包まれる。'],
+ ['salt','塩原惑星',1,'desert','#2e2a3d','#6e6a8f','#e8e4f4','#ffffff','desert',['塩の平原','結晶の柱','干上がった湖','風の丘'],'白い塩原が星明かりを跳ね返す。'],
+ ['ice','氷結惑星',2,'snow','#10233f','#7fb2d9','#e8f4ff','#8ef6ff','snow',['雪原','氷の湖','氷柱の森','吹雪の尾根'],'白い静寂と氷のきらめき。毛皮の生物が多い。'],
+ ['fungal','菌類惑星',2,'mushroom','#1d2b12','#35551d','#4a6e2e','#d8ff7a','forest',['胞子の森','巨大キノコ','光る菌床','地下洞窟'],'胞子が漂い、菌糸が淡く光る。'],
+ ['ocean','海洋惑星',3,'aquarium','#06283d','#0b4a6e','#0e6b8f','#3fd8ff','water',['珊瑚の浅瀬','小島','深い海溝','潮の洞窟'],'見渡す限りの海。島は小さく、波は穏やか。'],
+ ['gas','ガス惑星',3,'floating','#241243','#3b1d6e','#5b3a9e','#ff9de2','float',['雲の海','浮遊岩','嵐の渦の縁','虹色の雲層'],'厚い雲の海を、浮遊する生物が漂う。'],
+ ['crystal','結晶惑星',3,'crystal','#10233f','#274b73','#3d6e9e','#8ef6ff','rock',['結晶原','光の峡谷','鏡の池','水晶の塔'],'結晶が光を砕き、虹色に散らす。'],
+ ['volcano','火山惑星',4,'volcano','#2b0d0d','#571d14','#3a2a2a','#ff7a3d','rock',['溶岩原','火口の縁','灰の森','温泉の谷'],'熱い大地と灰の雪。耐熱の生物が暮らす。'],
+ ['radiation','放射線惑星',4,'crystal','#142b12','#2e571d','#4a7d2e','#b8ff3d','rock',['緑の荒野','廃墟','光る泉','遮蔽岩の谷'],'淡く光る荒野。探索者スーツの強化が要る。'],
+ ['storm','嵐惑星',4,'floating','#1a2438','#333d52','#4a5a73','#ffe28a','float',['風の平原','雷の丘','雲の切れ間','竜巻の跡'],'強い風と遠雷。空を泳ぐ生物が多い。'],
+ ['coral','珊瑚惑星',5,'aquarium','#07304d','#0e6b8f','#ff8ab0','#ffd8e8','water',['珊瑚礁','ラグーン','海の洞窟','潮溜まり'],'色とりどりの珊瑚と小魚の群れ。'],
+ ['aurora','オーロラ惑星',5,'snow','#0a1430','#1d3a6e','#d8ecff','#7dffc8','snow',['凍った湖','針葉樹の森','オーロラの丘','氷の洞窟'],'夜空を光の帯が流れ、雪が色づく。'],
+ ['deepsea','深海惑星',5,'aquarium','#020a1a','#06283d','#0a3d5c','#3fd8ff','water',['深海平原','熱水噴出孔','発光生物の森','海底峡谷'],'光の届かない海。生物自身が光る。'],
+ ['gravity','重力異常惑星',6,'floating','#1a0d2e','#3b1d6e','#6e4ab8','#c792ff','float',['浮く岩原','逆さまの滝','重力の渦','空の島'],'石も水も空に浮かぶ、不思議な重力の星。'],
+ ['skyisland','浮島惑星',6,'floating','#0d2e4a','#1d5c8f','#7fb2d9','#ffffff','float',['浮島の草原','雲の橋','滝の島','風の神殿'],'雲海の上に島々が浮かぶ。'],
+ ['twinmoon','双子月惑星',6,'forest','#101a33','#274b73','#2e5c46','#ffe8b8','forest',['月の丘','静かな湖','影の森','石の祭壇'],'二つの月が空に並び、夜が明るい。'],
+ ['crystalcave','結晶洞窟惑星',7,'crystal','#0a1226','#1d3a6e','#3d6e9e','#c792ff','rock',['洞窟入口','水晶の大広間','地下湖','光る回廊'],'地表は静かで、地下に結晶の世界が広がる。'],
+ ['magnetic','磁気嵐惑星',7,'crystal','#1a0d2e','#571d6e','#8f3db8','#ff9de2','float',['磁石の原','砂鉄の丘','嵐の目','浮遊する岩'],'磁気が砂鉄を踊らせ、空が紫に光る。'],
+ ['ember','残り火惑星',7,'volcano','#1a0d08','#3d1d0d','#571d14','#ffb347','rock',['灰の平原','残り火の谷','黒曜石の森','煙の泉'],'燃え尽きた大地に、小さな火が残る。'],
+ ['prism','プリズム惑星',8,'crystal','#12233f','#3d6e9e','#8ef6ff','#ff9de2','float',['虹の平原','光の塔','色の湖','万華鏡の谷'],'光が七色に分かれ、風景が刻々と変わる。']
 ];
-const TOOLS=[
- {id:'tool',name:'工具',cost:{metal:6,fiber:3},desc:'採集量+1'},
- {id:'suit',name:'防護スーツ',cost:{fiber:8,elec:3},desc:'放射線・火山惑星へ行くための準備になる'},
- {id:'raft',name:'筏',cost:{fiber:10,metal:2},desc:'海を渡れる'},
- {id:'bridge',name:'橋キット',cost:{metal:6,fiber:6},desc:'ガス帯を渡れる'},
- {id:'tank',name:'酸素タンク',cost:{metal:6,elec:2},desc:'ガス惑星へ行くための準備になる'},
- {id:'pack',name:'大容量パック',cost:{fiber:8,metal:2},desc:'採集の副産物が増える'},
- {id:'lamp',name:'照明キット',cost:{elec:4,energy:2},desc:'夜の視界が広がる'},
- {id:'boots',name:'踏破ブーツ',cost:{fiber:6,metal:4},desc:'移動時の消費DOWN'},
- {id:'scanner',name:'携帯スキャナー',cost:{elec:5,energy:2},desc:'生物を遠くからスキャンでき、捕獲率UP'},
- {id:'net',name:'捕獲ネット',cost:{fiber:8,metal:3},desc:'手捕りと罠の捕獲率UP'},
- {id:'engine',name:'エンジン強化',cost:{metal:14,elec:8,energy:6},desc:'遠い惑星へ移動できる'},
- {id:'diving',name:'潜水装備',cost:{fiber:8,elec:4},desc:'海洋惑星の深部へ行ける'},
-];
-const SKILLS=[
- ['gather1','採集の達人','採集量+1'],['gather2','資源探知','資源タイルが霧の中でも見える'],
- ['move1','健脚','移動で経験値を得やすくなる'],['move2','夜目','夜の視界+2'],
- ['surv1','昼の探査','昼行性の生物の捕獲率UP'],['surv2','夜の探査','夜行性の生物の捕獲率UP'],
- ['surv3','環境適応','準備が必要な惑星の条件を一部満たす'],['surv4','生物の世話','船内生物の元気度が回復しやすい'],
- ['craft1','省材料','製作・施設のコスト-15%'],['craft2','餌作りの達人','餌と罠の製作量UP'],
- ['base1','拠点整備','拠点での回復量UP'],['base2','自動化','施設の自動生産+50%'],
- ['explore1','地図作成','視界+1、探索経験値UP'],['explore2','危険察知','危険地帯でも採集できる'],
- ['food1','餌の工夫','餌で捕獲率UP'],['food2','保存技術','毎朝食料+1・水+1'],
- ['capture1','捕獲の達人','捕獲率UP'],['capture2','生物との共感','餌の効果と船内生物の元気度UP'],
- ['scan1','スキャン強化','スキャン範囲と捕獲率UP'],['seed1','種の感知','惑星の種の方向が分かる'],
-].map(s=>({id:s[0],name:s[1],desc:s[2]}));
-
-
-/* ---------- 生物 ---------- */
-const RARITY=[['common','よくいる',60,1],['uncommon','少し珍しい',25,2],['rare','珍しい',11,4],['legendary','幻級',4,9]];
-const PERSONALITIES=['臆病','好奇心旺盛','食いしん坊','のんびり','警戒心が強い','人懐こい'];
-const FOODS=['植物','果実','魚','菌','結晶','水草'];
-const BODY_BY_TYPE={ocean:['swim','swim','blob','wing'],gas:['float','wing','blob','float'],
- ice:['quad','blob','quad','insect'],volcano:['quad','insect','blob','quad'],
- jungle:['quad','wing','insect','blob'],swamp:['swim','blob','insect','quad'],
- fungus:['blob','insect','blob','quad'],crystal:['insect','blob','wing','quad'],
- desert:['quad','insect','blob','wing'],radiation:['insect','blob','quad','wing'],
- rock:['quad','insect','blob','quad'],storm:['wing','quad','wing','blob']};
-const SP_A=['モフ','ピコ','ルン','サラ','ノミ','キラ','ポワ','テト','ミル','フワ','コロ','ユラ','シロ','アオ','ヒカリ','モリ'];
-const SP_B=['リン','スケ','モチ','バナ','ドリ','ネコ','ウサ','ガメ','ヒヨ','ムシ','クジ','トカ','フグ','リス','ペン','モグラ'];
-const TRAIT_TEXT={swim:'水辺を好み、泳ぎが得意',float:'ガスの中をふわりと漂う',wing:'空を舞い、風に乗る',
- quad:'四本足で地表を駆ける',insect:'小さな羽と触角を持つ',blob:'柔らかい体で跳ねて進む'};
-function genSpecies(run){
- const type=run.planet.type,bodies=BODY_BY_TYPE[type]||['blob','quad','wing','insect'];
- const used=new Set(),list=[];
- for(let i=0;i<5;i++){
-  let name;do{name=pick(run,SP_A)+pick(run,SP_B);}while(used.has(name));used.add(name);
-  const roll=rnd(run)*100;let acc=0,rar=RARITY[0];
-  for(const r of RARITY){acc+=r[2];if(roll<acc){rar=r;break;}}
-  if(i===0)rar=RARITY[0];
-  const hue=ri(run,0,359);
-  list.push({id:'sp'+run.stage+'_'+i+'_'+run.seed,name,body:pick(run,bodies),
-   color:'hsl('+hue+',75%,62%)',dark:'hsl('+hue+',60%,34%)',
-   personality:pick(run,PERSONALITIES),rarity:rar[0],rarityName:rar[1],rarityScore:rar[3],
-   favorite:pick(run,FOODS),size:pick(run,['小さい','中くらい','大きい']),
-   tempPref:run.planet.temp+ri(run,-8,8),humPref:clamp(run.planet.water+ri(run,-20,20),0,100),
-   trait:TRAIT_TEXT[pick(run,bodies)]||'この惑星に適応している',planetType:type,
-   active:['day','night','both','day','night'][i]});
- }
- // trait must match body
- list.forEach(sp=>{sp.trait=TRAIT_TEXT[sp.body];});
- // 惑星によって昼夜の傾向を変える
- if(['fungus','gas','crystal'].includes(type)){list[3].active='night';}
- if(['desert','storm','ocean'].includes(type)){list[1].active='day';}
- return list;
-}
-function speciesById(run,id){return run.species.find(sp=>sp.id===id);}
-function creaturePassable(run,sp,x,y){
- const t=tileAt(run,x,y);if(!t||t.t==='base'||t.t==='hazard'||t.t==='seed')return false;
- if(t.t==='sea')return sp.body==='swim'||sp.body==='wing'||sp.body==='float';
- if(t.t==='gasgap')return sp.body==='float'||sp.body==='wing';
- return true;
-}
-function spawnCreatures(run){
- run.creatures=[];
- const weights={common:60,uncommon:25,rare:11,legendary:4};
- let guard=0;
- while(run.creatures.length<14&&guard++<800){
-  const x=ri(run,1,W-2),y=ri(run,1,H-2);
-  if(Math.abs(x-run.base.x)+Math.abs(y-run.base.y)<5)continue;
-  if(run.creatures.some(c=>c.x===x&&c.y===y))continue;
-  let total=0;for(const sp of run.species)total+=weights[sp.rarity];
-  let roll=rnd(run)*total,sp=run.species[0];
-  for(const cand of run.species){roll-=weights[cand.rarity];if(roll<=0){sp=cand;break;}}
-  if(!creaturePassable(run,sp,x,y))continue;
-  run.creatures.push({id:'c'+run.stage+'_'+run.creatures.length+'_'+ri(run,1000,9999),
-   speciesId:sp.id,x,y,scanned:false,alert:0});
- }
-}
-function isActive(run,sp){return sp.active==='both'||(sp.active==='night')===isNight(run);}
-function activeLabel(sp){return sp.active==='day'?'昼行性':sp.active==='night'?'夜行性':'昼夜どちらも';}
-function dist(a,b){return Math.abs(a.x-b.x)+Math.abs(a.y-b.y);}
-function registerEncounter(run,sp){
- if(!run.encountered.includes(sp.id)){
-  run.encountered.push(sp.id);
-  const entry=dexEntryOf(run);
-  if(entry&&!entry.encountered.includes(sp.name))entry.encountered.push(sp.name);
-  log(run,'生物を発見: '+sp.name+'（'+sp.rarityName+'・'+sp.personality+'）','good');
-  gainXp(run,4);
- }
-}
-function moveCreatures(run){
- for(const c of run.creatures.slice()){
-  const sp=speciesById(run,c.speciesId);if(!sp||!isActive(run,sp))continue;
-  const d=dist(c,run.player);
-  if(d<=viewRadius(run)+1)registerEncounter(run,sp);
-  if(c.alert>0)c.alert--;
-  let mx=0,my=0;
-  const flee=(sp.personality==='臆病'||sp.personality==='警戒心が強い'||c.alert>0)&&d<=3;
-  const approach=(sp.personality==='好奇心旺盛'||sp.personality==='人懐こい')&&d>1&&d<=4;
-  if(flee){mx=Math.sign(c.x-run.player.x);my=Math.sign(c.y-run.player.y);
-   if(mx&&my){if(rnd(run)<0.5)my=0;else mx=0;}}
-  else if(approach&&rnd(run)<0.6){mx=Math.sign(run.player.x-c.x);my=Math.sign(run.player.y-c.y);
-   if(mx&&my){if(rnd(run)<0.5)my=0;else mx=0;}}
-  else if(rnd(run)<(sp.personality==='のんびり'?0.25:0.55)){
-   const dirs=[[1,0],[-1,0],[0,1],[0,-1],[0,0]];const dir=pick(run,dirs);mx=dir[0];my=dir[1];
-  }
-  const nx=c.x+mx,ny=c.y+my;
-  if((mx||my)&&creaturePassable(run,sp,nx,ny)&&!(nx===run.player.x&&ny===run.player.y)){c.x=nx;c.y=ny;}
- }
-}
-function captureRate(run,c,method){
- const sp=speciesById(run,c.speciesId),d=dist(c,run.player);
- let rate={common:0.62,uncommon:0.48,rare:0.34,legendary:0.2}[sp.rarity];
- if(sp.personality==='人懐こい')rate+=0.18;
- if(sp.personality==='好奇心旺盛')rate+=0.1;
- if(sp.personality==='のんびり')rate+=0.08;
- if(sp.personality==='臆病')rate-=0.12;
- if(sp.personality==='警戒心が強い')rate-=0.15;
- if(sp.personality==='食いしん坊'&&method==='bait')rate+=0.15;
- rate-=Math.max(0,d-1)*0.12;
- if(method==='bait')rate+=0.22;
- if(method==='trap')rate+=0.3;
- if(c.scanned)rate+=0.12;
- if(hasTool(run,'net')&&(method==='hand'||method==='trap'))rate+=0.12;
- if(hasTool(run,'scanner'))rate+=0.05;
- if(hasFac(run,'antenna'))rate+=0.05;
- rate+=0.07*skillCount(run,'capture1')+0.04*skillCount(run,'scan1');
- if(method==='bait')rate+=0.06*skillCount(run,'capture2')+0.05*skillCount(run,'food1');
- if(sp.active==='day')rate+=0.06*skillCount(run,'surv1');
- if(sp.active==='night')rate+=0.06*skillCount(run,'surv2');
- if(sp.active==='night'&&isNight(run))rate+=0.06;
- if(sp.active==='day'&&!isNight(run))rate+=0.04;
- return clamp(rate,0.05,0.95);
-}
-function scanRange(run){return 2+(hasTool(run,'scanner')?2:0)+skillCount(run,'scan1')+(hasFac(run,'antenna')?1:0);}
-function nearestCreature(run,maxD){
- let best=null,bd=1e9;
- for(const c of run.creatures){const sp=speciesById(run,c.speciesId);if(!sp||!isActive(run,sp))continue;const d=dist(c,run.player);if(d<=maxD&&d<bd){bd=d;best=c;}}
- return best;
-}
-function scanCreature(run){
- const c=nearestCreature(run,scanRange(run));
- if(!c||run.ended||run.event||run.pendingLevel||run.pendingName)return false;
- const sp=speciesById(run,c.speciesId);
- c.scanned=true;registerEncounter(run,sp);
- gainXp(run,6);
- log(run,'スキャン: '+sp.name+'／'+sp.rarityName+'／'+sp.personality+'／'+activeLabel(sp)+'／好物は'+sp.favorite+'／'+sp.trait,'good');
- advance(run,1);maybeEvent(run);return true;
-}
-function captureCreature(run,method){
- const c=nearestCreature(run,method==='trap'?2:1);
- if(!c||run.ended||run.event||run.pendingLevel||run.pendingName||run.returnChoice)return false;
- if(method==='bait'&&run.res.bait<1)return false;
- if(method==='trap'&&run.res.trap<1)return false;
- const sp=speciesById(run,c.speciesId);
- if(method==='bait')run.res.bait--;
- if(method==='trap')run.res.trap--;
- const rate=captureRate(run,c,method);
- registerEncounter(run,sp);
- if(rnd(run)<rate){
-  run.creatures=run.creatures.filter(x=>x.id!==c.id);
-  run.pendingName={speciesId:sp.id,speciesName:sp.name,body:sp.body,color:sp.color,dark:sp.dark,
-   personality:sp.personality,rarity:sp.rarity,rarityName:sp.rarityName,rarityScore:sp.rarityScore,
-   favorite:sp.favorite,size:sp.size,tempPref:sp.tempPref,humPref:sp.humPref,trait:sp.trait,active:sp.active,
-   planetName:run.planet.name,planetType:run.planet.typeName,defaultName:sp.name};
-  run.stats.captured++;
-  gainXp(run,10+sp.rarityScore*4);
-  log(run,sp.name+'を捕獲した。名前をつけよう。','good');
- }else{
-  c.alert=6;
-  log(run,sp.name+'に逃げられた（成功率'+Math.round(rate*100)+'%）。','warn');
-  // flee a few tiles
-  for(let i=0;i<3;i++){const nx=c.x+Math.sign(c.x-run.player.x||ri(run,-1,1)),ny=c.y+Math.sign(c.y-run.player.y);
-   if(creaturePassable(run,sp,nx,ny)){c.x=nx;c.y=ny;}}
-  gainXp(run,2);
- }
- advance(run,1);maybeEvent(run);return true;
-}
-function confirmName(run,name){
- if(!run.pendingName)return false;
- const p=run.pendingName;
- const creature=Object.assign({},p,{id:'pet'+Date.now()+'_'+Math.floor(Math.random()*9999),
-  name:(name||'').trim().slice(0,16)||p.defaultName,vitality:78,envTemp:p.tempPref,envHum:p.humPref,
-  caughtDay:run.day,stage:run.stage});
- delete creature.defaultName;
- run.collection.creatures.push(creature);
- const entry=dexEntryOf(run);
- if(entry&&!entry.captured.includes(creature.speciesName+'「'+creature.name+'」'))
-  entry.captured.push(creature.speciesName+'「'+creature.name+'」');
- log(run,'「'+creature.name+'」を宇宙船に迎えた。','good');
- run.pendingName=null;
- return creature;
-}
-function renameCreature(run,id,name){
- const c=run.collection.creatures.find(x=>x.id===id);
- if(!c||!(name||'').trim())return false;
- c.name=name.trim().slice(0,16);return true;
-}
-function feedCreature(run,id){
- const c=run.collection.creatures.find(x=>x.id===id);
- if(!c||run.res.food<1)return false;
- run.res.food--;c.vitality=clamp(c.vitality+18+6*skillCount(run,'capture2'),0,100);
- log(run,'「'+c.name+'」に餌をあげた。元気度'+Math.round(c.vitality),'good');return true;
-}
-function adjustEnv(run,id,temp,hum){
- const c=run.collection.creatures.find(x=>x.id===id);if(!c)return false;
- c.envTemp=clamp(temp,-40,60);c.envHum=clamp(hum,0,100);
- const match=100-Math.abs(c.envTemp-c.tempPref)*1.2-Math.abs(c.envHum-c.humPref)*0.4;
- c.vitality=clamp(c.vitality+(match>75?8:match>50?2:-4),0,100);
- return true;
-}
-function releaseCreature(run,id){
- const i=run.collection.creatures.findIndex(x=>x.id===id);if(i<0)return false;
- const c=run.collection.creatures[i];
- run.collection.creatures.splice(i,1);
- log(run,'「'+c.name+'」を自然に帰した。','info');return true;
-}
-function craftConsumable(run,kind){
- if(!atBase(run))return false;
- if(kind==='bait'){
-  const cost={food:1,fiber:1};if(!canPay(run,cost))return false;
-  pay(run,cost);const n=2+skillCount(run,'craft2');run.res.bait+=n;
-  log(run,'餌を'+n+'個作った。','good');
- }else if(kind==='trap'){
-  const cost={metal:2,fiber:2};if(!canPay(run,cost))return false;
-  pay(run,cost);const n=1+(skillCount(run,'craft2')>0?1:0);run.res.trap+=n;
-  log(run,'罠を'+n+'個作った。','good');
- }else return false;
- gainXp(run,4);advance(run,1);return true;
-}
-function collectSeed(run){
- const t=tileAt(run,run.player.x,run.player.y);
- if(!t||t.t!=='seed'||run.seedCollected||run.ended)return false;
- run.seedCollected=true;run.stats.seeds++;
- run.collection.seeds=(run.collection.seeds||0)+1;
- const entry=dexEntryOf(run);if(entry)entry.seed=true;
- gainXp(run,40);
- log(run,'惑星の種を回収した。宇宙船へ戻ろう。','good');
- advance(run,3);maybeEvent(run);
- if(atBase(run))run.returnChoice=true;
- return true;
-}
-function emptyCollection(){return {creatures:[],dex:[],seeds:0,planets:0};}
-
-function skillCount(run,id){return run.skills[id]||0;}
-function hasFac(run,id){return !!run.facilities[id];}
-function hasTool(run,id){return !!run.tools[id];}
-function costMult(run,kind){
- let m=1;
- if(kind!=='signal'&&hasFac(run,'workbench'))m*=0.8;
- 
- if(skillCount(run,'craft1'))m*=Math.pow(0.85,skillCount(run,'craft1'));
- 
- return m;
-}
-function scaledCost(run,cost,kind){
- const stageM=(1+0.3*(run.stage-1)),m=costMult(run,kind)*stageM,out={};
- for(const k in cost)out[k]=Math.max(1,Math.round(cost[k]*m));
- return out;
-}
-function canPay(run,cost){return Object.keys(cost).every(k=>(run.res[k]||0)>=cost[k]);}
-function pay(run,cost){for(const k in cost)run.res[k]-=cost[k];}
-function costText(cost){return Object.keys(cost).map(k=>RES_NAME[k]+cost[k]).join(' ');}
-function log(run,text,kind){run.log.push({day:run.day,text,kind:kind||'info'});if(run.log.length>120)run.log.splice(0,run.log.length-120);}
-function gainXp(run,n){
- if(run.flags&&run.flags.noXp)return;
- if(hasFac(run,'antenna'))n=Math.round(n*1.2);
- run.xp+=n;
- while(run.xp>=run.xpNext&&!run.pendingLevel){
-  run.xp-=run.xpNext;run.level++;run.xpNext=Math.round(run.xpNext*1.35+10);
-  run.pendingLevel=shuffle(run,SKILLS).slice(0,3).map(s=>s.id);
-  log(run,'レベル'+run.level+'になった。スキルを選べる。','good');
- }
-}
-function hurt(run,n,cause){/* 生存要素なし: ダメージもゲームオーバーもない */}
-function idx(x,y){return y*W+x;}
-function inMap(x,y){return x>=0&&y>=0&&x<W&&y<H;}
-function tileAt(run,x,y){return inMap(x,y)?run.map[idx(x,y)]:null;}
-function passable(run,x,y){
- const t=tileAt(run,x,y);if(!t)return false;
- if(t.t==='sea')return hasTool(run,'raft');
- if(t.t==='gasgap')return hasTool(run,'bridge');
- return true;
-}
-function findPath(run,sx,sy,tx,ty){
- if(!passable(run,tx,ty))return null;
- const prev=new Map(),q=[[sx,sy]],seen=new Set([sx+','+sy]);
- while(q.length){
-  const [x,y]=q.shift();
-  if(x===tx&&y===ty){
-   const path=[];let cur=x+','+y;
-   while(cur!==sx+','+sy){const [cx,cy]=cur.split(',').map(Number);path.unshift([cx,cy]);cur=prev.get(cur);}
-   return path;
-  }
-  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-   const nx=x+dx,ny=y+dy,k=nx+','+ny;
-   if(inMap(nx,ny)&&!seen.has(k)&&passable(run,nx,ny)){seen.add(k);prev.set(k,x+','+y);q.push([nx,ny]);}
-  }
- }
- return null;
-}
-function reachableCount(run){
- const seen=new Set(),q=[[run.base.x,run.base.y]];seen.add(run.base.x+','+run.base.y);
- while(q.length){const [x,y]=q.shift();
-  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;
-   if(inMap(nx,ny)&&!seen.has(k)&&passable(run,nx,ny)){seen.add(k);q.push([nx,ny]);}}}
- return seen;
-}
-function genPlanet(run,override){
- const type=(override&&PLANETS.find(p=>p.id===override.type))||pick(run,PLANETS),R=r=>Math.round(rf(run,r[0],r[1]));
- const p={type:type.id,typeName:type.name,pal:type.pal,note:type.note,
-  name:(override&&override.name)||pick(run,NAME_A)+pick(run,NAME_B)+'-'+ri(run,11,99),
-  oxygen:R(type.oxy),food:R(type.food),water:R(type.water),temp:R(type.temp),
-  toxicity:R(type.tox),radiation:R(type.rad),storm:R(type.storm),
-  gravity:Math.round(rf(run,type.grav[0],type.grav[1])*100)/100};
- p.hazard=Math.round(clamp((p.toxicity+p.radiation+p.storm)/3+Math.abs(p.temp-18)*0.7+Math.max(0,16-p.oxygen)*1.4+(run.stage-1)*5,5,100));
- p.multiplier=Math.round((1+p.hazard/100)*100)/100;
+const PLANET_TYPES=TYPE_ROWS.map(r=>({id:r[0],name:r[1],reqLevel:r[2],room:r[3],pal:{sky:r[4],far:r[5],ground:r[6],accent:r[7]},habitat:r[8],areas:r[9],desc:r[10]}));
+const typeById=id=>PLANET_TYPES.find(t=>t.id===id)||PLANET_TYPES[0];
+const PERSONALITIES=['人懐こい','好奇心旺盛','のんびり','臆病','警戒心が強い','食いしん坊','甘えん坊','マイペース'];
+const RARITIES=[['common','よくいる'],['uncommon','少し珍しい'],['rare','珍しい'],['legendary','幻の']];
+const NAME_A=['ルン','ポル','ミル','タリ','コロ','フィ','セラ','ノル','アミ','ユリ','ハル','モコ','ピコ','ララ','ソル','テト','クム','ニア','オル','ベル'];
+const NAME_B=['バナ','リス','モア','ティ','ポン','ラビ','セロ','ミミ','トル','ナギ','ホシ','ルカ','ペコ','サリ','ドリ','クジ','マロ','フィア','ノコ','レム'];
+const PLANET_A=['タリ','セロ','ミル','ノア','ルカ','フィア','オル','ベル','クム','ニア','ソル','テト','アミ','ユリ','ハル','モコ'];
+const PLANET_B=['ア','オス','イラ','ウン','エラ','イス','オラ','ウム','イア','エス'];
+function planetName(g){return g.pick(PLANET_A)+g.pick(PLANET_B)+'-'+g.ri(2,99)}
+function speciesName(g){return g.pick(NAME_A)+g.pick(NAME_B)}
+function genPlanet(seed,typeId){
+ const g=rngFrom('planet:'+seed);
+ const type=typeId?typeById(typeId):g.pick(PLANET_TYPES);
+ const p={id:'p'+hashStr(seed+':'+type.id).toString(36),seed:String(seed),typeId:type.id,name:planetName(g),
+  temp:g.ri(-30,45),oxygen:g.ri(5,38),gravity:Math.round(g.rf(.4,1.8)*10)/10,
+  climate:g.pick(['穏やか','湿り気が多い','乾いている','風が強い','寒暖差が大きい','霧が多い']),
+  feature:g.pick(['星空がよく見える','独特の香りがする','地面が淡く光る','遠くで鳴き声がする','色鮮やかな植物が多い','静かで落ち着く']),
+  areas:type.areas.map((name,i)=>({id:'a'+i,name,index:i}))};
  return p;
 }
-function genMap(run){
- const type=PLANETS.find(p=>p.id===run.planet.type);
- const weights=Object.assign({plain:100},type.tiles);
- const bag=[];for(const k in weights)for(let i=0;i<weights[k];i++)bag.push(k);
- const map=[];
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const t=pick(run,bag);
-  map.push({t,amt:TILE[t].charges,seen:false});
+function genNearby(level,seed){
+ const g=rngFrom('nearby:'+seed+':'+level);
+ const list=[];let guard=0;
+ while(list.length<6&&guard++<300){
+  const type=g.pick(PLANET_TYPES);
+  const p=genPlanet(seed+'-'+list.length+'-'+g.ri(0,999999),type.id);
+  p.distance=g.ri(1,5);
+  if(list.some(x=>x.name===p.name))continue;
+  list.push(p);
  }
- run.map=map;
- run.base={x:3,y:Math.floor(H/2)};
- let cy=run.base.y;
- for(let x=run.base.x;x<W-1;x++){
-  cy=clamp(cy+ri(run,-1,1),1,H-2);
-  for(let dy=-1;dy<=1;dy++){const t=tileAt(run,x,cy+dy);if(t&&(t.t==='sea'||t.t==='gasgap')){t.t='plain';t.amt=TILE.plain.charges;}}
- }
- const bt=tileAt(run,run.base.x,run.base.y);bt.t='base';bt.amt=0;
- const need={forest:16,water:8,rock:13,wreck:4,cave:4,ruin:3,crystal:6};
- const reach=reachableCount(run);
- const spots=shuffle(run,map.map((t,i)=>({t,i})).filter(o=>o.t.t==='plain'&&reach.has((o.i%W)+','+Math.floor(o.i/W))));
- for(const k in need){
-  let have=map.filter(t=>t.t===k).length;
-  while(have<need[k]&&spots.length){const s=spots.pop();s.t.t=k;s.t.amt=TILE[k].charges;have++;}
- }
- run.player={x:run.base.x,y:run.base.y};
- // 種の聖域: 拠点から遠い到達可能タイル
- const reach2=reachableCount(run);
- let seedSpot=null,bestD=-1;
- for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
-  if(!reach2.has(x+','+y))continue;
-  const t=tileAt(run,x,y);
-  if(t.t==='sea'||t.t==='gasgap'||t.t==='hazard')continue;
-  const d=Math.abs(x-run.base.x)+Math.abs(y-run.base.y)+rnd(run)*6;
-  if(d>bestD){bestD=d;seedSpot=[x,y];}
- }
- if(seedSpot){const st=tileAt(run,seedSpot[0],seedSpot[1]);st.t='seed';st.amt=0;run.seedPos={x:seedSpot[0],y:seedSpot[1]};}
- spawnCreatures(run);
- reveal(run);
-}
-function isNight(run){const h=run.min/60;return h>=19||h<6;}
-function viewRadius(run){
- let r=isNight(run)?2:4;
- r+=skillCount(run,'explore1');
- if(isNight(run)){r+=2*skillCount(run,'move2');if(hasTool(run,'lamp'))r+=2;}
- return r;
-}
-function reveal(run){
- const r=viewRadius(run);
- for(let y=run.player.y-r;y<=run.player.y+r;y++)for(let x=run.player.x-r;x<=run.player.x+r;x++){
-  if(!inMap(x,y))continue;
-  if(Math.abs(x-run.player.x)+Math.abs(y-run.player.y)<=r+1){
-   const t=tileAt(run,x,y);
-   if(!t.seen){t.seen=true;run.stats.explored++;gainXp(run,1+skillCount(run,'explore1'));}
+ let accessible=list.filter(p=>typeById(p.typeId).reqLevel<=level).length;
+ for(let i=0;accessible<2&&i<list.length;i++){
+  if(typeById(list[i].typeId).reqLevel>level){
+   const easy=PLANET_TYPES.filter(t=>t.reqLevel<=level);
+   const np=genPlanet(seed+'-easy'+i,g.pick(easy).id);np.distance=list[i].distance;list[i]=np;accessible++;
   }
  }
+ return list;
 }
-function atBase(run){return run.player.x===run.base.x&&run.player.y===run.base.y;}
-function newRun(seed,stage,carry,collection,planetOverride){
- const run={v:9,seed:seed||((Math.random()*1e9)|0),rngState:0,stage:stage||1,
-  day:1,min:8*60,turn:0,phase:'play',popupSeen:false,
-  res:{food:3,water:3,metal:0,fiber:0,elec:0,energy:8,med:1,bait:2,trap:1},nearby:[],seedDone:false,
-  facilities:{},tools:{},skills:{},level:1,xp:0,xpNext:34,pendingLevel:null,
-  log:[],weather:null,forecast:null,event:null,nextEvent:24,pendingName:null,seedCollected:false,seedPos:null,species:[],creatures:[],encountered:[],
-  stats:{gathered:0,built:0,crafted:0,explored:0,events:0,deaths:0,captured:0,seeds:0},collection:collection||emptyCollection(),dexId:null,
-  ended:null,returnChoice:false,flags:{}};
- run.rngState=run.seed>>>0;
- if(carry){run.skills=Object.assign({},carry.skills);run.tools=Object.assign({},carry.tools);
-  run.facilities=Object.assign({},carry.facilities||{});run.level=carry.level;run.xpNext=carry.xpNext;run.xp=carry.xp||0;
-  if(carry.res)run.res=Object.assign({},carry.res);}
- run.planet=genPlanet(run,planetOverride);
- run.species=genSpecies(run);
- run.flags.noXp=true;genMap(run);delete run.flags.noXp;
- run.dexId=run.planet.name+'#'+run.seed;
- if(!run.collection.dex.some(e=>e.id===run.dexId)){
-  run.collection.dex.push({id:run.dexId,name:run.planet.name,type:run.planet.typeName,
-   oxygen:run.planet.oxygen,food:run.planet.food,water:run.planet.water,temp:run.planet.temp,
-   gravity:run.planet.gravity,toxicity:run.planet.toxicity,radiation:run.planet.radiation,
-   storm:run.planet.storm,note:run.planet.note,pal:run.planet.pal,encountered:[],captured:[],seed:false,stage:run.stage});
-  run.collection.planets=(run.collection.planets||0)+1;
- }
- log(run,'惑星に降り立った。宇宙船が拠点になる。この惑星の種を守り、生物を捕獲しよう。','warn');
- log(run,run.planet.name+'（'+run.planet.typeName+'）。'+run.planet.note,'info');
- run.nearby=genNearby(run);
- return run;
+const BODY_BY_HABITAT={water:['swim','swim','round','long'],float:['float','float','wing','round'],snow:['fur','round','long','fur'],forest:['round','long','wing','fur'],desert:['long','round','shell','wing'],rock:['shell','round','long','fur']};
+const COLORS=['#7dff8a','#3fd8ff','#ffb347','#ff8ab0','#c792ff','#ffe28a','#2fe8c8','#ff7a3d','#a8e063','#8ef6ff','#f4f1de','#e07a5f'];
+function genSpecies(planet,areaIndex,daypart,slot){
+ const type=typeById(planet.typeId);
+ const key=[planet.seed,planet.typeId,areaIndex,daypart,slot].join(':');
+ const g=rngFrom('species:'+key);
+ const rarityRoll=g.r();
+ const rarity=rarityRoll>.97?'legendary':rarityRoll>.88?'rare':rarityRoll>.62?'uncommon':'common';
+ const body=g.pick(BODY_BY_HABITAT[type.habitat]||BODY_BY_HABITAT.forest);
+ const color=g.pick(COLORS);let accent=g.pick(COLORS);if(accent===color)accent=g.pick(COLORS);
+ const parts={body,head:g.pick(['round','pointy','flat','long']),eyes:g.pick(['dot','big','sleepy','star']),
+  ears:g.pick(['none','round','pointy','horn','antenna','fin']),limbs:body==='swim'?'fin':body==='float'?'none':g.pick(['legs','legs','wing','fin']),
+  tail:g.pick(['none','curl','long','fluffy','fin','leaf']),pattern:g.pick(['none','spots','stripes','belly','stars'])};
+ const personality=g.pick(PERSONALITIES);
+ const favorite=g.pick(FOODS)[0];
+ const size=g.pick(['小さい','中くらい','大きい']);
+ const ecology=g.pick([
+  '朝露を好み、静かな場所でよく眠る。','音に敏感で、風の向きで居場所を変える。',
+  '仲間と鳴き交わしながら移動する。','日向ぼっこが好きで、温かい岩の上に集まる。',
+  '夜になると目が淡く光る。','雨上がりに活発になる。','花の香りに引き寄せられる。',
+  '水辺で毛づくろいをする姿がよく見られる。','高い場所から周囲を見回すのが好き。',
+  '地面の振動で近づくものを察知する。']);
+ return {id:'sp'+hashStr(key).toString(36),name:speciesName(g),planetId:planet.id,planetName:planet.name,
+  typeId:planet.typeId,areaIndex,daypart,parts,color,accent,personality,favorite,size,rarity,
+  rarityName:(RARITIES.find(r=>r[0]===rarity)||RARITIES[0])[1],ecology,habitat:type.habitat,room:type.room};
 }
-
-/* ---------- 宇宙マップ ---------- */
-function planetRequirement(typeId,distance){
- const reqs=[];
- if(typeId==='radiation')reqs.push({kind:'suit',label:'防護スーツ または 遮蔽板'});
- if(typeId==='gas')reqs.push({kind:'gas',label:'酸素タンク または 空気フィルター（浮遊生物でも可）'});
- if(typeId==='ocean')reqs.push({kind:'ocean',label:'筏 または 潜水装備（水生生物でも可）'});
- if(typeId==='ice'||typeId==='volcano')reqs.push({kind:'climate',label:'防護スーツ または 空調ユニット'});
- if(typeId==='storm')reqs.push({kind:'shield',label:'遮蔽板'});
- if(distance>=4)reqs.push({kind:'engine',label:'エンジン強化（遠い惑星）'});
- return reqs;
+function speciesForArea(planet,areaIndex,daypart){
+ const out=[];
+ for(let slot=0;slot<3;slot++)out.push(genSpecies(planet,areaIndex,daypart,slot));
+ /* 昼夜どちらにも出る種を1つ混ぜる */
+ out.push(genSpecies(planet,areaIndex,'both',areaIndex));
+ return out;
 }
-function requirementMet(run,req){
- if(skillCount(run,'surv3')>0&&(req.kind==='climate'||req.kind==='shield'))return true;
- switch(req.kind){
-  case 'suit':return hasTool(run,'suit')||hasFac(run,'shield');
-  case 'gas':return hasTool(run,'tank')||hasFac(run,'filter')||run.collection.creatures.some(c=>c.body==='float');
-  case 'ocean':return hasTool(run,'raft')||hasTool(run,'diving')||run.collection.creatures.some(c=>c.body==='swim');
-  case 'climate':return hasTool(run,'suit')||hasFac(run,'aircon');
-  case 'shield':return hasFac(run,'shield');
-  case 'engine':return hasTool(run,'engine');
- }
- return true;
-}
-function travelCost(node){return node.distance*3;}
-function canTravel(run,node){
- const reasons=[];
- for(const req of node.requirements)if(!requirementMet(run,req))reasons.push(req.label+'が必要');
- if(run.res.energy<travelCost(node))reasons.push('燃料（エネルギー）'+travelCost(node)+'が必要');
- return {ok:reasons.length===0,reasons};
-}
-function genNearby(run){
- const nodes=[];let guard=0;
- while(nodes.length<6&&guard++<200){
-  const type=pick(run,PLANETS);
-  const distance=nodes.length<2?ri(run,1,2):ri(run,1,5);
-  const name=pick(run,NAME_A)+pick(run,NAME_B)+'-'+ri(run,11,99);
-  if(nodes.some(n=>n.name===name))continue;
-  nodes.push({id:'node'+run.stage+'_'+nodes.length+'_'+ri(run,1000,9999),name,
-   type:type.id,typeName:type.name,pal:type.pal,note:type.note,distance,
-   requirements:planetRequirement(type.id,distance),
-   x:ri(run,8,92),y:ri(run,10,90)});
- }
- // 近くて準備なしで行ける惑星を最低2つ保証
- let easy=nodes.filter(n=>n.requirements.length===0&&n.distance<=2).length;
- for(let i=0;easy<2&&i<nodes.length;i++){
-  if(nodes[i].requirements.length||nodes[i].distance>2){
-   const easyId=pick(run,['jungle','desert','swamp','rock','fungus','crystal']);const type=PLANETS.find(p=>p.id===easyId);
-   nodes[i].type=type.id;nodes[i].typeName=type.name;nodes[i].pal=type.pal;nodes[i].note=type.note;
-   nodes[i].distance=ri(run,1,2);nodes[i].requirements=[];easy++;
-  }
- }
- return nodes;
-}
-function travelTo(run,nodeId){
- const node=(run.nearby||[]).find(n=>n.id===nodeId);
- if(!node||run.pendingName||run.pendingLevel)return null;
- const check=canTravel(run,node);
- if(!check.ok)return null;
- run.res.energy-=travelCost(node);
- const carry={skills:run.skills,tools:run.tools,facilities:run.facilities,res:run.res,
-  level:run.level,xpNext:run.xpNext,xp:run.xp};
- const nr=newRun((Math.random()*1e9)|0,run.stage+1,carry,run.collection,
-  {type:node.type,name:node.name});
- nr.stats=run.stats;nr.flags=run.flags;
- log(nr,node.name+'へ移動した。種を守り、生物を捕獲しよう。','warn');
- return nr;
-}
-
-function dexEntryOf(run){return run.collection.dex.find(e=>e.id===run.dexId)||null;}
-function nextPlanet(run){
- const node=(run.nearby||[]).find(n=>canTravel(run,n).ok)||(run.nearby||[])[0];
- if(node){run.res.energy=Math.max(run.res.energy,travelCost(node));return travelTo(run,node.id);}
- return run;
-}
-function dawn(run){
- run.day++;
- for(const t of run.map){const cap=TILE[t.t].charges;if(cap&&t.amt<cap&&rnd(run)<0.35)t.amt++;}
- if(hasFac(run,'storage')){run.res.food+=1;run.res.water+=1;}
- if(skillCount(run,'food2')){run.res.food+=skillCount(run,'food2');run.res.water+=skillCount(run,'food2');}
- const p=run.planet;
- run.forecast=null;
- if(rnd(run)*100<p.storm*0.5)run.forecast=pick(run,['嵐','寒波','熱波','毒性霧']);
- log(run,'DAY '+run.day+' 朝。'+(run.forecast?'今日は'+run.forecast+'の予報。対策を。':'天候は安定している。'),run.forecast?'warn':'info');
- if(run.forecast&&rnd(run)<0.75)run.weather={type:run.forecast,left:ri(run,10,20),startIn:ri(run,6,18)};
-}
-function advance(run,turns,opts){
+function makeIndividual(sp,opts){
  opts=opts||{};
- for(let i=0;i<turns;i++){
-  run.turn++;
-  const wasNight=isNight(run);
-  run.min+=TURN_MIN;
-  if(run.min>=24*60){run.min-=24*60;dawn(run);}
-  if(isNight(run)!==wasNight){
-   log(run,isNight(run)?'夜になった。夜行性の生物が出てくる。':'朝になった。昼行性の生物が出てくる。','info');
-  }
-  const prod=1+0.5*skillCount(run,'base2');
-  if(hasFac(run,'purifier'))run.res.water+=0.045*prod;
-  if(hasFac(run,'greenhouse'))run.res.food+=0.04*prod;
-  if(hasFac(run,'generator'))run.res.energy+=0.05*prod;
-  if(run.weather){
-   const w=run.weather;
-   if(w.startIn>0)w.startIn--;
-   else if(--w.left<=0){log(run,w.type+'が去った。','info');run.weather=null;}
-  }
-  reveal(run);
-  moveCreatures(run);
-  for(const c of run.collection.creatures){
-   const match=100-Math.abs((c.envTemp==null?c.tempPref:c.envTemp)-c.tempPref)*1.2-Math.abs((c.envHum==null?c.humPref:c.envHum)-c.humPref)*0.4;
-   c.vitality=clamp(c.vitality+(match>75?0.06:hasFac(run,'storage')?0.02:-0.03),5,100);
-  }
-  if(run.seedCollected&&atBase(run)&&!run.returnChoice&&!run.seedDone){run.returnChoice=true;log(run,'種を持ち帰った。宇宙マップで次の惑星を選べる。','good');}
+ const g=rngFrom('ind:'+(opts.seed||Math.random()));
+ const shiny=!!opts.shiny;
+ return {id:'c'+Date.now().toString(36)+Math.floor(Math.random()*99999).toString(36),
+  speciesId:sp.id,speciesName:sp.name,name:opts.name||sp.name,shiny,
+  color:shiny?shiftColor(sp.color):sp.color,accent:shiny?shiftColor(sp.accent):sp.accent,
+  parts:sp.parts,personality:sp.personality,favorite:sp.favorite,size:sp.size,rarity:sp.rarity,rarityName:sp.rarityName,
+  ecology:sp.ecology,habitat:sp.habitat,room:sp.room,scale:Math.round(g.rf(.82,1.22)*100)/100,
+  planetName:opts.planetName||sp.planetName,areaName:opts.areaName||'',caughtAt:opts.caughtAt||new Date().toISOString().slice(0,10),
+  perch:g.ri(0,2),ornament:g.pick(['plant','rock','lamp','none'])};
+}
+function shiftColor(hex){
+ const n=parseInt(hex.slice(1),16);let r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+ const m=Math.max(r,g,b),mn=Math.min(r,g,b);
+ return '#'+[b,m,r].map(v=>clamp(Math.round(v*.75+80),0,255).toString(16).padStart(2,'0')).join('');
+}
+function xpForLevel(level){return 40+(level-1)*30}
+function levelFromXp(xp){let lv=1,rest=xp;while(rest>=xpForLevel(lv)){rest-=xpForLevel(lv);lv++}return{level:lv,into:rest,next:xpForLevel(lv)}}
+const UNLOCKS={
+ 2:['罠','雪原の部屋','氷結・菌類惑星'],
+ 3:['スキャナー（好物が分かる）','浮遊空間','海洋・ガス・結晶惑星'],
+ 4:['捕獲ネット','火山の部屋','火山・放射線・嵐惑星'],
+ 5:['ソナー（色違いの気配）','結晶の部屋','珊瑚・オーロラ・深海惑星'],
+ 6:['探索者スーツ強化','菌類の部屋','重力異常・浮島・双子月惑星'],
+ 7:['エンジン強化','結晶洞窟・磁気嵐・残り火惑星'],
+ 8:['プリズム惑星']
+};
+function stockCapacity(level){return{fruit:4+level,bug:4+level,fish:4+level,nectar:4+level,trap:level>=2?2+level:0,net:level>=4?1+level:0}}
+function defaultState(){
+ return {v:10,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,
+  areaIndex:0,daypart:'day',stock:{fruit:5,bug:5,fish:5,nectar:5,trap:0,net:0},
+  creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
+}
+function normalizeState(s){
+ const d=defaultState();if(!s||typeof s!=='object')return d;
+ const out=Object.assign(d,s);
+ out.creatures=Array.isArray(s.creatures)?s.creatures:[];
+ out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
+ out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
+ out.visited=s.visited&&typeof s.visited==='object'?s.visited:{};
+ out.nearby=Array.isArray(s.nearby)?s.nearby:[];
+ out.stock=Object.assign({},d.stock,s.stock||{});
+ out.xp=Math.max(0,+s.xp||0);out.level=levelFromXp(out.xp).level;
+ return out;
+}
+function gainXp(state,amount){
+ const before=state.level;state.xp+=amount;state.level=levelFromXp(state.xp).level;
+ const unlocked=[];
+ for(let lv=before+1;lv<=state.level;lv++)(UNLOCKS[lv]||[]).forEach(u=>unlocked.push(u));
+ return{levelUp:state.level>before,unlocked};
+}
+function captureCheck(state,sp,method){
+ /* method: hand / food:fruit 等 / trap / net。準備が合えば確実 */
+ if(method==='trap')return state.level>=2?(state.stock.trap>0?{ok:true,consume:'trap'}:{ok:false,reason:'罠のストックがない。船で補充しよう。'}):{ok:false,reason:'罠はレベル2で解放される。'};
+ if(method==='net')return state.level>=4?(state.stock.net>0?{ok:true,consume:'net'}:{ok:false,reason:'ネットのストックがない。船で補充しよう。'}):{ok:false,reason:'捕獲ネットはレベル4で解放される。'};
+ if(method&&method.indexOf('food:')===0){
+  const food=method.slice(5);
+  if(!(state.stock[food]>0))return{ok:false,reason:FOOD_NAME[food]+'のストックがない。船で補充しよう。'};
+  if(food===sp.favorite)return{ok:true,consume:food,favorite:true};
+  if(sp.personality==='食いしん坊'||sp.personality==='人懐こい'||sp.personality==='のんびり')return{ok:true,consume:food};
+  return{ok:false,reason:sp.name+'は'+FOOD_NAME[food]+'に興味を示さなかった。好物の餌か罠・ネットなら確実だ。',consume:food};
  }
+ if(sp.personality==='人懐こい'||sp.personality==='甘えん坊')return{ok:true};
+ return{ok:false,reason:sp.name+'は警戒して離れた。餌や罠の準備をしよう。'};
 }
-function maybeEvent(run){
- if(run.ended||run.event||run.pendingLevel||run.returnChoice)return;
- if(run.turn<run.nextEvent)return;
- run.nextEvent=run.turn+ri(run,18,32);
- const pool=EVENTS.filter(e=>!e.cond||e.cond(run));
- if(!pool.length)return;
- const e=pick(run,pool);
- run.event={id:e.id,title:e.title,text:typeof e.text==='function'?e.text(run):e.text,
-  choices:e.choices.map(c=>({label:c[0],eff:c[1],result:c[2],need:c[3]||null}))};
+function applyCapture(state,sp,individual,method){
+ const check=captureCheck(state,sp,method);
+ if(!check.ok){if(check.consume)state.stock[check.consume]=Math.max(0,state.stock[check.consume]-1);return{ok:false,reason:check.reason}}
+ if(check.consume)state.stock[check.consume]=Math.max(0,state.stock[check.consume]-1);
+ const isNew=!state.speciesDex[sp.id]||!state.speciesDex[sp.id].caughtAt;
+ const hasNormal=state.creatures.some(c=>c.speciesId===sp.id&&!c.shiny);
+ const hasShiny=state.creatures.some(c=>c.speciesId===sp.id&&c.shiny);
+ let kept=false,note='';
+ if(individual.shiny&&!hasShiny){state.creatures.push(individual);kept=true;note='色違いを船に迎えた。'}
+ else if(!individual.shiny&&!hasNormal){state.creatures.push(individual);kept=true;note='船に迎えた。'}
+ else note='同じ種がすでに船にいるため、図鑑記録を更新して惑星へ帰した。';
+ state.speciesDex[sp.id]={species:sp,seenAt:state.speciesDex[sp.id]&&state.speciesDex[sp.id].seenAt||individual.caughtAt,
+  caughtAt:individual.caughtAt,planetName:individual.planetName,areaName:individual.areaName,
+  shinySeen:!!(state.speciesDex[sp.id]&&state.speciesDex[sp.id].shinySeen)||individual.shiny};
+ const xp=isNew?30:(individual.shiny?50:5);
+ const up=gainXp(state,xp);
+ return{ok:true,kept,note,isNew,xp,levelUp:up.levelUp,unlocked:up.unlocked};
 }
-function applyEff(run,eff){
- for(const k in eff||{}){
-  const v=eff[k];
-  if(RES_NAME[k])run.res[k]=Math.max(0,(run.res[k]||0)+v);
-  else if(k==='hp'||k==='sat'||k==='hyd'||k==='oxy'){/* 生存要素なし */}
-  else if(k==='xp')gainXp(run,v);
-  else if(k==='flag')run.flags[v]=true;
- }
+function registerPlanet(state,planet){
+ state.visited[planet.id]=true;
+ if(!state.planetDex[planet.id])state.planetDex[planet.id]={planet,encountered:{},firstVisit:new Date().toISOString().slice(0,10)};
+ else state.planetDex[planet.id].planet=planet;
+ return state.planetDex[planet.id];
 }
-const EVENTS=[
- {id:'creature',title:'大きな生物の気配',text:'夜の闇から、大きな生物の気配が近づいてくる。捕獲は難しそうだ。',cond:r=>isNight(r)&&!atBase(r),
-  choices:[['静かに隠れる',{xp:4},'息を殺してやり過ごした。'],['食料を置いて離れる',{food:-1,xp:6},'生物は食料に夢中になった。','food'],['音を立てて追い払う',{xp:8},'追い払えた。']]},
- {id:'drift',title:'漂着物',text:'風に乗って、船の破片らしいものが転がってきた。',
-  choices:[['漁る',{elec:3,metal:2,xp:5},'使える部品が残っていた。'],['放置する',{},'何も起きなかった。']]},
- {id:'signal_echo',title:'種の共鳴',text:'惑星の種が、かすかに共鳴している気がする。',
-  choices:[['耳を澄ます',{xp:16},'種のある方向が少し分かった。'],['休む',{xp:5},'少し眠れた。']]},
- {id:'sick',title:'体調不良',text:'頭が重い。異星の環境に体が慣れていない。',
-  choices:[['医薬品を使う',{med:-1,xp:10},'回復した。','med'],['我慢して進む',{sat:0},'少し休みながら進んだ。'],['休養する',{xp:6},'少し良くなった。']]},
- {id:'breakdown',title:'施設の故障',text:'拠点の設備から異音がする。',cond:r=>Object.keys(r.facilities).length>0,
-  choices:[['修理する',{metal:-3,xp:8},'直った。','metal'],['放置する',{energy:-4},'出力が落ちた。']]},
- {id:'fruit',title:'見知らぬ果実',text:'鮮やかな色の果実が実っている。食べられるだろうか。',
-  choices:[['食べる',{food:3},'甘くて腹にたまった。'],['持ち帰る',{food:3},'食料として確保した。'],['避ける',{},'安全策を取った。']]},
- {id:'spring',title:'澄んだ泉',text:'岩の間から、澄んだ水が湧き出ている。',
-  choices:[['飲んで汲む',{water:4},'生き返る心地だ。'],['顔を洗う',{water:2},'気分が晴れた。']]},
- {id:'ruin_echo',title:'遺跡の記録',text:'古代の記録装置が、かすかに光っている。',
-  choices:[['読み取る',{xp:20,elec:2},'未知の技術の断片を得た。'],['部品を外す',{elec:5},'電子部品を回収した。']]},
- {id:'storm_warn',title:'嵐の前兆',text:'空の色が変わってきた。大きな嵐が近づいている。',
-  choices:[['拠点へ急ぐ',{xp:4},'備えを固めた。'],['採集を続ける',{food:2,water:2},'物資を得た。']]},
- {id:'lonely',title:'孤独な夜',text:'星空を見上げると、帰りたい気持ちが強くなる。',
-  choices:[['日誌を書く',{xp:12},'気持ちが整理できた。'],['早く寝る',{xp:8},'よく眠れた。']]},
- {id:'cache',title:'先人の備蓄',text:'岩陰に、誰かが残した備蓄箱があった。',
-  choices:[['開ける',{food:3,water:2,med:1,xp:6},'ありがたい備蓄だった。'],['罠を警戒して開ける',{food:2,water:2},'慎重に開けた。中身は無事だった。']]},
- {id:'gas_pocket',title:'ガスの噴出',text:'地面の割れ目からガスが噴き出した。',cond:r=>r.planet.toxicity>35,
-  choices:[['息を止めて離れる',{xp:4},'なんとか逃れた。'],['ガスを集める',{energy:5},'エネルギー資源を回収した。']]},
-];
-function resolveEvent(run,idx){
- const e=run.event;if(!e)return false;
- const c=e.choices[idx];if(!c)return false;
- if(c.need&&(run.res[c.need]||0)<1)return false;
- applyEff(run,c.eff);
- log(run,e.title+': '+c.result,'info');
- run.stats.events++;run.event=null;
- advance(run,1);
- return true;
+function registerEncounter(state,planet,sp){
+ const e=registerPlanet(state,planet);
+ e.encountered[sp.id]={name:sp.name,areaIndex:sp.areaIndex,daypart:sp.daypart};
+ if(!state.speciesDex[sp.id])state.speciesDex[sp.id]={species:sp,seenAt:new Date().toISOString().slice(0,10),caughtAt:null,planetName:planet.name,areaName:'',shinySeen:false};
 }
-function moveStep(run,dx,dy){
- if(run.ended||run.event||run.pendingLevel||run.pendingName||run.returnChoice)return false;
- const nx=run.player.x+dx,ny=run.player.y+dy;
- if(!passable(run,nx,ny))return false;
- run.player.x=nx;run.player.y=ny;
- let cost=1;
- if(run.weather&&run.weather.type==='嵐'&&run.weather.startIn<=0&&rnd(run)<0.4)cost=2;
- advance(run,cost);
- maybeEvent(run);
- return true;
+function refillStock(state){
+ const cap=stockCapacity(state.level);
+ Object.keys(cap).forEach(k=>{state.stock[k]=cap[k]});
+ return cap;
 }
-function gather(run){
- if(run.ended||run.event||run.pendingLevel||run.pendingName||run.returnChoice)return false;
- const t=tileAt(run,run.player.x,run.player.y);
- const info=TILE[t.t];
- if(!info||!Object.keys(info.yield).length||t.amt<=0)return false;
- t.amt--;
- const bonus=(hasTool(run,'tool')?1:0)+skillCount(run,'gather1');
- const got={};
- for(const k in info.yield){
-  let amt=info.yield[k]+1+(k==='food'||k==='metal'||k==='water'?bonus:0);
-  if(hasTool(run,'pack')&&rnd(run)<0.5)amt+=1;
-  if(k==='food')amt=Math.max(1,Math.round(amt*(0.5+run.planet.food/100)));
-  if(k==='water')amt=Math.max(1,Math.round(amt*(0.5+run.planet.water/100)));
-  got[k]=amt;run.res[k]=(run.res[k]||0)+amt;
- }
- run.stats.gathered++;
- gainXp(run,(info.xp||3));
- log(run,info.name+'で採集: '+Object.keys(got).map(k=>RES_NAME[k]+'+'+got[k]).join(' '),'good');
- advance(run,2);
- maybeEvent(run);
- return true;
+function migrateV9(collection){
+ const state=defaultState();state.migrated=true;
+ if(!collection||typeof collection!=='object')return state;
+ (collection.dex||[]).forEach((e,i)=>{
+  const type=PLANET_TYPES.find(t=>t.name===e.type)||PLANET_TYPES[0];
+  const p=genPlanet('v9-'+(e.id||e.name||i),type.id);p.name=e.name||p.name;
+  registerPlanet(state,p);
+  (e.encountered||[]).forEach(n=>{const sp=genSpecies(p,0,'day',hashStr(String(n))%3);sp.name=String(n);registerEncounter(state,p,sp)});
+ });
+ (collection.creatures||[]).forEach((c,i)=>{
+  const p=genPlanet('v9c-'+(c.planetName||i), (PLANET_TYPES.find(t=>t.name===c.planetType)||PLANET_TYPES[0]).id);
+  if(c.planetName)p.name=c.planetName;
+  const sp=genSpecies(p,0,c.active==='night'?'night':'day',i%3);
+  if(c.speciesName)sp.name=c.speciesName;
+  if(c.color)sp.color=c.color;if(c.personality)sp.personality=c.personality;
+  const ind=makeIndividual(sp,{name:c.name||sp.name,planetName:c.planetName||p.name,areaName:'',seed:'v9'+i});
+  if(!state.creatures.some(x=>x.speciesId===sp.id))state.creatures.push(ind);
+  state.speciesDex[sp.id]={species:sp,seenAt:ind.caughtAt,caughtAt:ind.caughtAt,planetName:ind.planetName,areaName:'',shinySeen:false};
+  state.xp+=30;
+ });
+ state.level=levelFromXp(state.xp).level;
+ refillStock(state);
+ return state;
 }
-function waitTime(run){
- advance(run,6);
- log(run,isNight(run)?'夜の時間を過ごした。':'時間を過ごした。','info');maybeEvent(run);return true;
-}
-function rest(run){return waitTime(run);}
-function sleep(run){
- // 朝/夕方まで時間を進めて、昼夜の生物を切り替える
- const target=isNight(run)?7*60:19*60;
- let turns=0;
- while(run.min!==target&&turns<80){advance(run,1);turns++;}
- log(run,isNight(run)?'夕方になった。夜行性の生物を探そう。':'朝になった。昼行性の生物を探そう。','good');
- return true;
-}
-function buildFacility(run,id){
- const f=FACILITIES.find(x=>x.id===id);
- if(!f||run.facilities[id]||!atBase(run))return false;
- const cost=scaledCost(run,f.cost,'facility');
- if(!canPay(run,cost))return false;
- pay(run,cost);run.facilities[id]=1;run.stats.built++;
- gainXp(run,10);log(run,f.name+'を建設した。'+f.desc,'good');
- advance(run,3);return true;
-}
-function craftTool(run,id){
- const t=TOOLS.find(x=>x.id===id);
- if(!t||run.tools[id]||!atBase(run))return false;
- const cost=scaledCost(run,t.cost,'tool');
- if(!canPay(run,cost))return false;
- pay(run,cost);run.tools[id]=1;run.stats.crafted++;
- 
- gainXp(run,8);log(run,t.name+'を製作した。'+t.desc,'good');
- advance(run,2);return true;
-}
-function chooseSkill(run,id){
- if(!run.pendingLevel||!run.pendingLevel.includes(id))return false;
- run.skills[id]=(run.skills[id]||0)+1;
- run.pendingLevel=null;
- const s=SKILLS.find(x=>x.id===id);
- log(run,'スキル取得: '+s.name+'（'+s.desc+'）','good');
- reveal(run);
- return true;
-}
-function objective(run){
- if(run.returnChoice)return '種を回収した。次の惑星へ進める';
- if(run.seedCollected)return '種を宇宙船へ持ち帰る';
- let hint='';
- if(skillCount(run,'seed1')&&run.seedPos){
-  const dx=run.seedPos.x-run.player.x,dy=run.seedPos.y-run.player.y;
-  hint='（種は'+(dy<-2?'北':dy>2?'南':'')+(dx<-2?'西':dx>2?'東':'')+'の方角）';
- }
- return '惑星の種を回収する'+hint+'／捕獲 '+run.stats.captured+'匹';
-}
-function timeText(run){
- const h=Math.floor(run.min/60),m=run.min%60;
- return 'DAY '+run.day+' '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+(isNight(run)?' 夜':'');
-}
-function autoPlay(seed,policy){
- const run=newRun(seed||1,1,null,emptyCollection());run.popupSeen=true;
- let guard=0,lastTurn=-1,stuck=0;
- const goTo=(tx,ty)=>{
-  const path=findPath(run,run.player.x,run.player.y,tx,ty);
-  if(path&&path.length){const [nx,ny]=path[0];return moveStep(run,nx-run.player.x,ny-run.player.y);}
-  return false;
- };
- while(!run.ended&&!run.returnChoice&&guard++<6000){
-  if(run.turn===lastTurn){if(++stuck>80)break;}else{stuck=0;lastTurn=run.turn;}
-  if(run.pendingName){confirmName(run,null);continue;}
-  if(run.pendingLevel){chooseSkill(run,run.pendingLevel[0]);continue;}
-  if(run.event){const i=run.event.choices.findIndex(c=>!c.need||(run.res[c.need]||0)>=1);resolveEvent(run,Math.max(0,i));continue;}
-  if(policy==='idle'){advance(run,6);continue;}
-  const hour=run.min/60,night=isNight(run),duskSoon=hour>=16.5&&hour<19;
-  const cur=tileAt(run,run.player.x,run.player.y);
-  if(cur.t==='seed'&&!run.seedCollected){collectSeed(run);continue;}
-  // capture nearby
-  const near=nearestCreature(run,2);
-  if(near&&!near.scanned&&dist(near,run.player)<=scanRange(run)){scanCreature(run);continue;}
-  if(near&&dist(near,run.player)<=1){
-   if(run.res.bait>=1)captureCreature(run,'bait');else captureCreature(run,'hand');
-   continue;
-  }
-  if(atBase(run)){
-   if(run.seedCollected){run.returnChoice=true;break;}
-   if(run.res.bait<2&&craftConsumable(run,'bait'))continue;
-   if(night&&run.stats.captured>=3){sleep(run);continue;}
-  }else if(policy==='returnNight'&&(duskSoon||night)){
-   if(goTo(run.base.x,run.base.y))continue;
-  }
-  // gather food/water if low
-  const needFood=run.res.food<3,needWater=run.res.water<3;
-  if(cur.amt>0&&((needFood&&TILE[cur.t].yield.food)||(needWater&&TILE[cur.t].yield.water))){gather(run);continue;}
-  // head to seed (auto player uses scanner knowledge of direction, explores toward it)
-  if(!run.seedCollected&&run.seedPos){
-   // detour to nearby creature within 4
-   const c4=nearestCreature(run,4);
-   if(c4&&policy!=='seedonly'&&run.stats.captured<6){if(goTo(c4.x,c4.y))continue;}
-   if(goTo(run.seedPos.x,run.seedPos.y))continue;
-  }
-  if(run.seedCollected){if(goTo(run.base.x,run.base.y))continue;}
-  // explore nearest unseen
-  let target=null,td=1e9;
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-   const t=tileAt(run,x,y);
-   if(t.seen||!passable(run,x,y))continue;
-   const d=Math.abs(x-run.player.x)+Math.abs(y-run.player.y);
-   if(d<td){td=d;target=[x,y];}
-  }
-  if(target&&goTo(target[0],target[1]))continue;
-  if(atBase(run))sleep(run);else if(!goTo(run.base.x,run.base.y))advance(run,1);
- }
- return {cleared:!!run.returnChoice,dead:!!run.ended,turns:run.turn,days:run.day,
-  captured:run.stats.captured,collection:run.collection.creatures.length,dex:run.collection.dex.length,
-  seed:run.seedCollected,planet:run.planet.type,stuck:stuck>80};
-}
-if(typeof module!=='undefined'&&module.exports){
- module.exports={newRun,nextPlanet,moveStep,gather,rest,sleep,buildFacility,craftTool,
-  chooseSkill,resolveEvent,findPath,passable,reachableCount,autoPlay,advance,
-  genSpecies,spawnCreatures,moveCreatures,captureRate,captureCreature,scanCreature,scanRange,
-  confirmName,renameCreature,feedCreature,adjustEnv,releaseCreature,craftConsumable,collectSeed,
-  emptyCollection,dexEntryOf,nearestCreature,objective,genNearby,canTravel,travelTo,travelCost,planetRequirement,requirementMet,isActive,activeLabel,waitTime,
-  PLANETS,TILE,FACILITIES,TOOLS,SKILLS,W,H,atBase,isNight,tileAt,scaledCost};
+function exportState(state){return JSON.stringify({app:'PLANET',v:10,state},null,2)}
+function importState(text){
+ const data=JSON.parse(text);
+ const s=data&&data.state?data.state:data;
+ if(!s||typeof s!=='object'||!Array.isArray(s.creatures))throw new Error('形式が違う');
+ return normalizeState(s);
 }
 
-/* ---------- UI ---------- */
-if(typeof document!=='undefined'){
-const app=document.getElementById('app');
-let run=null,oldDiscarded=false,tab='act',moving=false,showPlanet=false,collection=emptyCollection();
-function saveCollection(){
- try{localStorage.setItem(COLLECTION_KEY,JSON.stringify(collection));}catch(e){}
+/* ---------- ピクセル描画 ---------- */
+function px(ctx,x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function drawStars(ctx,w,h,seed,n){
+ const g=rngFrom('stars:'+seed);
+ for(let i=0;i<(n||70);i++){const s=g.r()<.12?3:2;px(ctx,g.r()*w,g.r()*h,s,s,g.pick(['#ffffff','#c9d6e8','#ffe8b8','#8ef6ff']))}
 }
-function loadCollection(){
- try{
-  const raw=localStorage.getItem(COLLECTION_KEY);
-  if(raw){const c=JSON.parse(raw);if(c&&Array.isArray(c.creatures)&&Array.isArray(c.dex))return c;}
- }catch(e){}
- return emptyCollection();
+function drawPlanetArt(ctx,planet,w,h){
+ const type=typeById(planet.typeId),pal=type.pal,g=rngFrom('art:'+planet.seed+planet.typeId);
+ px(ctx,0,0,w,h,'#04070d');drawStars(ctx,w,h,planet.seed,60);
+ const cx=w/2,cy=h/2,r=Math.min(w,h)*.34,cell=Math.max(4,Math.round(r/14));
+ for(let y=-r;y<r;y+=cell)for(let x=-r;x<r;x+=cell){
+  const d=Math.sqrt(x*x+y*y);if(d>r)continue;
+  const band=Math.sin((y/r)*4+g.rf(0,1));
+  let col=d>r*.94?pal.accent:(band>.35?pal.far:band<-.4?pal.ground:pal.sky);
+  if(g.r()<.08)col=pal.accent;if(x<-r*.45&&y<-r*.3&&g.r()<.5)col='#ffffff';
+  px(ctx,cx+x,cy+y,cell,cell,col);
+ }
+ if(['gas','gravity','magnetic','prism'].includes(planet.typeId)){
+  for(let i=-18;i<=18;i++){const x=cx+i*(r/12),y=cy+r*.42+Math.sin(i/5)*4;px(ctx,x,y,cell,cell*.7,pal.accent)}
+ }
+ px(ctx,cx+r*.72,cy-r*.78,cell*1.4,cell*1.4,'#e8f4ff');
 }
-collection=loadCollection();
-function save(){
- if(!run)return;
- collection=run.collection;saveCollection();
- try{localStorage.setItem(SAVE_KEY,JSON.stringify(run));}catch(e){}
+function drawScene(ctx,planet,areaIndex,daypart,w,h,roomId){
+ const type=roomId?null:typeById(planet.typeId);
+ const pal=roomId?roomById(roomId):type.pal;
+ const seed=roomId?('room:'+roomId):(planet.seed+':'+areaIndex);
+ const g=rngFrom('scene:'+seed);
+ const night=daypart==='night';
+ px(ctx,0,0,w,h,night?'#050a1c':pal.sky);
+ if(!roomId&&night)drawStars(ctx,w,h*.62,seed,80);
+ if(roomId){for(let x=0;x<w;x+=64)px(ctx,x,0,3,h,'rgba(255,255,255,.08)');px(ctx,0,0,w,10,'#0b1626')}
+ else if(night){px(ctx,w*.82,34,34,34,'#e8f4ff');px(ctx,w*.82+22,28,26,26,'#050a1c')}
+ else{px(ctx,w*.84,30,38,38,'#ffe28a');px(ctx,w*.84+6,24,26,50,'rgba(255,226,138,.35)')}
+ /* 遠景 */
+ for(let i=0;i<9;i++){
+  const bw=w/7,bx=i*bw-bw*.4,bh=h*(.22+g.r()*.3),by=h*.72-bh;
+  ctx.fillStyle=pal.far;
+  ctx.beginPath();ctx.moveTo(bx,h*.74);ctx.lineTo(bx+bw*.5,by);ctx.lineTo(bx+bw,h*.74);ctx.closePath();ctx.fill();
+ }
+ px(ctx,0,h*.7,w,h*.3,pal.ground);
+ for(let i=0;i<130;i++)px(ctx,g.r()*w,h*.7+g.r()*h*.28,4,4,g.r()<.25?pal.accent:'rgba(0,0,0,.22)');
+ /* 小物 */
+ for(let i=0;i<14;i++){
+  const x=g.r()*w,y=h*(.68+g.r()*.2),s=10+g.r()*22;
+  if(roomId==='aquarium'||(!roomId&&type.habitat==='water')){px(ctx,x,y-s*.7,5,s*.7,pal.accent);px(ctx,x-6,y-s*.7,16,6,pal.accent)}
+  else if(g.r()<.55){px(ctx,x,y-s,6,s,'#3a2a1a');px(ctx,x-s*.45,y-s*1.55,s*.95,s*.75,pal.far);px(ctx,x-s*.25,y-s*1.8,s*.55,s*.45,pal.accent)}
+  else{px(ctx,x,y-s*.45,s*.8,s*.45,pal.far);px(ctx,x+s*.15,y-s*.65,s*.45,s*.25,pal.accent)}
+ }
+ if(night&&!roomId)for(let i=0;i<26;i++)px(ctx,g.r()*w,h*.35+g.r()*h*.5,3,3,'#d8ff7a');
+ if(roomId){px(ctx,0,h-12,w,12,'#0b1626');for(let x=18;x<w;x+=72)px(ctx,x,h-34,34,8,pal.accent)}
 }
-function loadSave(){
+function drawCreature(ctx,sp,frame,w,h,opts){
+ opts=opts||{};const parts=sp.parts||{},color=sp.color||'#7dff8a',accent=sp.accent||'#ffe28a';
+ const bob=Math.sin((frame||0)/9)*h*.025;
+ const cx=w/2,cy=h*.6+bob,s=Math.min(w,h)*.82*(opts.scale||sp.scale||1);
+ const dark='rgba(0,0,0,.28)';
+ ctx.clearRect(0,0,w,h);
+ px(ctx,cx-s*.3,h*.88,s*.6,6,'rgba(0,0,0,.3)');
+ /* 尾 */
+ if(parts.tail==='curl'){px(ctx,cx+s*.28,cy-s*.05,s*.2,8,accent);px(ctx,cx+s*.42,cy-s*.22,8,s*.2,accent)}
+ else if(parts.tail==='long'){px(ctx,cx+s*.3,cy,s*.34,7,color)}
+ else if(parts.tail==='fluffy'){px(ctx,cx+s*.3,cy-s*.18,s*.24,s*.3,accent)}
+ else if(parts.tail==='fin'){ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(cx+s*.3,cy);ctx.lineTo(cx+s*.55,cy-s*.22);ctx.lineTo(cx+s*.55,cy+s*.22);ctx.closePath();ctx.fill()}
+ else if(parts.tail==='leaf'){px(ctx,cx+s*.3,cy-s*.16,s*.26,10,'#2e7d46')}
+ /* 脚・ヒレ・翼 */
+ const step=Math.sin((frame||0)/6)*s*.04;
+ if(parts.limbs==='legs'){px(ctx,cx-s*.22,cy+s*.22,s*.12,s*.2,dark);px(ctx,cx+s*.1,cy+s*.22+step,s*.12,s*.2,dark)}
+ else if(parts.limbs==='fin'){ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(cx-s*.1,cy+s*.18);ctx.lineTo(cx+s*.18,cy+s*.38);ctx.lineTo(cx-s*.28,cy+s*.38);ctx.closePath();ctx.fill()}
+ else if(parts.limbs==='wing'){const flap=Math.sin((frame||0)/5)*s*.12;ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(cx,cy-s*.05);ctx.lineTo(cx-s*.55,cy-s*.32-flap);ctx.lineTo(cx-s*.34,cy+s*.12);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(cx,cy-s*.05);ctx.lineTo(cx+s*.55,cy-s*.32-flap);ctx.lineTo(cx+s*.34,cy+s*.12);ctx.closePath();ctx.fill()}
+ /* 体 */
+ const bw=parts.body==='long'?s*.78:parts.body==='shell'?s*.68:s*.62;
+ const bh=parts.body==='long'?s*.42:parts.body==='float'?s*.58:s*.52;
+ px(ctx,cx-bw/2,cy-bh/2,bw,bh,color);
+ px(ctx,cx-bw/2+6,cy-bh/2+6,bw-12,8,'rgba(255,255,255,.28)');
+ if(parts.body==='shell'){px(ctx,cx-bw*.32,cy-bh*.62,bw*.64,bh*.5,accent);px(ctx,cx-4,cy-bh*.62,8,bh*.5,dark)}
+ if(parts.body==='fur'){for(let i=0;i<9;i++)px(ctx,cx-bw/2+i*bw/8,cy+bh/2-4,7,12,color)}
+ if(parts.pattern==='spots'){const g=rngFrom(sp.id||sp.name);for(let i=0;i<7;i++)px(ctx,cx-bw/2+g.r()*bw*.85,cy-bh/2+g.r()*bh*.8,9,9,accent)}
+ else if(parts.pattern==='stripes'){for(let i=0;i<3;i++)px(ctx,cx-bw*.3+i*bw*.28,cy-bh/2,9,bh,accent)}
+ else if(parts.pattern==='belly'){px(ctx,cx-bw*.26,cy+bh*.08,bw*.52,bh*.36,'#fff8e8')}
+ else if(parts.pattern==='stars'){px(ctx,cx-bw*.28,cy-8,16,6,accent);px(ctx,cx-bw*.28+5,cy-13,6,16,accent);px(ctx,cx+bw*.18,cy+bh*.12,12,5,accent);px(ctx,cx+bw*.18+4,cy+bh*.12-4,5,13,accent)}
+ /* 頭 */
+ const hy=cy-bh*.62;
+ if(parts.ears==='round'){px(ctx,cx-s*.3,hy-s*.2,s*.18,s*.18,color);px(ctx,cx+s*.12,hy-s*.2,s*.18,s*.18,color)}
+ else if(parts.ears==='pointy'){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(cx-s*.28,hy);ctx.lineTo(cx-s*.2,hy-s*.34);ctx.lineTo(cx-s*.05,hy);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(cx+s*.05,hy);ctx.lineTo(cx+s*.2,hy-s*.34);ctx.lineTo(cx+s*.28,hy);ctx.closePath();ctx.fill()}
+ else if(parts.ears==='horn'){px(ctx,cx-s*.3,hy-s*.3,9,s*.3,accent);px(ctx,cx+s*.21,hy-s*.3,9,s*.3,accent)}
+ else if(parts.ears==='antenna'){px(ctx,cx-3,hy-s*.34,6,s*.3,accent);px(ctx,cx-9,hy-s*.44,18,14,accent)}
+ else if(parts.ears==='fin'){ctx.fillStyle=accent;ctx.beginPath();ctx.moveTo(cx-s*.24,hy);ctx.lineTo(cx-s*.48,hy-s*.16);ctx.lineTo(cx-s*.42,hy+s*.18);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(cx+s*.24,hy);ctx.lineTo(cx+s*.48,hy-s*.16);ctx.lineTo(cx+s*.42,hy+s*.18);ctx.closePath();ctx.fill()}
+ px(ctx,cx-s*.22,hy-s*.08,s*.44,s*.42,color);
+ px(ctx,cx-s*.22,hy-s*.08,s*.44,7,'rgba(255,255,255,.3)');
+ /* 目 */
+ const blink=((frame||0)%90)>84;
+ if(blink||parts.eyes==='sleepy'){px(ctx,cx-s*.16,hy+s*.1,s*.1,4,'#101820');px(ctx,cx+s*.07,hy+s*.1,s*.1,4,'#101820')}
+ else if(parts.eyes==='big'){px(ctx,cx-s*.17,hy+s*.02,s*.13,s*.17,'#101820');px(ctx,cx+s*.05,hy+s*.02,s*.13,s*.17,'#101820');px(ctx,cx-s*.13,hy+s*.04,5,5,'#fff');px(ctx,cx+s*.09,hy+s*.04,5,5,'#fff')}
+ else if(parts.eyes==='star'){px(ctx,cx-s*.15,hy+s*.06,14,5,'#101820');px(ctx,cx-s*.15+4,hy+s*.02,5,14,'#101820');px(ctx,cx+s*.06,hy+s*.06,14,5,'#101820');px(ctx,cx+s*.06+4,hy+s*.02,5,14,'#101820')}
+ else{px(ctx,cx-s*.15,hy+s*.07,9,12,'#101820');px(ctx,cx+s*.07,hy+s*.07,9,12,'#101820')}
+ px(ctx,cx-5,hy+s*.24,11,5,'#101820');
+ px(ctx,cx-s*.24,hy+s*.2,12,7,'rgba(255,138,176,.75)');px(ctx,cx+s*.13,hy+s*.2,12,7,'rgba(255,138,176,.75)');
+ if(sp.shiny){px(ctx,cx+s*.34,cy-s*.48,18,6,'#ffe28a');px(ctx,cx+s*.34+6,cy-s*.48-6,6,18,'#ffe28a')}
+}
+const LETTERS={P:['1110','1001','1001','1110','1000','1000','1000'],L:['1000','1000','1000','1000','1000','1000','1111'],
+ A:['0110','1001','1001','1111','1001','1001','1001'],N:['1001','1101','1011','1001','1001','1001','1001'],
+ E:['1111','1000','1000','1110','1000','1000','1111'],T:['1111','0110','0110','0110','0110','0110','0110']};
+function drawLogo(ctx,w,h){
+ px(ctx,0,0,w,h,'#04070d');drawStars(ctx,w,h,'logo',90);
+ const word='PLANET',cell=Math.floor(w/34),lw=cell*4,gap=cell*1.4;
+ const total=word.length*lw+(word.length-1)*gap,x0=(w-total)/2,y0=h*.24;
+ word.split('').forEach((ch,i)=>{
+  const x=x0+i*(lw+gap);
+  if(ch==='P'){
+   /* 虫取りあみ: 輪と網目と柄 */
+   const cx=x+lw*.55,cy=y0+cell*1.8,r=cell*1.9;
+   ctx.strokeStyle='#ffe28a';ctx.lineWidth=Math.max(4,cell*.55);
+   ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+   ctx.strokeStyle='rgba(143,246,255,.8)';ctx.lineWidth=2;
+   for(let k=-2;k<=2;k++){ctx.beginPath();ctx.moveTo(cx-r,cy+k*cell*.75);ctx.lineTo(cx+r,cy+k*cell*.75);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(cx+k*cell*.75,cy-r);ctx.lineTo(cx+k*cell*.75,cy+r);ctx.stroke()}
+   px(ctx,x+cell*.2,y0+cell*3.2,cell*.75,cell*3.8,'#c98f3d');
+   const sp=genSpecies(genPlanet('logo','jungle'),0,'day',0);
+   const tmp=document.createElement('canvas');tmp.width=90;tmp.height=90;
+   drawCreature(tmp.getContext('2d'),sp,20,90,90,{});
+   ctx.drawImage(tmp,cx-cell*1.25,cy-cell*1.25,cell*2.5,cell*2.5);
+  }else{
+   LETTERS[ch].forEach((row,y)=>row.split('').forEach((bit,x2)=>{
+    if(bit==='1')px(ctx,x+x2*cell,y0+y*cell,cell-2,cell-2,i%2?'#3fd8ff':'#7dff8a');
+   }));
+  }
+ });
+ px(ctx,x0,y0+cell*7.7,total,5,'#2b4a73');
+}
+function makeDexCardImage(creature){
+ const cv=document.createElement('canvas');cv.width=800;cv.height=1000;const ctx=cv.getContext('2d');
+ px(ctx,0,0,800,1000,'#07101f');drawStars(ctx,800,1000,creature.id,90);
+ px(ctx,28,28,744,944,'#0b1626');ctx.strokeStyle='#3fd8ff';ctx.lineWidth=6;ctx.strokeRect(28,28,744,944);
+ const room=roomById(creature.room);
+ const scene=document.createElement('canvas');scene.width=680;scene.height=420;
+ drawScene(scene.getContext('2d'),null,0,'day',680,420,creature.room);
+ ctx.drawImage(scene,60,60);
+ const tmp=document.createElement('canvas');tmp.width=420;tmp.height=420;
+ drawCreature(tmp.getContext('2d'),creature,24,420,420,{});
+ ctx.drawImage(tmp,190,90);
+ ctx.fillStyle='#ffe28a';ctx.font='54px DotGothic16, monospace';ctx.textAlign='center';
+ ctx.fillText(creature.name,400,560);
+ ctx.fillStyle='#e6eef8';ctx.font='34px DotGothic16, monospace';
+ ctx.fillText(creature.speciesName+(creature.shiny?'（色違い）':''),400,620);
+ ctx.font='28px DotGothic16, monospace';ctx.fillStyle='#9fc6e8';
+ ctx.fillText(creature.personality+' ／ 好物 '+FOOD_NAME[creature.favorite],400,685);
+ ctx.fillText(creature.planetName+(creature.areaName?'・'+creature.areaName:''),400,745);
+ ctx.fillText('捕獲日 '+creature.caughtAt,400,805);
+ ctx.fillStyle='#7dff8a';ctx.font='40px DotGothic16, monospace';ctx.fillText('PLANET',400,920);
+ return cv;
+}
+
+/* ---------- 音 ---------- */
+const AudioSys={ctx:null,timer:null,step:0,planet:null,
+ ensure(){if(typeof window==='undefined')return false;
+  if(!this.ctx){try{this.ctx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return false}}
+  if(this.ctx.state==='suspended')this.ctx.resume();return true},
+ tone(freq,dur,type,vol,when){if(!this.ctx||state.muted)return;const t=this.ctx.currentTime+(when||0);
+  const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type||'square';o.frequency.value=freq;
+  g.gain.setValueAtTime(vol||.035,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(this.ctx.destination);o.start(t);o.stop(t+dur+.02)},
+ sfx(kind){if(state.muted||!this.ensure())return;
+  if(kind==='capture'){[523,659,784,1046].forEach((f,i)=>this.tone(f,.16,'square',.04,i*.09))}
+  else if(kind==='level'){[392,523,659,784].forEach((f,i)=>this.tone(f,.2,'triangle',.05,i*.11))}
+  else if(kind==='fail')this.tone(196,.22,'sawtooth',.03);
+  else this.tone(660,.07,'square',.025)},
+ startBgm(planet){this.planet=planet;if(state.muted||!this.ensure())return;
+  if(this.timer)clearInterval(this.timer);
+  const type=typeById(planet?planet.typeId:'jungle');
+  const base=110+ (hashStr(type.id)%5)*22;
+  const scale=[1,1.125,1.25,1.5,1.667,2,2.25,2.5];
+  const g=rngFrom('bgm:'+type.id);const melody=Array.from({length:16},()=>g.pick(scale));
+  const wave=['square','triangle','sawtooth'][hashStr(type.id)%3];
+  this.step=0;
+  this.timer=setInterval(()=>{if(state.muted)return;
+   const i=this.step++%16;
+   if(i%4===0)this.tone(base,.5,'triangle',.028);
+   if(i%2===0)this.tone(base*2*melody[i],.24,wave,.018);
+   if(i%8===6)this.tone(base*3,.18,'sine',.014);
+  },planet&&planet.typeId==='storm'?210:280);
+ },
+ stop(){if(this.timer)clearInterval(this.timer);this.timer=null}
+};
+/* ---------- 状態と画面 ---------- */
+let state=defaultState(),screen='title',modal=null,selected=null,toastMsg='',animFrame=0,animId=null,sceneCreatures=[];
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}}
+function load(){
  try{
   const raw=localStorage.getItem(SAVE_KEY);
-  if(raw){const r=JSON.parse(raw);if(r&&r.v===9&&r.map&&r.planet){r.collection=collection;return r;}}
-  for(const k of OLD_KEYS){if(localStorage.getItem(k)){oldDiscarded=true;localStorage.removeItem(k);}}
+  if(raw){state=normalizeState(JSON.parse(raw));return}
  }catch(e){}
- return null;
+ try{
+  const old=localStorage.getItem('return-window-collection-v9');
+  if(old){state=migrateV9(JSON.parse(old));save();return}
+ }catch(e){}
+ state=defaultState();
 }
-function bar(label,val,max,color){
- const pct=clamp(val/max*100,0,100);
- return '<div class="stat"><span>'+label+'</span><div class="bar"><i style="width:'+pct+'%;background:'+color+'"></i></div><b>'+Math.round(val)+'</b></div>';
+function toast(msg){toastMsg=msg;render();setTimeout(()=>{if(toastMsg===msg){toastMsg='';render()}},3200)}
+function currentPlanet(){return state.currentPlanet}
+function ensureNearby(){if(!state.nearby.length)state.nearby=genNearby(state.level,state.nearbySeed)}
+function startGame(){
+ state.started=true;ensureNearby();
+ if(!state.currentPlanet){const p=state.nearby.find(x=>typeById(x.typeId).reqLevel<=state.level)||state.nearby[0];landOn(p,true)}
+ screen='planet';save();render();
 }
-function resChips(){
- return RES.map(r=>'<span class="chip" style="border-color:'+r[2]+'">'+r[1]+' <b>'+Math.floor(run.res[r[0]]||0)+'</b></span>').join('');
+function landOn(planet,first){
+ state.currentPlanet=planet;state.areaIndex=0;selected=null;
+ const isNew=!state.visited[planet.id];
+ registerPlanet(state,planet);
+ state.nearby=genNearby(state.level,++state.nearbySeed);
+ screen='planet';save();
+ AudioSys.startBgm(planet);
+ if(isNew)modal={kind:'landing',planet};
+ render();
 }
-function tileColor(t){
- const pal=run.planet.pal;
- switch(t){
-  case 'forest':return '#1e6b3a';case 'water':return '#155e8a';case 'rock':return '#5a5f73';
-  case 'wreck':return '#7a5a2e';case 'crystal':return '#5e3d99';case 'cave':return '#2b2b3a';
-  case 'ruin':return '#8a7a3a';case 'hazard':return '#8a2e1e';case 'sea':return '#0d4d7a';
-  case 'gasgap':return '#6e3d8a';case 'base':return '#274b73';default:return pal.ground;
- }
+function visibleSpecies(){
+ const p=currentPlanet();if(!p)return[];
+ return speciesForArea(p,state.areaIndex,state.daypart);
 }
-function drawTile(ctx,x,y,s,t,seen){
- if(!seen){ctx.fillStyle='#0a0f1c';ctx.fillRect(x*s,y*s,s,s);ctx.fillStyle='rgba(255,255,255,.06)';ctx.fillRect(x*s+s/2-1,y*s+s/2-1,2,2);return;}
- ctx.fillStyle=tileColor(t.t);ctx.fillRect(x*s,y*s,s,s);
- ctx.fillStyle='rgba(0,0,0,.18)';
- if((x+y)%2===0)ctx.fillRect(x*s,y*s+s/2,s,s/2);
- const hash=((x*73856093)^(y*19349663))>>>0;
- ctx.fillStyle='rgba(255,255,255,.14)';
- ctx.fillRect(x*s+(hash%6)*s/8,y*s+((hash>>3)%6)*s/8,s/8,s/8);
- ctx.fillStyle='rgba(0,0,0,.22)';
- ctx.fillRect(x*s+((hash>>5)%6)*s/8,y*s+((hash>>7)%6)*s/8,s/8,s/8);
- const u=s/8;
- ctx.fillStyle='rgba(255,255,255,.85)';
- if(t.t==='forest'){ctx.fillStyle='#2fe87a';ctx.fillRect(x*s+2*u,y*s+1*u,4*u,4*u);ctx.fillStyle='#5a3a1e';ctx.fillRect(x*s+3.5*u,y*s+5*u,1*u,2*u);}
- else if(t.t==='water'||t.t==='sea'){ctx.fillStyle='#7ad8ff';ctx.fillRect(x*s+1*u,y*s+3*u,6*u,1*u);ctx.fillRect(x*s+2*u,y*s+5*u,4*u,1*u);}
- else if(t.t==='rock'){ctx.fillStyle='#c9d6e8';ctx.fillRect(x*s+2*u,y*s+3*u,4*u,3*u);ctx.fillRect(x*s+3*u,y*s+2*u,2*u,1*u);}
- else if(t.t==='crystal'){ctx.fillStyle='#e0b8ff';ctx.fillRect(x*s+3*u,y*s+1*u,2*u,6*u);ctx.fillRect(x*s+1*u,y*s+4*u,1.5*u,3*u);ctx.fillRect(x*s+5.5*u,y*s+4*u,1.5*u,3*u);}
- else if(t.t==='wreck'){ctx.fillStyle='#ffb347';ctx.fillRect(x*s+1*u,y*s+4*u,6*u,2*u);ctx.fillRect(x*s+4*u,y*s+2*u,2*u,2*u);}
- else if(t.t==='cave'){ctx.fillStyle='#05070f';ctx.fillRect(x*s+2*u,y*s+2*u,4*u,5*u);}
- else if(t.t==='ruin'){ctx.fillStyle='#ffe28a';ctx.fillRect(x*s+1*u,y*s+2*u,1.5*u,5*u);ctx.fillRect(x*s+5.5*u,y*s+2*u,1.5*u,5*u);ctx.fillRect(x*s+1*u,y*s+1*u,6*u,1*u);}
- else if(t.t==='hazard'){ctx.fillStyle='#ff5a3a';ctx.fillRect(x*s+2*u,y*s+5*u,4*u,2*u);ctx.fillRect(x*s+3*u,y*s+3*u,2*u,2*u);}
- else if(t.t==='gasgap'){ctx.fillStyle='rgba(255,157,226,.7)';ctx.fillRect(x*s+1*u,y*s+2*u,6*u,1.5*u);ctx.fillRect(x*s+2*u,y*s+5*u,5*u,1.5*u);}
- else if(t.t==='seed'){
-  ctx.fillStyle='#7dff8a';ctx.fillRect(x*s+3*u,y*s+2*u,2*u,4*u);
-  ctx.fillStyle='#ffe28a';ctx.fillRect(x*s+2*u,y*s+1*u,4*u,1.5*u);
-  ctx.fillStyle='#2fe8c8';ctx.fillRect(x*s+1*u,y*s+6*u,6*u,1*u);
- }
- else if(t.t==='base'){
-  ctx.fillStyle='#e2e8f0';ctx.fillRect(x*s+1*u,y*s+3*u,6*u,4*u);
-  ctx.fillStyle='#ff5a3a';ctx.fillRect(x*s+5*u,y*s+1*u,2*u,2*u);
-  ctx.fillStyle='#3fd8ff';ctx.fillRect(x*s+2*u,y*s+4*u,2*u,2*u);
-  const facN=Object.keys(run.facilities).length;
-  ctx.fillStyle='#7dff8a';
-  for(let i=0;i<Math.min(facN,6);i++)ctx.fillRect(x*s+(0.5+i)*u,y*s+7*u,0.7*u,0.7*u);
-  if(run.seedCollected){ctx.fillStyle='#7dff8a';ctx.fillRect(x*s+3.7*u,y*s-1*u,0.6*u,2*u);}
- }
- if(t.amt>0&&TILE[t.t].charges>0){
-  ctx.fillStyle='rgba(255,255,255,.9)';
-  for(let i=0;i<t.amt;i++)ctx.fillRect(x*s+0.6*u+i*1.1*u,y*s+0.6*u,0.8*u,0.8*u);
- }
-}
-function drawCreature(ctx,px,py,s,sp){
- const u=s/8;
- ctx.fillStyle=sp.color;
- if(sp.body==='wing'||sp.body==='float'){
-  ctx.fillRect(px+2.5*u,py+2.5*u,3*u,3*u);
-  ctx.fillStyle=sp.dark;ctx.fillRect(px+0.5*u,py+2*u,2*u,1.2*u);ctx.fillRect(px+5.5*u,py+2*u,2*u,1.2*u);
- }else if(sp.body==='swim'){
-  ctx.fillRect(px+1.5*u,py+3*u,5*u,2.5*u);
-  ctx.fillStyle=sp.dark;ctx.fillRect(px+6*u,py+2.5*u,1.5*u,3.5*u);
- }else if(sp.body==='insect'){
-  ctx.fillRect(px+2.5*u,py+3*u,3*u,3*u);
-  ctx.fillStyle=sp.dark;ctx.fillRect(px+3*u,py+1*u,0.7*u,2*u);ctx.fillRect(px+4.5*u,py+1*u,0.7*u,2*u);
-  ctx.fillRect(px+1.5*u,py+6*u,1*u,1.5*u);ctx.fillRect(px+5.5*u,py+6*u,1*u,1.5*u);
- }else if(sp.body==='quad'){
-  ctx.fillRect(px+1.5*u,py+3*u,5*u,2.5*u);ctx.fillRect(px+5.5*u,py+2*u,2*u,2*u);
-  ctx.fillStyle=sp.dark;ctx.fillRect(px+2*u,py+5.5*u,1*u,2*u);ctx.fillRect(px+5*u,py+5.5*u,1*u,2*u);
- }else{
-  ctx.fillRect(px+2*u,py+2.5*u,4*u,4*u);
-  ctx.fillStyle=sp.dark;ctx.fillRect(px+2*u,py+5.5*u,4*u,1*u);
- }
- ctx.fillStyle='#05070f';ctx.fillRect(px+3.4*u,py+3.4*u,0.8*u,0.8*u);ctx.fillRect(px+4.8*u,py+3.4*u,0.8*u,0.8*u);
- if(sp.rarity==='rare'||sp.rarity==='legendary'){
-  ctx.fillStyle='#ffe28a';ctx.fillRect(px+3.6*u,py+0.4*u,0.8*u,0.8*u);
- }
-}
-function drawMap(){
- const cv=document.getElementById('map');if(!cv)return;
- const ctx=cv.getContext('2d');
- const s=cv.width/W;
- ctx.fillStyle=run.planet.pal.sky;ctx.fillRect(0,0,cv.width,cv.height);
- const detect=skillCount(run,'gather2')>0;
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const t=tileAt(run,x,y);
-  const seen=t.seen||(detect&&t.amt>0&&TILE[t.t].charges>0);
-  drawTile(ctx,x,y,s,t,seen);
- }
- // creatures
- for(const c of run.creatures){
-  const t=tileAt(run,c.x,c.y);
-  if(!t||!t.seen)continue;
-  const sp=speciesById(run,c.speciesId);if(!sp||!isActive(run,sp))continue;
-  drawCreature(ctx,c.x*s,c.y*s,s,sp);
- }
- // player
- const px=run.player.x*s,py=run.player.y*s,u=s/8;
- ctx.fillStyle='#fff';ctx.fillRect(px+2.5*u,py+1*u,3*u,3*u);
- ctx.fillStyle='#ffb347';ctx.fillRect(px+2*u,py+4*u,4*u,3*u);
- ctx.fillStyle='#05070f';ctx.fillRect(px+3.2*u,py+2*u,0.8*u,0.8*u);ctx.fillRect(px+4.6*u,py+2*u,0.8*u,0.8*u);
- ctx.strokeStyle='#ffe28a';ctx.lineWidth=2;ctx.strokeRect(px+1,py+1,s-2,s-2);
- if(isNight(run)){ctx.fillStyle='rgba(2,4,16,.38)';ctx.fillRect(0,0,cv.width,cv.height);
-  const r=viewRadius(run)*s,g=ctx.createRadialGradient(px+s/2,py+s/2,s,px+s/2,py+s/2,r);
-  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(2,4,16,.55)');
-  ctx.fillStyle=g;ctx.fillRect(0,0,cv.width,cv.height);}
- if(run.weather&&run.weather.startIn<=0){
-  ctx.fillStyle='rgba(200,220,255,.25)';
-  for(let i=0;i<40;i++){const wx=(i*97+run.turn*31)%cv.width,wy=(i*57+run.turn*47)%cv.height;ctx.fillRect(wx,wy,8,2);}
- }
-}
-function drawPixelPlanet(ctx,cx,cy,r,pal,seed,dim){
- let sd=seed||7;const sr=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff;};
- const u=Math.max(3,Math.round(r/14));
- for(let y=-r;y<r;y+=u)for(let x=-r;x<r;x+=u){
-  if(x*x+y*y>r*r)continue;
-  const shade=(x+y)/(r*2)+0.5;
-  ctx.fillStyle=shade>0.72?'rgba(0,0,0,.45)':pal.far;
-  ctx.fillRect(cx+x,cy+y,u,u);
- }
- for(let i=0;i<30;i++){
-  const a=sr()*6.28,d=sr()*r*0.82,x=cx+Math.cos(a)*d,y=cy+Math.sin(a)*d;
-  ctx.fillStyle=pal.ground;ctx.fillRect(Math.round(x/u)*u,Math.round(y/u)*u,u*2,u);
- }
- for(let i=0;i<14;i++){
-  const a=sr()*6.28,d=sr()*r*0.8,x=cx+Math.cos(a)*d,y=cy+Math.sin(a)*d;
-  ctx.fillStyle=pal.accent;ctx.fillRect(Math.round(x/u)*u,Math.round(y/u)*u,u,u);
- }
- if(dim){ctx.fillStyle='rgba(2,4,10,.55)';ctx.fillRect(cx-r,cy-r,r*2,r*2);}
-}
-function drawPixelShip(ctx,x,y,u){
- const px=(dx,dy,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x+dx*u,y+dy*u,w*u,h*u);};
- px(3,0,2,2,'#ff5a3a');px(2,2,4,5,'#e2e8f0');px(3,3,2,2,'#3fd8ff');
- px(0,5,2,3,'#ffb347');px(6,5,2,3,'#ffb347');px(3,7,2,2,'#ffe28a');
-}
-function drawPlanet(cvId){
- const cv=document.getElementById(cvId);if(!cv)return;
- const ctx=cv.getContext('2d'),pal=run.planet.pal;
- ctx.imageSmoothingEnabled=false;
- ctx.fillStyle='#05070f';ctx.fillRect(0,0,cv.width,cv.height);
- let seed=run.seed;const sr=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
- ctx.fillStyle='#fff';
- for(let i=0;i<90;i++){const sz=sr()<0.15?4:2;ctx.fillRect(Math.round(sr()*cv.width/2)*2,Math.round(sr()*cv.height/2)*2,sz,sz);}
- const cx=cv.width/2,cy=cv.height/2,r=Math.min(cv.width,cv.height)*0.36;
- drawPixelPlanet(ctx,cx,cy,r,pal,run.seed,false);
- drawPixelShip(ctx,cx+r*0.85,cy-r*1.25,4);
-}
-function drawUniverse(){
- const cv=document.getElementById('universeCv');if(!cv||!run)return;
- const ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
- ctx.fillStyle='#04070d';ctx.fillRect(0,0,cv.width,cv.height);
- let seed=999;const sr=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
- ctx.fillStyle='#fff';
- for(let i=0;i<160;i++){const sz=sr()<0.12?4:2;ctx.fillRect(Math.round(sr()*cv.width/2)*2,Math.round(sr()*cv.height/2)*2,sz,sz);}
- // 航路（点線ピクセル）
- const hx=cv.width/2,hy=cv.height/2;
- (run.nearby||[]).forEach(n=>{
-  const x=n.x/100*cv.width,y=n.y/100*cv.height;
-  ctx.fillStyle='rgba(127,216,255,.5)';
-  for(let t=0.08;t<0.95;t+=0.07)ctx.fillRect(hx+(x-hx)*t-2,hy+(y-hy)*t-2,4,4);
+function spawnScene(){
+ const p=currentPlanet();if(!p){sceneCreatures=[];return}
+ const g=rngFrom('spawn:'+p.seed+':'+state.areaIndex+':'+state.daypart+':'+Math.floor(Date.now()/60000));
+ sceneCreatures=visibleSpecies().map((sp,i)=>{
+  const shiny=g.chance(sp.rarity==='legendary'?.08:.025);
+  return{sp,shiny,x:14+i*22+g.rf(-4,4),y:76+g.rf(-5,5),phase:g.rf(0,6.28),id:sp.id+'-'+i};
  });
- (run.nearby||[]).forEach(n=>{
-  const x=n.x/100*cv.width,y=n.y/100*cv.height,chk=canTravel(run,n);
-  drawPixelPlanet(ctx,x,y,24+n.distance*4,n.pal,n.name.length*131+n.distance,!chk.ok);
-  if(!chk.ok){ // 鍵ピクセルアイコン
-   ctx.fillStyle='#ffe28a';ctx.fillRect(x-3,y-14,6,6);ctx.fillRect(x-6,y-8,12,10);
-   ctx.fillStyle='#05070f';ctx.fillRect(x-2,y-5,4,5);
-  }
-  ctx.fillStyle='#e2e8f0';ctx.font='19px DotGothic16,monospace';ctx.textAlign='center';
-  ctx.fillText(n.name,x,y+44+n.distance*4);
- });
- drawPixelPlanet(ctx,hx,hy,38,run.planet.pal,run.seed,false);
- drawPixelShip(ctx,hx+22,hy-34,3);
- ctx.fillStyle='#ffe28a';ctx.font='13px DotGothic16,monospace';ctx.textAlign='center';
- ctx.fillText(run.planet.name+'（現在地）',hx,hy+60);
+ sceneCreatures.forEach(sc=>registerEncounter(state,p,sc.sp));
+ save();
 }
-function drawDexThumbs(){
- document.querySelectorAll('canvas.dexCv').forEach(cv=>{
-  const ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
-  ctx.fillStyle='#05070f';ctx.fillRect(0,0,cv.width,cv.height);
-  let seed=parseInt(cv.dataset.seed||'7',10);const sr=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
-  ctx.fillStyle='#fff';for(let i=0;i<24;i++)ctx.fillRect(sr()*cv.width,sr()*cv.height,2,2);
-  const pal={far:cv.dataset.far,ground:cv.dataset.ground,accent:cv.dataset.accent};
-  drawPixelPlanet(ctx,cv.width/2,cv.height/2,Math.min(cv.width,cv.height)*0.38,pal,parseInt(cv.dataset.seed||'7',10),false);
- });
+function headerHtml(){
+ const lv=levelFromXp(state.xp);
+ return '<header><div class="logoSmall">PLANET</div><div class="levelBox"><div class="levelTop"><span>Lv '+state.level+'</span><span>XP '+lv.into+' / '+lv.next+'</span></div>'+
+ '<div class="bar"><i style="width:'+Math.round(lv.into/lv.next*100)+'%"></i></div></div>'+
+ '<button data-act="mute">'+(state.muted?'音 OFF':'音 ON')+'</button></header>'+
+ '<nav class="nav">'+[['universe','宇宙'],['planet','惑星'],['ship','宇宙船'],['dex','図鑑'],['settings','設定']].map(x=>
+  '<button data-act="nav" data-screen="'+x[0]+'" class="'+(screen===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'</nav>';
 }
-function drawShipScene(){
- const cv=document.getElementById('shipCv');if(!cv||!run)return;
- const ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
- ctx.fillStyle='#07101f';ctx.fillRect(0,0,cv.width,cv.height);
- let seed=4242;const sr=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
- ctx.fillStyle='#fff';for(let i=0;i<60;i++)ctx.fillRect(sr()*cv.width,sr()*cv.height*0.6,2,2);
- ctx.fillStyle=run.planet.pal.ground;ctx.fillRect(0,cv.height-26,cv.width,26);
- ctx.fillStyle=run.planet.pal.accent;for(let i=0;i<20;i++)ctx.fillRect(sr()*cv.width,cv.height-26+sr()*18,6,3);
- drawPixelShip(ctx,cv.width/2-32,cv.height-104,8);
- run.collection.creatures.slice(0,8).forEach((c,i)=>{
-  drawCreature(ctx,24+i*((cv.width-64)/7),cv.height-58,34,{body:c.body,color:c.color,dark:c.dark,rarity:c.rarity});
- });
-}
-function planetRows(){
- const p=run.planet;
- const q=(v,lo,hi)=>v<lo?'少ない':v>hi?'豊富':'普通';
- return '<div class="prows">'+
-  '<div><span>酸素</span><b>'+p.oxygen+'%</b></div>'+
-  '<div><span>食物</span><b>'+q(p.food,35,65)+'（'+p.food+'）</b></div>'+
-  '<div><span>水</span><b>'+q(p.water,35,65)+'（'+p.water+'）</b></div>'+
-  '<div><span>重力</span><b>'+p.gravity+'G</b></div>'+
-  '<div><span>気温</span><b>'+p.temp+'℃</b></div>'+
-  '<div><span>大気毒性</span><b>'+p.toxicity+'</b></div>'+
-  '<div><span>放射線</span><b>'+p.radiation+'</b></div>'+
-  '<div><span>嵐頻度</span><b>'+p.storm+'</b></div>'+
-  '<div><span>環境の厳しさ</span><b>'+p.hazard+'</b></div></div>'+
-  '<p class="note">'+esc(p.note)+'</p>';
-}
-function warnings(){
- const w=[];
- w.push(isNight(run)?'夜行性の生物が出ている':'昼行性の生物が出ている');
- if(run.weather&&run.weather.startIn<=0)w.push(run.weather.type+'が来ている');
- else if(run.weather)w.push(run.weather.type+'が近づいている');
- if(run.seedCollected)w.push('種を宇宙船へ持ち帰ろう');
- return w;
+function stockHtml(){
+ const cap=stockCapacity(state.level);
+ const items=FOODS.map(f=>'<span class="chip">'+f[1]+' '+state.stock[f[0]]+'</span>').join('')+
+  (state.level>=2?'<span class="chip">罠 '+state.stock.trap+'</span>':'')+
+  (state.level>=4?'<span class="chip">ネット '+state.stock.net+'</span>':'');
+ return '<div class="chips">'+items+'</div>';
 }
 function render(){
- if(!run){renderTitle();return;}
- const t=tileAt(run,run.player.x,run.player.y),info=TILE[t.t];
- const canGather=info&&Object.keys(info.yield).length&&t.amt>0;
- const warn=warnings();
- let html='<header><div class="ttl">PLANET</div><div class="clock">'+timeText(run)+'　'+esc(run.planet.name)+'</div></header>';
- html+='<div class="objective">目的: '+esc(objective(run))+'　船内生物 '+run.collection.creatures.length+'匹'+(warn.length?'　<span class="warn">'+esc(warn.join(' ／ '))+'</span>':'')+'</div>';
- html+='<div class="stats">'+
-  '<div class="stat"><span>時刻</span><b>'+(isNight(run)?'夜':'昼')+'</b></div>'+
-  '<div class="stat"><span>Lv</span><div class="bar"><i style="width:'+clamp(run.xp/run.xpNext*100,0,100)+'%;background:#c792ff"></i></div><b>'+run.level+'</b></div>'+
-  '<div class="stat"><span>船内生物</span><b>'+run.collection.creatures.length+'匹</b></div>'+
-  '<div class="stat"><span>種</span><b>'+(run.collection.seeds||0)+'個</b></div>'+
-  '<div class="stat"><span>図鑑</span><b>'+run.collection.dex.length+'惑星</b></div></div>';
- html+='<div class="res">'+resChips()+'</div>';
- html+='<main><section class="mapwrap"><canvas id="map" width="900" height="660"></canvas>'+
-  '<div class="here">現在地: '+info.name+(t.amt>0&&info.charges?'（残り'+t.amt+'回）':'')+
-  (atBase(run)?'　施設'+Object.keys(run.facilities).length+'基':'')+'</div></section>';
- html+='<aside><nav class="tabs">'+
-  [['act','行動'],['universe','宇宙マップ'],['ship','宇宙船'],['dex','図鑑'],['build','施設'],['craft','製作'],['skill','ビルド'],['log','ログ']].map(x=>
-   '<button data-tab="'+x[0]+'" class="'+(tab===x[0]?'on':'')+'">'+x[1]+'</button>').join('')+'</nav>';
- html+='<div class="panel">'+panelHtml(canGather,info)+'</div></aside></main>';
- html+='<div class="logbox"><div class="loghead">LOG</div><div class="log" id="log">'+
-  run.log.slice(-30).map(l=>'<div class="l-'+l.kind+'">[DAY '+l.day+'] '+esc(l.text)+'</div>').join('')+'</div></div>';
- app.innerHTML=html+modalHtml();
- drawMap();drawUniverse();drawDexThumbs();drawShipScene();
- const lg=document.getElementById('log');if(lg)lg.scrollTop=lg.scrollHeight;
- if(!run.popupSeen||showPlanet)drawPlanet('planetCv');
- bind();
+ const app=document.getElementById('app');if(!app)return;
+ if(animId)cancelAnimationFrame(animId);
+ let h='';
+ if(screen==='title')h=titleHtml();
+ else{
+  h=headerHtml();
+  if(screen==='universe')h+=universeHtml();
+  else if(screen==='planet')h+=planetHtml();
+  else if(screen==='ship')h+=shipHtml();
+  else if(screen==='dex')h+=dexHtml();
+  else if(screen==='settings')h+=settingsHtml();
+ }
+ if(modal)h+=modalHtml();
+ if(toastMsg)h+='<div class="toast">'+esc(toastMsg)+'</div>';
+ app.innerHTML=h;
+ bind();paintCanvases();startAnimation();
 }
-function t_seed(run){const t=tileAt(run,run.player.x,run.player.y);return t&&t.t==='seed'&&!run.seedCollected;}
-function creatureCard(c){
- return '<div class="item creature"><div><b>'+esc(c.name)+'</b> <small>'+esc(c.speciesName)+'／'+esc(c.rarityName)+'</small><br>'+
-  '<small>出身: '+esc(c.planetName)+'（'+esc(c.planetType)+'）／'+esc(c.personality)+'／'+(c.active==='day'?'昼行性':c.active==='night'?'夜行性':'昼夜どちらも')+'／好物:'+esc(c.favorite)+'／'+esc(c.size)+'</small><br>'+
-  '<small>'+esc(c.trait)+'／元気度 '+Math.round(c.vitality)+'</small>'+
-  '<div class="envrow"><label>温度<input type="number" id="envT-'+c.id+'" value="'+Math.round(c.envTemp==null?c.tempPref:c.envTemp)+'"></label>'+
-  '<label>湿度<input type="number" id="envH-'+c.id+'" value="'+Math.round(c.envHum==null?c.humPref:c.envHum)+'"></label>'+
-  '<button data-env="'+c.id+'">環境調整</button></div>'+
-  '<div class="envrow"><input type="text" id="name-'+c.id+'" value="'+esc(c.name)+'" maxlength="16" aria-label="名前">'+
-  '<button data-rename="'+c.id+'">名前変更</button></div></div>'+
-  '<div class="colbtns"><button data-feed="'+c.id+'" '+(run.res.food>=1?'':'disabled')+'>餌をあげる</button>'+
-  '<button data-release="'+c.id+'">逃がす</button></div></div>';
+function titleHtml(){
+ return '<div class="title"><canvas id="titleScene" class="titleScene" width="960" height="420"></canvas>'+
+ '<canvas id="logoCv" width="900" height="300"></canvas>'+
+ (state.migrated?'<p class="muted">旧バージョンの生物と惑星図鑑を引き継いだ。</p>':'')+
+ '<div class="actions"><button class="primary" data-act="start">'+(state.started?'つづきから':'探索をはじめる')+'</button>'+
+ '<button data-act="nav" data-screen="dex">図鑑を見る</button></div></div>';
 }
-function panelHtml(canGather,info){
- if(tab==='act'){
-  let h='<div class="actions">';
-  h+='<button data-act="gather" '+(canGather?'':'disabled')+'>採集する'+(canGather?'（'+Object.keys(info.yield).map(k=>RES_NAME[k]).join('・')+'）':'')+'</button>';
-  h+='<button data-act="rest">時間を進める（2時間）</button>';
-  h+='<button data-act="sleep">'+(isNight(run)?'朝まで待つ':'夕方まで待つ（夜行性を探す）')+'</button>';
-  const nearC=nearestCreature(run,2);
-  if(nearC){
-   const sp=speciesById(run,nearC.speciesId),d=dist(nearC,run.player);
-   h+='<p class="hint">近くに生物: '+(nearC.scanned?esc(sp.name)+'（'+sp.rarityName+'・'+sp.personality+'・好物:'+sp.favorite+'）':'未スキャンの生物')+' 距離'+d+'</p>';
-   h+='<button data-act="scan" '+(d<=scanRange(run)?'':'disabled')+'>スキャンする</button>';
-   h+='<button data-act="captureHand" '+(d<=1?'':'disabled')+'>手で捕獲（成功率'+Math.round(captureRate(run,nearC,'hand')*100)+'%）</button>';
-   h+='<button data-act="captureBait" '+(d<=1&&run.res.bait>=1?'':'disabled')+'>餌で捕獲（餌'+Math.floor(run.res.bait)+'・成功率'+Math.round(captureRate(run,nearC,'bait')*100)+'%）</button>';
-   h+='<button data-act="captureTrap" '+(d<=2&&run.res.trap>=1?'':'disabled')+'>罠で捕獲（罠'+Math.floor(run.res.trap)+'・成功率'+Math.round(captureRate(run,nearC,'trap')*100)+'%）</button>';
-  }
-  if(info&&t_seed(run))h+='<button data-act="seed">惑星の種を回収する</button>';
-  h+='<button data-act="planet">惑星情報</button>';
-  h+='<button data-act="title">タイトルへ</button>';
-  h+='</div><p class="hint">マップをタップで移動。矢印キー／WASDでも移動。昼と夜で出る生物が変わる。</p>';
-  return h;
- }
- if(tab==='universe'){
-  let h='<p class="hint">近辺の惑星。選んで移動できる（燃料=エネルギー）。準備が必要な惑星は条件を表示。</p>';
-  h+='<canvas id="universeCv" width="640" height="360" class="universeCv"></canvas>';
-  h+='<div class="list">'+(run.nearby||[]).map(n=>{
-   const chk=canTravel(run,n);
-   return '<div class="item"><div><b>'+esc(n.name)+'</b> <small>'+esc(n.typeName)+'／距離'+n.distance+'</small><br>'+
-    '<small>'+esc(n.note)+'</small><br>'+
-    (n.requirements.length?'<small>準備: '+esc(n.requirements.map(r=>r.label).join('、'))+'</small><br>':'')+
-    (chk.ok?'<small class="ok">移動できる</small>':'<small class="warn">'+esc(chk.reasons.join('／'))+'</small>')+
-    '</div><button data-travel="'+n.id+'" '+(chk.ok?'':'disabled')+'>移動（燃料'+travelCost(n)+'）</button></div>';
+function universeHtml(){
+ ensureNearby();
+ const cards=state.nearby.map((p,i)=>{
+  const t=typeById(p.typeId),locked=t.reqLevel>state.level;
+  return '<div class="cardItem"><canvas class="planetCv" width="320" height="220" data-planet="'+i+'"></canvas>'+
+  '<h3>'+esc(p.name)+'</h3><div class="muted small">'+esc(t.name)+' ／ 距離 '+p.distance+'</div>'+
+  '<div class="small">'+esc(t.desc)+'</div>'+
+  (locked?'<p class="warn">必要レベル '+t.reqLevel+'（宇宙船と探索者の強化）</p>':'')+
+  '<div class="actions"><button data-act="travel" data-i="'+i+'" '+(locked?'disabled':'')+'>'+(locked?'まだ行けない':'この惑星へ')+'</button></div></div>';
+ }).join('');
+ return '<section class="panel"><h2>宇宙マップ</h2><canvas id="universeCv" width="960" height="300" style="width:100%;height:auto;display:block;border:2px solid #2b4a73"></canvas>'+
+ '<div class="actions"><button data-act="refreshNearby">近辺を再スキャン</button></div></section>'+
+ '<div class="grid">'+cards+'</div>';
+}
+function planetHtml(){
+ const p=currentPlanet();
+ if(!p)return '<section class="panel"><h2>惑星</h2><p class="muted">宇宙マップから惑星を選ぼう。</p></section>';
+ const t=typeById(p.typeId);
+ if(!sceneCreatures.length)spawnScene();
+ const areas=p.areas.map((a,i)=>'<button data-act="area" data-i="'+i+'" class="'+(i===state.areaIndex?'on':'')+'">'+esc(a.name)+'</button>').join('');
+ const creatures=sceneCreatures.map((sc,i)=>{
+  const known=state.level>=3||state.speciesDex[sc.sp.id]&&state.speciesDex[sc.sp.id].caughtAt;
+  return '<button class="creatureBtn '+(selected===i?'selected':'')+'" data-act="selectCreature" data-i="'+i+'" style="left:'+sc.x+'%;top:'+sc.y+'%" aria-label="'+esc(sc.sp.name)+'">'+
+  '<canvas class="sceneCreature" width="160" height="160" data-i="'+i+'"></canvas><span class="tag">'+esc(sc.sp.name)+(sc.shiny?' 色違い':'')+'</span></button>';
+ }).join('');
+ let side='<section class="panel"><h3>'+esc(p.name)+' ／ '+esc(p.areas[state.areaIndex].name)+'</h3>'+
+ '<div class="chips"><span class="chip">'+esc(t.name)+'</span><span class="chip">'+(state.daypart==='day'?'昼':'夜')+'</span></div>'+stockHtml()+
+ '<div class="actions"><button data-act="daypart">'+(state.daypart==='day'?'夜にする':'朝にする')+'</button>'+
+ '<button data-act="planetInfo">惑星情報</button><button data-act="goShip">船で補充</button></div>';
+ if(selected!=null&&sceneCreatures[selected]){
+  const sc=sceneCreatures[selected],sp=sc.sp;
+  const favKnown=state.level>=3;
+  side+='<h3>'+esc(sp.name)+(sc.shiny?' <span class="shiny">色違い</span>':'')+'</h3>'+
+  '<canvas class="bigCreature" id="selectedCv" width="300" height="300"></canvas>'+
+  '<div class="rows"><div><span>珍しさ</span><b>'+esc(sp.rarityName)+'</b></div>'+
+  '<div><span>性格</span><b>'+esc(sp.personality)+'</b></div>'+
+  '<div><span>大きさ</span><b>'+esc(sp.size)+'</b></div>'+
+  '<div><span>好物</span><b>'+(favKnown?FOOD_NAME[sp.favorite]:'スキャナー解放で分かる')+'</b></div></div>'+
+  '<p class="small muted">'+esc(sp.ecology)+'</p><div class="actions">'+
+  FOODS.map(f=>'<button data-act="capture" data-method="food:'+f[0]+'">'+f[1]+'で捕る（'+state.stock[f[0]]+'）</button>').join('')+
+  (state.level>=2?'<button data-act="capture" data-method="trap">罠で捕る（'+state.stock.trap+'）</button>':'<button disabled>罠 Lv2</button>')+
+  (state.level>=4?'<button data-act="capture" data-method="net">ネットで捕る（'+state.stock.net+'）</button>':'')+
+  '<button data-act="capture" data-method="hand">素手で捕る</button></div>';
+ }else side+='<p class="muted">風景の中の生物をタップしよう。</p>';
+ side+='</section>';
+ return '<div class="areaTabs">'+areas+'</div><div class="twoCol"><div class="sceneWrap"><canvas id="areaScene" width="960" height="600"></canvas>'+creatures+'</div>'+side+'</div>';
+}
+function shipHtml(){
+ const room=roomById(state.room);
+ const tabs=ROOMS.map(r=>{
+  const locked=r.level>state.level;
+  return '<button data-act="room" data-room="'+r.id+'" class="'+(state.room===r.id?'on':'')+'" '+(locked?'disabled':'')+'>'+esc(r.name)+(locked?' Lv'+r.level:'')+'</button>';
+ }).join('');
+ const inRoom=state.creatures.filter(c=>c.room===state.room);
+ const btns=inRoom.map((c,i)=>{
+  const x=16+(i%6)*14+(c.perch||0)*2,y=78-Math.floor(i/6)*22;
+  return '<button class="creatureBtn" data-act="creatureCard" data-id="'+c.id+'" style="left:'+clamp(x,14,88)+'%;top:'+clamp(y,34,84)+'%" aria-label="'+esc(c.name)+'">'+
+  '<canvas class="shipCreature" width="160" height="160" data-id="'+c.id+'"></canvas><span class="tag">'+esc(c.name)+'</span></button>';
+ }).join('');
+ const list=state.creatures.length?'<div class="list">'+state.creatures.map(c=>
+  '<div class="listRow"><canvas class="thumbCreature" width="140" height="140" data-id="'+c.id+'"></canvas><div class="grow"><b>'+esc(c.name)+'</b> <span class="muted">'+esc(c.speciesName)+(c.shiny?'・色違い':'')+'</span><br>'+
+  '<span class="small muted">'+esc(c.planetName)+' ／ '+esc(roomById(c.room).name)+'</span></div>'+
+  '<button data-act="creatureCard" data-id="'+c.id+'">見る</button></div>').join('')+'</div>'
+  :'<p class="muted">まだ生物がいない。惑星で捕まえよう。</p>';
+ return '<section class="panel"><h2>宇宙船</h2>'+stockHtml()+
+ '<div class="actions"><button class="primary" data-act="refill">餌と道具を補充</button></div>'+
+ '<div class="roomTabs">'+tabs+'</div>'+
+ '<div class="sceneWrap"><canvas id="roomScene" width="960" height="520"></canvas>'+btns+'</div>'+
+ (inRoom.length?'':'<p class="muted">この部屋にはまだ生物がいない。生物カードから配置できる。</p>')+
+ '</section><section class="panel"><h3>船の生物</h3>'+list+'</section>';
+}
+function dexHtml(){
+ const tabs='<div class="dexTabs"><button data-act="dexTab" data-tab="planets" class="'+(state.dexTab==='planets'?'on':'')+'">惑星図鑑</button>'+
+ '<button data-act="dexTab" data-tab="creatures" class="'+(state.dexTab==='creatures'?'on':'')+'">生物図鑑</button></div>';
+ if(state.dexTab==='creatures'){
+  const entries=Object.values(state.speciesDex);
+  if(!entries.length)return tabs+'<section class="panel"><p class="muted">まだ出会った生物がいない。</p></section>';
+  return tabs+'<div class="grid">'+entries.map(e=>{
+   const sp=e.species,owned=state.creatures.find(c=>c.speciesId===sp.id);
+   return '<div class="cardItem"><canvas class="dexCreature" width="280" height="240" data-sp="'+sp.id+'"></canvas>'+
+   '<h3>'+esc(sp.name)+(e.shinySeen?' <span class="shiny">色違い確認</span>':'')+'</h3>'+
+   '<div class="small muted">'+esc(sp.rarityName)+' ／ '+esc(sp.personality)+' ／ 好物 '+FOOD_NAME[sp.favorite]+'</div>'+
+   '<div class="small">'+esc(e.planetName||'')+(e.caughtAt?' ／ 捕獲 '+esc(e.caughtAt):' ／ 未捕獲')+'</div>'+
+   (owned?'<div class="actions"><button data-act="creatureCard" data-id="'+owned.id+'">「'+esc(owned.name)+'」を見る</button></div>':'')+'</div>';
   }).join('')+'</div>';
-  return h;
  }
- if(tab==='ship'){
-  let h='<canvas id="shipCv" width="640" height="200" class="shipCv"></canvas><p class="hint">宇宙船で管理中の生物 '+run.collection.creatures.length+'匹／回収した種 '+(run.collection.seeds||0)+'個</p>';
-  h+=run.collection.creatures.length?'<div class="list">'+run.collection.creatures.map(creatureCard).join('')+'</div>'
-   :'<p class="hint">まだ生物がいない。マップで生物に近づいて捕獲しよう。</p>';
-  return h;
- }
- if(tab==='dex'){
-  let h='<p class="hint">訪れた惑星の記録（'+run.collection.dex.length+'惑星）</p>';
-  h+='<div class="list">'+run.collection.dex.slice().reverse().map(e=>
-   '<div class="item"><canvas class="dexCv" width="84" height="84" data-seed="'+(e.name.length*97+e.stage*13)+'" data-far="'+((e.pal&&e.pal.far)||'#274b73')+'" data-ground="'+((e.pal&&e.pal.ground)||'#14532d')+'" data-accent="'+((e.pal&&e.pal.accent)||'#2fe8c8')+'"></canvas><div><b>'+esc(e.name)+'</b> <small>'+esc(e.type)+'</small><br>'+
-   '<small>酸素'+e.oxygen+'% 気温'+e.temp+'℃ 重力'+e.gravity+'G 毒性'+e.toxicity+' 放射線'+e.radiation+' 嵐'+e.storm+'</small><br>'+
-   '<small>'+esc(e.note)+'</small><br>'+
-   '<small>出会った生物: '+(e.encountered.length?esc(e.encountered.join('、')):'まだいない')+'</small><br>'+
-   '<small>捕獲: '+(e.captured.length?esc(e.captured.join('、')):'まだいない')+'／種: '+(e.seed?'回収済み':'未回収')+'</small></div></div>'
-  ).join('')+'</div>';
-  return h;
- }
- if(tab==='build'){
-  if(!atBase(run))return '<p class="hint">施設は拠点で建設できる。拠点へ戻ろう。</p>';
-  return '<div class="list">'+FACILITIES.map(f=>{
-   const owned=run.facilities[f.id],cost=scaledCost(run,f.cost,'facility');
-   return '<div class="item"><div><b>'+f.name+'</b>'+(owned?' <span class="ok">建設済み</span>':'')+'<br><small>'+f.desc+'</small></div>'+
-    (owned?'':'<button data-build="'+f.id+'" '+(canPay(run,cost)?'':'disabled')+'>'+costText(cost)+'</button>')+'</div>';
-  }).join('')+'</div>';
- }
- if(tab==='craft'){
-  if(!atBase(run))return '<p class="hint">製作は拠点でできる。拠点へ戻ろう。</p>';
-  let ch='<div class="list">'+
-   '<div class="item"><div><b>餌</b> 所持'+Math.floor(run.res.bait)+'<br><small>生物の捕獲率UP</small></div><button data-consume="bait" '+(canPay(run,{food:1,fiber:1})?'':'disabled')+'>食料1 繊維1</button></div>'+
-   '<div class="item"><div><b>罠</b> 所持'+Math.floor(run.res.trap)+'<br><small>離れた生物も捕獲できる</small></div><button data-consume="trap" '+(canPay(run,{metal:2,fiber:2})?'':'disabled')+'>金属2 繊維2</button></div>';
-  return ch+TOOLS.map(t=>{
-   const owned=run.tools[t.id],cost=scaledCost(run,t.cost,'tool');
-   return '<div class="item"><div><b>'+t.name+'</b>'+(owned?' <span class="ok">所持</span>':'')+'<br><small>'+t.desc+'</small></div>'+
-    (owned?'':'<button data-craft="'+t.id+'" '+(canPay(run,cost)?'':'disabled')+'>'+costText(cost)+'</button>')+'</div>';
-  }).join('')+'</div>';
- }
- if(tab==='skill'){
-  const owned=SKILLS.filter(s=>skillCount(run,s.id)>0);
-  let h='<p class="hint">Lv'+run.level+'　経験値 '+run.xp+'/'+run.xpNext+'</p>';
-  h+=owned.length?'<div class="list">'+owned.map(s=>'<div class="item"><div><b>'+s.name+'</b> ×'+skillCount(run,s.id)+'<br><small>'+s.desc+'</small></div></div>').join('')+'</div>'
-   :'<p class="hint">スキルはまだない。探索・採集・製作で経験値を得よう。</p>';
-  const tools=TOOLS.filter(t=>run.tools[t.id]);
-  if(tools.length)h+='<p class="hint">装備: '+tools.map(t=>t.name).join('、')+'</p>';
-  return h;
- }
- return '<div class="log full">'+run.log.slice().reverse().map(l=>'<div class="l-'+l.kind+'">[DAY '+l.day+'] '+esc(l.text)+'</div>').join('')+'</div>';
+ const entries=Object.values(state.planetDex);
+ if(!entries.length)return tabs+'<section class="panel"><p class="muted">まだ訪れた惑星がない。</p></section>';
+ return tabs+'<div class="grid">'+entries.map(e=>{
+  const p=e.planet,t=typeById(p.typeId),enc=Object.values(e.encountered||{});
+  return '<div class="cardItem"><canvas class="dexPlanet" width="360" height="260" data-pid="'+p.id+'"></canvas>'+
+  '<h3>'+esc(p.name)+'</h3><div class="small muted">'+esc(t.name)+' ／ '+esc(p.climate)+' ／ '+p.temp+'℃</div>'+
+  '<div class="small">'+esc(t.desc)+'</div>'+
+  '<div class="small muted">出会った生物: '+(enc.length?enc.map(x=>esc(x.name)).join('、'):'まだいない')+'</div>'+
+  '<div class="actions"><button data-act="revisit" data-pid="'+p.id+'">再訪する</button></div></div>';
+ }).join('')+'</div>';
+}
+function settingsHtml(){
+ return '<section class="panel"><h2>設定</h2><div class="actions">'+
+ '<button data-act="mute">音 '+(state.muted?'OFF':'ON')+'</button>'+
+ '<button data-act="export">セーブを書き出す</button>'+
+ '<button data-act="shareDex">図鑑画像を共有</button></div>'+
+ '<h3>セーブの読み込み</h3><textarea id="importText" placeholder="書き出したJSONを貼る"></textarea>'+
+ '<div class="actions"><button data-act="import">読み込む</button>'+
+ '<label style="flex:1 1 130px"><input type="file" id="importFile" accept=".json,application/json" style="display:none"><button data-act="importFileBtn" type="button">ファイルから読み込む</button></label></div>'+
+ '<div id="exportBox"></div></section>';
 }
 function modalHtml(){
- if(run.pendingName){
-  const p=run.pendingName;
-  return '<div class="modal"><div class="card"><h2>'+esc(p.speciesName)+'を捕獲した</h2>'+
-   '<p>'+esc(p.rarityName)+'／'+esc(p.personality)+'／好物:'+esc(p.favorite)+'<br>'+esc(p.trait)+'</p>'+
-   '<p>名前をつけよう</p><input type="text" id="petName" value="'+esc(p.defaultName)+'" maxlength="16" class="nameinput">'+
-   '<div class="choices"><button data-act="confirmName">この名前で宇宙船へ</button></div></div></div>';
+ const m=modal;if(!m)return'';
+ if(m.kind==='landing'||m.kind==='planetInfo'){
+  const p=m.planet,t=typeById(p.typeId);
+  return '<div class="modal"><div class="modalCard"><canvas id="landingCv" width="560" height="380"></canvas>'+
+  '<h2>'+esc(p.name)+'</h2><div class="muted">'+esc(t.name)+'</div>'+
+  '<div class="rows"><div><span>気候</span><b>'+esc(p.climate)+'</b></div>'+
+  '<div><span>気温</span><b>'+p.temp+'℃</b></div><div><span>酸素</span><b>'+p.oxygen+'%</b></div>'+
+  '<div><span>重力</span><b>'+p.gravity+'G</b></div><div><span>特徴</span><b>'+esc(p.feature)+'</b></div></div>'+
+  '<p class="small">'+esc(t.desc)+'</p><div class="actions"><button class="primary" data-act="closeModal">探索する</button></div></div></div>';
  }
- if(run.returnChoice){
-  return '<div class="modal"><div class="card"><h2>種を守った</h2><p>'+esc(run.planet.name)+'の種を回収した。生物は宇宙船で管理され、図鑑に記録された。</p>'+
-   '<p>船内生物 '+run.collection.creatures.length+'匹／回収した種 '+(run.collection.seeds||0)+'個／図鑑 '+run.collection.dex.length+'惑星</p>'+
-   '<div class="choices"><button data-act="choosePlanet">宇宙マップで次の惑星を選ぶ</button>'+
-   '<button data-act="stay">この惑星で収集を続ける</button>'+
-   '<button data-act="title">タイトルへ</button></div></div></div>';
+ if(m.kind==='name'){
+  return '<div class="modal"><div class="modalCard"><canvas id="nameCv" width="320" height="320"></canvas>'+
+  '<h2>'+esc(m.sp.name)+'を捕まえた</h2>'+(m.individual.shiny?'<p class="shiny">色違い</p>':'')+
+  '<input class="nameInput" id="nameInput" maxlength="16" value="'+esc(m.sp.name)+'">'+
+  '<div class="actions"><button class="primary" data-act="confirmName">名前を決める</button></div></div></div>';
  }
- if(run.pendingLevel){
-  return '<div class="modal"><div class="card"><h2>レベル'+run.level+'</h2><p>スキルを1つ選ぶ。</p><div class="choices">'+
-   run.pendingLevel.map(id=>{const s=SKILLS.find(x=>x.id===id);
-    return '<button data-skill="'+id+'"><b>'+s.name+'</b>'+(skillCount(run,id)?' ×'+(skillCount(run,id)+1):'')+'<br><small>'+s.desc+'</small></button>';}).join('')+
-   '</div></div></div>';
+ if(m.kind==='level'){
+  return '<div class="modal"><div class="modalCard"><h2>レベル '+state.level+'</h2>'+
+  '<p>解放: '+m.unlocked.map(esc).join('、')+'</p>'+
+  '<div class="actions"><button class="primary" data-act="closeModal">つづける</button></div></div></div>';
  }
- if(run.event){
-  const e=run.event;
-  return '<div class="modal"><div class="card"><h2>'+esc(e.title)+'</h2><p>'+esc(e.text)+'</p><div class="choices">'+
-   e.choices.map((c,i)=>'<button data-event="'+i+'" '+((c.need&&(run.res[c.need]||0)<1)?'disabled':'')+'>'+esc(c.label)+
-    (c.need?'（'+RES_NAME[c.need]+'必要）':'')+'</button>').join('')+'</div></div></div>';
+ if(m.kind==='creature'){
+  const c=state.creatures.find(x=>x.id===m.id);if(!c)return'';
+  const roomOptions=ROOMS.map(r=>'<option value="'+r.id+'" '+(c.room===r.id?'selected':'')+(r.level>state.level?' disabled':'')+'>'+esc(r.name)+(r.level>state.level?' Lv'+r.level:'')+'</option>').join('');
+  return '<div class="modal"><div class="modalCard"><canvas id="cardCv" width="360" height="360"></canvas>'+
+  '<h2>'+esc(c.name)+'</h2><div class="muted">'+esc(c.speciesName)+(c.shiny?'（色違い）':'')+' ／ '+esc(c.rarityName)+'</div>'+
+  '<div class="rows"><div><span>性格</span><b>'+esc(c.personality)+'</b></div>'+
+  '<div><span>好物</span><b>'+FOOD_NAME[c.favorite]+'</b></div><div><span>大きさ</span><b>'+esc(c.size)+'</b></div>'+
+  '<div><span>捕まえた場所</span><b>'+esc(c.planetName)+(c.areaName?'・'+esc(c.areaName):'')+'</b></div>'+
+  '<div><span>捕獲日</span><b>'+esc(c.caughtAt)+'</b></div></div>'+
+  '<p class="small muted">'+esc(c.ecology)+'</p>'+
+  '<label class="small muted">名前<input id="renameInput" maxlength="16" value="'+esc(c.name)+'"></label>'+
+  '<label class="small muted">部屋<select id="roomSelect">'+roomOptions+'</select></label>'+
+  '<label class="small muted">配置<select id="perchSelect">'+[0,1,2].map(i=>'<option value="'+i+'" '+(c.perch===i?'selected':'')+'>'+['左','中央','右'][i]+'</option>').join('')+'</select></label>'+
+  '<div class="actions"><button class="primary" data-act="saveCreature" data-id="'+c.id+'">保存</button>'+
+  '<button data-act="shareCreature" data-id="'+c.id+'">画像を共有</button>'+
+  '<button data-act="release" data-id="'+c.id+'">惑星へ帰す</button>'+
+  '<button data-act="closeModal">閉じる</button></div></div></div>';
  }
- if(!run.popupSeen||showPlanet){
-  const p=run.planet;
-  return '<div class="modal"><div class="card planet"><canvas id="planetCv" width="420" height="300"></canvas>'+
-   '<h2>'+esc(p.name)+'（'+esc(p.typeName)+'）</h2>'+planetRows()+
-   '<p class="note">目的: この惑星の種を回収し、生物を捕獲して宇宙船で守ること。昼に探索し、夜は宇宙船へ戻ろう。</p>'+
-   '<button data-act="closePlanet">探索開始</button></div></div>';
- }
- return '';
+ return'';
 }
 
-function drawLogo(){
- const cv=document.getElementById('logoCv');if(!cv)return;
- const ctx=cv.getContext('2d');
- ctx.clearRect(0,0,cv.width,cv.height);
- const px=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
- // --- P = 虫取りあみ（丸い部分が網の輪、縦棒が柄） ---
- const cx=105,cy=88,r=62,u=8;
- // 網の中の生物
- px(cx-14,cy-6,28,22,'#7dffce');px(cx-20,cy-16,12,10,'#2fe8c8');px(cx+10,cy-16,12,10,'#2fe8c8');
- px(cx-8,cy+2,5,5,'#05070f');px(cx+5,cy+2,5,5,'#05070f');
- // 網の目（輪の内側だけに斜め格子）
- ctx.save();ctx.beginPath();ctx.arc(cx,cy,r-6,0,7);ctx.clip();
- ctx.strokeStyle='rgba(127,216,255,.55)';ctx.lineWidth=3;
- for(let i=-8;i<9;i++){
-  ctx.beginPath();ctx.moveTo(cx+i*16-r,cy-r);ctx.lineTo(cx+i*16+r,cy+r);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(cx+i*16+r,cy-r);ctx.lineTo(cx+i*16-r,cy+r);ctx.stroke();
- }
- ctx.restore();
- // 輪（bit絵の円）
- for(let a=0;a<Math.PI*2;a+=0.09){
-  const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
-  px(Math.round(x/u)*u-u/2,Math.round(y/u)*u-u/2,u,u,'#ffe28a');
- }
- // 柄（Pの縦棒）：輪の左下から下へ
- for(let i=0;i<12;i++){
-  const x=cx-r+6-i*2,y=cy+18+i*10;
-  px(x,y,13,12,i%2?'#a86f35':'#c98a4b');
- }
- px(cx-r-22,cy+132,17,14,'#8a5a24');
- // --- LANET（bit絵文字） ---
- const GLYPH={
-  L:['10000','10000','10000','10000','10000','10000','11111'],
-  A:['01110','10001','10001','11111','10001','10001','10001'],
-  N:['10001','11001','10101','10011','10001','10001','10001'],
-  E:['11111','10000','10000','11110','10000','10000','11111'],
-  T:['11111','00100','00100','00100','00100','00100','00100']};
- const word='LANET',cell=15,gx0=205,gy=42;
- word.split('').forEach((ch,li)=>{
-  const g=GLYPH[ch];
-  g.forEach((row,ry)=>{row.split('').forEach((bit,rx)=>{
-   if(bit!=='1')return;
-   const x=gx0+li*108+rx*cell,y=gy+ry*cell;
-   px(x+4,y+4,cell-2,cell-2,'#274b73');
-   px(x,y,cell-2,cell-2,'#ffe28a');
-  });});
- });
- // 星のきらめき
- [[190,30],[700,36],[640,190],[180,205]].forEach(pt=>{
-  px(pt[0],pt[1],4,14,'#fff');px(pt[0]-5,pt[1]+5,14,4,'#fff');
- });
+function paintCanvases(){
+ const title=document.getElementById('titleScene');
+ if(title){const p=genPlanet('title','jungle');drawScene(title.getContext('2d'),p,0,'night',960,420);
+  const sp=genSpecies(p,0,'night',1);const tmp=document.createElement('canvas');tmp.width=220;tmp.height=220;
+  drawCreature(tmp.getContext('2d'),sp,30,220,220,{});title.getContext('2d').drawImage(tmp,610,190);}
+ const logo=document.getElementById('logoCv');if(logo)drawLogo(logo.getContext('2d'),900,300);
+ const uni=document.getElementById('universeCv');
+ if(uni){const ctx=uni.getContext('2d');px(ctx,0,0,960,300,'#04070d');drawStars(ctx,960,300,'uni'+state.nearbySeed,130);
+  const g=rngFrom('uni'+state.nearbySeed);
+  state.nearby.forEach((p,i)=>{const x=90+i*155+g.rf(-25,25),y=80+(i%2)*130+g.rf(-25,25);
+   const tmp=document.createElement('canvas');tmp.width=150;tmp.height=150;drawPlanetArt(tmp.getContext('2d'),p,150,150);
+   ctx.globalAlpha=typeById(p.typeId).reqLevel>state.level?.38:1;ctx.drawImage(tmp,x-55,y-55,110,110);ctx.globalAlpha=1;
+   ctx.fillStyle='#e6eef8';ctx.font='20px DotGothic16, monospace';ctx.textAlign='center';ctx.fillText(p.name,x,y+78);});
+  px(ctx,470,140,16,16,'#ffffff');px(ctx,462,132,32,4,'#ffe28a');}
+ document.querySelectorAll('.planetCv').forEach(cv=>{const p=state.nearby[+cv.dataset.planet];if(p)drawPlanetArt(cv.getContext('2d'),p,320,220)});
+ const area=document.getElementById('areaScene');
+ if(area&&currentPlanet())drawScene(area.getContext('2d'),currentPlanet(),state.areaIndex,state.daypart,960,600);
+ const room=document.getElementById('roomScene');
+ if(room)drawScene(room.getContext('2d'),null,0,'day',960,520,state.room);
+ document.querySelectorAll('.dexPlanet').forEach(cv=>{const e=state.planetDex[cv.dataset.pid];if(e)drawPlanetArt(cv.getContext('2d'),e.planet,360,260)});
+ document.querySelectorAll('.dexCreature').forEach(cv=>{const e=state.speciesDex[cv.dataset.sp];if(e)drawCreature(cv.getContext('2d'),e.species,24,280,240,{})});
+ document.querySelectorAll('.thumbCreature').forEach(cv=>{const c=state.creatures.find(x=>x.id===cv.dataset.id);if(c)drawCreature(cv.getContext('2d'),c,24,140,140,{})});
+ const sel=document.getElementById('selectedCv');
+ if(sel&&selected!=null&&sceneCreatures[selected]){const sc=sceneCreatures[selected];
+  drawCreature(sel.getContext('2d'),Object.assign({},sc.sp,{shiny:sc.shiny,color:sc.shiny?shiftColor(sc.sp.color):sc.sp.color}),24,300,300,{})}
+ const landing=document.getElementById('landingCv');
+ if(landing&&modal&&modal.planet)drawPlanetArt(landing.getContext('2d'),modal.planet,560,380);
+ const nameCv=document.getElementById('nameCv');
+ if(nameCv&&modal&&modal.individual)drawCreature(nameCv.getContext('2d'),modal.individual,24,320,320,{});
+ const card=document.getElementById('cardCv');
+ if(card&&modal&&modal.id){const c=state.creatures.find(x=>x.id===modal.id);if(c)drawCreature(card.getContext('2d'),c,24,360,360,{})}
 }
-
-function renderTitle(){
- const saved=loadSave();
- app.innerHTML='<div class="title"><canvas id="titleCv" width="720" height="360"></canvas>'+
-  '<canvas id="logoCv" width="760" height="250" aria-label="PLANET"></canvas><p>惑星の種を守り、生物を捕獲する宇宙探査</p>'+
-  (oldDiscarded?'<p class="warn">旧バージョンの進行中データは仕様変更のため破棄されました。</p>':'')+
-  '<p>船内生物 '+collection.creatures.length+'匹　図鑑 '+collection.dex.length+'惑星　種 '+(collection.seeds||0)+'個</p><div class="choices">'+
-  (saved?'<button data-act="continue">続きから（DAY '+saved.day+'・'+esc(saved.planet.name)+'）</button>':'')+
-  '<button data-act="new">新規開始</button></div>'+
-  '<p class="hint">タップ／クリックで移動し、生物を捕獲して名前をつけ、宇宙船で管理する。惑星の種を回収したら次の惑星へ。図鑑は行くほど増える。敵はいない。</p></div>';
- drawLogo();
- const cv=document.getElementById('titleCv');
- if(cv){const ctx=cv.getContext('2d');ctx.fillStyle='#05070f';ctx.fillRect(0,0,720,360);
-  let seed=12345;const sr=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
-  ctx.fillStyle='#fff';for(let i=0;i<140;i++)ctx.fillRect(sr()*720,sr()*300,2,2);
-  drawPixelPlanet(ctx,560,110,72,{far:'#0d3d66',ground:'#14532d',accent:'#2fe8c8'},777,false);
-  ctx.fillStyle='#1b2b45';ctx.fillRect(0,300,720,60);
-  ctx.fillStyle='#2fe8c8';for(let i=0;i<24;i++)ctx.fillRect(sr()*720,292+sr()*14,4,10);
-  drawPixelShip(ctx,120,222,8);
-  ctx.fillStyle='#fff';ctx.fillRect(210,272,14,14);ctx.fillStyle='#ffb347';ctx.fillRect(208,286,18,16);}
- bind();
-}
-function after(){save();render();}
-function startMove(path){
- if(moving||!path||!path.length)return;
- moving=true;
- const step=()=>{
-  if(!path.length||run.ended||run.event||run.pendingLevel||run.pendingName||run.returnChoice){moving=false;after();return;}
-  const [nx,ny]=path.shift();
-  if(!moveStep(run,nx-run.player.x,ny-run.player.y)){moving=false;after();return;}
-  save();render();
-  setTimeout(step,80);
+function startAnimation(){
+ const tick=()=>{
+  animFrame++;
+  document.querySelectorAll('.sceneCreature').forEach(cv=>{
+   const sc=sceneCreatures[+cv.dataset.i];if(!sc)return;
+   const btn=cv.parentElement;
+   btn.style.left=(sc.x+Math.sin(animFrame/55+sc.phase)*2.2)+'%';
+   btn.style.top=(sc.y+Math.cos(animFrame/70+sc.phase)*1.4)+'%';
+   drawCreature(cv.getContext('2d'),Object.assign({},sc.sp,{shiny:sc.shiny,color:sc.shiny?shiftColor(sc.sp.color):sc.sp.color}),animFrame+sc.phase*10,160,160,{});
+  });
+  document.querySelectorAll('.shipCreature').forEach((cv,i)=>{
+   const c=state.creatures.find(x=>x.id===cv.dataset.id);if(!c)return;
+   const btn=cv.parentElement;
+   btn.style.marginLeft=Math.sin(animFrame/60+i*1.7)*14+'px';
+   drawCreature(cv.getContext('2d'),c,animFrame+i*13,160,160,{});
+  });
+  const card=document.getElementById('cardCv');
+  if(card&&modal&&modal.id){const c=state.creatures.find(x=>x.id===modal.id);if(c)drawCreature(card.getContext('2d'),c,animFrame,360,360,{})}
+  const sel=document.getElementById('selectedCv');
+  if(sel&&selected!=null&&sceneCreatures[selected]){const sc=sceneCreatures[selected];
+   drawCreature(sel.getContext('2d'),Object.assign({},sc.sp,{shiny:sc.shiny,color:sc.shiny?shiftColor(sc.sp.color):sc.sp.color}),animFrame,300,300,{})}
+  animId=requestAnimationFrame(tick);
  };
- step();
+ animId=requestAnimationFrame(tick);
+}
+function downloadBlob(blob,name){
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+async function shareCreatureImage(c){
+ const cv=makeDexCardImage(c);
+ cv.toBlob(async blob=>{
+  if(!blob)return;
+  const file=new File([blob],'planet-'+c.name+'.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   try{await navigator.share({files:[file],title:'PLANET'});return}catch(e){}
+  }
+  downloadBlob(blob,file.name);toast('図鑑画像を保存した。');
+ },'image/png');
+}
+function doCapture(method){
+ if(selected==null||!sceneCreatures[selected])return;
+ const sc=sceneCreatures[selected],p=currentPlanet();
+ const check=captureCheck(state,sc.sp,method);
+ if(!check.ok){
+  if(check.consume)state.stock[check.consume]=Math.max(0,state.stock[check.consume]-1);
+  AudioSys.sfx('fail');save();toast(check.reason);return;
+ }
+ const individual=makeIndividual(sc.sp,{shiny:sc.shiny,planetName:p.name,areaName:p.areas[state.areaIndex].name});
+ modal={kind:'name',sp:sc.sp,individual,method,sceneIndex:selected};
+ AudioSys.sfx('capture');render();
+ const input=document.getElementById('nameInput');if(input){input.focus();input.select()}
+}
+function confirmName(){
+ if(!modal||modal.kind!=='name')return;
+ const input=document.getElementById('nameInput');
+ modal.individual.name=(input&&input.value.trim().slice(0,16))||modal.sp.name;
+ const result=applyCapture(state,modal.sp,modal.individual,modal.method);
+ const idx=modal.sceneIndex;modal=null;selected=null;
+ if(result.ok)sceneCreatures.splice(idx,1);
+ save();render();
+ if(result.levelUp){modal={kind:'level',unlocked:result.unlocked};AudioSys.sfx('level');render()}
+ else toast(result.ok?(result.note+' XP +'+result.xp):result.reason);
 }
 function bind(){
- app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();});
- app.querySelectorAll('[data-build]').forEach(b=>b.onclick=()=>{buildFacility(run,b.dataset.build);after();});
- app.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>{craftTool(run,b.dataset.craft);after();});
- app.querySelectorAll('[data-skill]').forEach(b=>b.onclick=()=>{chooseSkill(run,b.dataset.skill);after();});
- app.querySelectorAll('[data-travel]').forEach(b=>b.onclick=()=>{
-  const nr=travelTo(run,b.dataset.travel);
-  if(nr){run=nr;tab='act';showPlanet=false;after();}
+ document.querySelectorAll('[data-act]').forEach(el=>{
+  el.addEventListener('click',ev=>{
+   const act=el.dataset.act;AudioSys.ensure();
+   if(act==='start'){AudioSys.sfx('click');startGame()}
+   else if(act==='nav'){screen=el.dataset.screen;if(screen==='planet'&&!currentPlanet())screen='universe';if(screen==='planet')sceneCreatures=[];save();render()}
+   else if(act==='mute'){state.muted=!state.muted;if(state.muted)AudioSys.stop();else if(currentPlanet())AudioSys.startBgm(currentPlanet());save();render()}
+   else if(act==='travel'){const p=state.nearby[+el.dataset.i];if(p&&typeById(p.typeId).reqLevel<=state.level)landOn(p)}
+   else if(act==='refreshNearby'){state.nearby=genNearby(state.level,++state.nearbySeed);save();render()}
+   else if(act==='area'){state.areaIndex=+el.dataset.i;selected=null;sceneCreatures=[];save();render()}
+   else if(act==='daypart'){state.daypart=state.daypart==='day'?'night':'day';selected=null;sceneCreatures=[];save();render()}
+   else if(act==='planetInfo'){modal={kind:'planetInfo',planet:currentPlanet()};render()}
+   else if(act==='goShip'){screen='ship';render()}
+   else if(act==='selectCreature'){selected=+el.dataset.i;AudioSys.sfx('click');render()}
+   else if(act==='capture')doCapture(el.dataset.method);
+   else if(act==='confirmName')confirmName();
+   else if(act==='closeModal'){modal=null;render()}
+   else if(act==='room'){state.room=el.dataset.room;save();render()}
+   else if(act==='refill'){refillStock(state);save();toast('餌と道具を補充した。')}
+   else if(act==='creatureCard'){modal={kind:'creature',id:el.dataset.id};render()}
+   else if(act==='saveCreature'){const c=state.creatures.find(x=>x.id===el.dataset.id);
+    if(c){const n=document.getElementById('renameInput');if(n&&n.value.trim())c.name=n.value.trim().slice(0,16);
+     c.room=document.getElementById('roomSelect').value;c.perch=+document.getElementById('perchSelect').value;state.room=c.room;}
+    modal=null;screen='ship';save();render();toast('保存した。')}
+   else if(act==='release'){state.creatures=state.creatures.filter(x=>x.id!==el.dataset.id);modal=null;save();render();toast('惑星へ帰した。')}
+   else if(act==='shareCreature'){const c=state.creatures.find(x=>x.id===el.dataset.id);if(c)shareCreatureImage(c)}
+   else if(act==='shareDex'){const c=state.creatures[0];if(c)shareCreatureImage(c);else toast('共有できる生物がまだいない。')}
+   else if(act==='dexTab'){state.dexTab=el.dataset.tab;save();render()}
+   else if(act==='revisit'){const e=state.planetDex[el.dataset.pid];if(e)landOn(e.planet)}
+   else if(act==='export'){const text=exportState(state);
+    downloadBlob(new Blob([text],{type:'application/json'}),'planet-save.json');
+    const box=document.getElementById('exportBox');if(box)box.innerHTML='<textarea readonly>'+esc(text)+'</textarea>';
+    toast('セーブを書き出した。')}
+   else if(act==='import'){try{state=importState(document.getElementById('importText').value);screen='ship';sceneCreatures=[];save();render();toast('セーブを読み込んだ。')}catch(e){toast('読み込めなかった。JSONを確認してほしい。')}}
+   else if(act==='importFileBtn'){ev.preventDefault();document.getElementById('importFile').click()}
+  });
  });
- app.querySelectorAll('[data-consume]').forEach(b=>b.onclick=()=>{craftConsumable(run,b.dataset.consume);after();});
- app.querySelectorAll('[data-feed]').forEach(b=>b.onclick=()=>{feedCreature(run,b.dataset.feed);after();});
- app.querySelectorAll('[data-release]').forEach(b=>b.onclick=()=>{releaseCreature(run,b.dataset.release);after();});
- app.querySelectorAll('[data-rename]').forEach(b=>b.onclick=()=>{const inp=document.getElementById('name-'+b.dataset.rename);renameCreature(run,b.dataset.rename,inp?inp.value:'');after();});
- app.querySelectorAll('[data-env]').forEach(b=>b.onclick=()=>{const t=document.getElementById('envT-'+b.dataset.env),h=document.getElementById('envH-'+b.dataset.env);
-  adjustEnv(run,b.dataset.env,t?parseFloat(t.value):0,h?parseFloat(h.value):0);after();});
- app.querySelectorAll('[data-event]').forEach(b=>b.onclick=()=>{resolveEvent(run,parseInt(b.dataset.event,10));after();});
- app.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
-  const a=b.dataset.act;
-  if(a==='new'){run=newRun(null,1,null,collection);tab='act';showPlanet=false;after();}
-  else if(a==='continue'){run=loadSave();tab='act';render();}
-  else if(a==='title'){save();run=null;renderTitle();}
-  else if(a==='closePlanet'){run.popupSeen=true;showPlanet=false;after();}
-  else if(a==='planet'){showPlanet=true;render();}
-  else if(a==='gather'){gather(run);after();}
-  else if(a==='rest'){rest(run);after();}
-  else if(a==='sleep'){sleep(run);after();}
-  else if(a==='scan'){scanCreature(run);after();}
-  else if(a==='captureHand'){captureCreature(run,'hand');after();}
-  else if(a==='captureBait'){captureCreature(run,'bait');after();}
-  else if(a==='captureTrap'){captureCreature(run,'trap');after();}
-  else if(a==='seed'){collectSeed(run);after();}
-  else if(a==='confirmName'){const inp=document.getElementById('petName');confirmName(run,inp?inp.value:'');tab='ship';after();}
-  else if(a==='choosePlanet'){run.returnChoice=false;run.seedDone=true;tab='universe';after();}
-  else if(a==='stay'){run.returnChoice=false;run.seedDone=true;after();}
-  else if(a==='next'){run=nextPlanet(run);tab='act';showPlanet=false;after();}
-  else if(a==='return'){save();try{localStorage.removeItem(SAVE_KEY);}catch(e){}collection=run.collection;saveCollection();run=null;renderTitle();}
+ const file=document.getElementById('importFile');
+ if(file)file.addEventListener('change',()=>{
+  const f=file.files[0];if(!f)return;
+  f.text().then(text=>{try{state=importState(text);screen='ship';sceneCreatures=[];save();render();toast('セーブを読み込んだ。')}catch(e){toast('読み込めなかった。')}});
  });
- const cv=document.getElementById('map');
- if(cv)cv.onclick=e=>{
-  if(moving||run.ended||run.event||run.pendingLevel||run.pendingName||run.returnChoice||!run.popupSeen)return;
-  const r=cv.getBoundingClientRect();
-  const x=Math.floor((e.clientX-r.left)/r.width*W),y=Math.floor((e.clientY-r.top)/r.height*H);
-  if(!inMap(x,y))return;
-  if(x===run.player.x&&y===run.player.y){gather(run);after();return;}
-  const path=findPath(run,run.player.x,run.player.y,x,y);
-  if(path)startMove(path);
-  else{log(run,'そこへは行けない。'+(tileAt(run,x,y).t==='sea'?'筏が必要だ。':tileAt(run,x,y).t==='gasgap'?'橋キットが必要だ。':''),'warn');render();}
- };
+ const nameInput=document.getElementById('nameInput');
+ if(nameInput)nameInput.addEventListener('keydown',e=>{if(e.key==='Enter')confirmName()});
 }
-document.addEventListener('keydown',e=>{
- if(!run||moving||run.ended||run.event||run.pendingLevel||run.pendingName||run.returnChoice||!run.popupSeen)return;
- const k=e.key.toLowerCase();
- const dirs={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
- if(dirs[k]){e.preventDefault();moveStep(run,dirs[k][0],dirs[k][1]);after();}
- else if(k===' '||k==='e'){e.preventDefault();gather(run);after();}
-});
-if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js?v=9').catch(()=>{});}
-renderTitle();
+if(typeof document!=='undefined'){
+ load();ensureNearby();
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=10')}catch(e){}}
+ render();
+}
+if(typeof module!=='undefined'&&module.exports){
+ module.exports={PLANET_TYPES,ROOMS,genPlanet,genNearby,genSpecies,speciesForArea,makeIndividual,captureCheck,applyCapture,
+ registerPlanet,registerEncounter,refillStock,stockCapacity,gainXp,levelFromXp,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor};
 }
