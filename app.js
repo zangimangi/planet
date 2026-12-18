@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 5.6.0（資産v49） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 5.7.0（資産v50） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=49;
-const DISPLAY_VERSION='5.6.0';
+const APP_VERSION=50;
+const DISPLAY_VERSION='5.7.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -4352,7 +4352,7 @@ function modalHtml(){
   '<div><span>惑星図鑑</span><b>'+Object.keys(state.planetDex).length+'惑星</b></div>'+
   '<div><span>船の生物</span><b>'+state.creatures.length+'匹'+'</b></div>'+
   '<div><span>訪れた惑星</span><b>'+metrics.planets+'</b></div>'+
-  '<div><span>訪れた星系</span><b>'+metrics.systems+'</b></div>'+
+  '<div><span>訪れた星系</span><b>'+metrics.systems+'</b></div></div>'+
   '<div class="nextUnlockBox"><h3>次のレベルで得られるもの</h3><div class="rows nextUnlockRows">'+nextRows+'</div></div>'+
   badgeGridHtml()+
   '<div class="actions"><button class="primary" data-act="closeModal">閉じる</button></div></div></div>';
@@ -4415,7 +4415,7 @@ function modalHtml(){
   '<label class="small muted">配置<select id="perchSelect">'+[0,1,2].map(i=>'<option value="'+i+'" '+(c.perch===i?'selected':'')+'>'+['左','中央','右'][i]+'</option>').join('')+'</select></label></div>'+
   '<div class="actions creatureActions"><button class="primary" data-act="saveCreature" data-id="'+c.id+'">保存</button>'+
   '<button data-act="shareCreature" data-id="'+c.id+'">画像を共有</button>'+
-  '<button data-act="release" data-id="'+c.id+'">惑星へ帰す</button>'+
+  '<button class="danger" data-act="release" data-id="'+c.id+'">惑星へ帰す</button>'+
   '<button data-act="closeModal">閉じる</button></div></div></div>';
  }
  return'';

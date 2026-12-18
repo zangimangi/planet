@@ -1175,3 +1175,25 @@ button.habitatPlate.roomTitleBtn .roomZoomHint{pointer-events:none}
 .orbitPlanet .tag:not(.tagUp):not(.tagLeft):not(.tagRight){top:auto}
 .orbitPlanet .hereBadge{width:max-content;height:auto;box-sizing:border-box}
 .orbitPlanet .hereBadgeLeftStack,.orbitPlanet .hereBadgeRightStack{bottom:auto}
+
+/* 5.7.0 バッジ一覧の表示崩れ修正:
+   shipDetail モーダルでは .rows の閉じタグ漏れでバッジ一覧が
+   2カラムグリッドに取り込まれて潰れていた（app.js側で修正）。
+   CSS側も、過去の上書きの積み重ねでモバイルでは11列・文字7.5pxまで
+   圧縮されラベルが「…」で途切れていたため、列数と文字サイズを
+   幅ごとに確定し、ラベルは省略せず全文を表示する */
+.badgeGrid{grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;margin-top:5px}
+.badgeSpecialGrid{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.badgeItem{padding:4px 1px 3px;gap:1px;border-width:2px}
+.badgeIcon{width:30px;height:30px}
+.badgeItem b{font-size:10.5px;line-height:1.2;white-space:normal;overflow:visible;
+ text-overflow:clip;overflow-wrap:anywhere}
+.badgeItem span{font-size:10px;line-height:1.2;white-space:normal}
+@media(max-width:640px){
+ .badgeGrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+ .badgeSpecialGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .badgeItem{padding:4px 1px 3px}
+ .badgeIcon{width:28px;height:28px}
+ .badgeItem b{font-size:11px}
+ .badgeItem span{font-size:10px}
+}
