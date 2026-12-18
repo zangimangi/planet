@@ -1,1604 +1,1517 @@
 'use strict';
-/* RETURN WINDOW v4 — solo survival + strategy build */
-const SAVE_KEY='return-window-v4';
-const OLD_KEYS=['return-window-v2','return-window-v1'];
+/* RETURN WINDOW v5 — side-scrolling survival roguelike (no enemies) */
+const SAVE_KEY='return-window-v5';
+const OLD_KEYS=['return-window-v4','return-window-v2','return-window-v1'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function mulberry(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function hashSeed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function hash2(a,b){let h=(a*374761393+b*668265263)>>>0;h=(h^(h>>13))*1274126177>>>0;return((h^(h>>16))>>>0)/4294967296}
 
+/* ---------- data ---------- */
 const PLANET_TYPES=[
- {id:'ice',name:'氷結惑星',pal:['#0b2a4a','#7fd4ff','#dff6ff','#3f8fd2'],temp:[-46,-8],oxy:[8,20],food:[15,45],water:[35,75],grav:[.7,1.2],tox:[5,30],rad:[5,35],storm:[25,60],creature:[20,55],resource:[35,70]},
- {id:'desert',name:'砂漠惑星',pal:['#3a1c05','#e8a34d','#ffe3ae','#b45f22'],temp:[18,52],oxy:[10,22],food:[10,40],water:[5,35],grav:[.8,1.3],tox:[10,40],rad:[25,65],storm:[35,75],creature:[25,60],resource:[40,80]},
- {id:'ocean',name:'海洋惑星',pal:['#04263d','#1f9db8','#b8f4ff','#0d5f86'],temp:[2,30],oxy:[16,30],food:[45,85],water:[80,100],grav:[.8,1.2],tox:[5,35],rad:[0,25],storm:[45,85],creature:[35,75],resource:[30,65]},
- {id:'jungle',name:'密林惑星',pal:['#062b16','#2fae5f','#d8ffb0','#14663a'],temp:[14,38],oxy:[20,34],food:[60,100],water:[55,95],grav:[.9,1.4],tox:[35,80],rad:[0,30],storm:[30,70],creature:[55,95],resource:[35,75]},
- {id:'volcano',name:'火山惑星',pal:['#2b0705','#e8542f','#ffd23f','#7a1d12'],temp:[28,64],oxy:[5,16],food:[5,35],water:[10,45],grav:[1,1.6],tox:[45,90],rad:[20,60],storm:[20,55],creature:[30,70],resource:[60,100]},
- {id:'crystal',name:'結晶惑星',pal:['#1d0b3d','#8a5cff','#e3d4ff','#4d2a9e'],temp:[-18,18],oxy:[10,24],food:[20,55],water:[25,65],grav:[.6,1.1],tox:[15,50],rad:[35,80],storm:[15,50],creature:[25,65],resource:[55,95]},
- {id:'rad',name:'放射線汚染惑星',pal:['#1c2b05','#9ed62f','#f2ffb0','#4d6b12'],temp:[-6,32],oxy:[8,20],food:[15,50],water:[20,60],grav:[.8,1.3],tox:[40,85],rad:[65,100],storm:[25,65],creature:[40,85],resource:[45,90]},
+ {id:'jungle',name:'密林惑星',temp:[18,34],oxy:[19,27],food:[60,95],water:[55,90],grav:[0.9,1.2],tox:[10,40],rad:[0,25],storm:[25,55],resource:[35,65],
+  pal:{sky1:'#06182b',sky2:'#0d3a3a',far:'#12453c',mid:'#175c46',ground:'#1d6b4a',ground2:'#123f2c',accent:'#2fe8a8',planet:'#37d99a',planet2:'#157a55'},decor:'tree',hazard:'thorn'},
+ {id:'desert',name:'砂漠惑星',temp:[34,52],oxy:[13,20],food:[10,35],water:[5,30],grav:[0.8,1.1],tox:[5,30],rad:[15,45],storm:[30,65],resource:[45,80],
+  pal:{sky1:'#160f2e',sky2:'#5e2a3a',far:'#7a4038',mid:'#9c5a38',ground:'#c98a4b',ground2:'#7d5228',accent:'#ffb347',planet:'#e8a04c',planet2:'#9c5a28'},decor:'cactus',hazard:'thorn'},
+ {id:'ice',name:'氷結惑星',temp:[-38,-14],oxy:[15,23],food:[15,40],water:[40,75],grav:[0.7,1.05],tox:[0,20],rad:[5,35],storm:[35,70],resource:[30,60],
+  pal:{sky1:'#050d24',sky2:'#123a5e',far:'#2a5a86',mid:'#3d7cae',ground:'#bfe6f7',ground2:'#6fa8c9',accent:'#8fe8ff',planet:'#a8dcf5',planet2:'#4d8ab5'},decor:'pine',hazard:'pool'},
+ {id:'volcano',name:'火山惑星',temp:[30,55],oxy:[9,16],food:[5,30],water:[10,35],grav:[1.0,1.4],tox:[35,70],rad:[20,55],storm:[15,40],resource:[60,95],
+  pal:{sky1:'#14060f',sky2:'#3d1020',far:'#4a1a24',mid:'#5e2426',ground:'#3a2a30',ground2:'#1f161c',accent:'#ff7a45',planet:'#e85d3a',planet2:'#7d2a1a'},decor:'rock',hazard:'pool'},
+ {id:'crystal',name:'結晶惑星',temp:[-6,16],oxy:[12,20],food:[20,45],water:[25,55],grav:[0.55,0.9],tox:[15,45],rad:[30,65],storm:[10,35],resource:[65,100],
+  pal:{sky1:'#0a0624',sky2:'#241452',far:'#35206e',mid:'#472e8c',ground:'#5a449e',ground2:'#2c1f57',accent:'#c792ff',planet:'#a878f0',planet2:'#5a35a8'},decor:'crystal',hazard:'vent'},
+ {id:'swamp',name:'湿地惑星',temp:[14,30],oxy:[14,21],food:[45,80],water:[65,100],grav:[0.85,1.15],tox:[40,75],rad:[0,30],storm:[40,75],resource:[25,55],
+  pal:{sky1:'#07161c',sky2:'#14382e',far:'#1a4a3a',mid:'#22604a',ground:'#2a6b4f',ground2:'#173d2c',accent:'#a8e85a',planet:'#6fc95a',planet2:'#35703a'},decor:'reed',hazard:'pool'},
+ {id:'rad',name:'放射線惑星',temp:[-2,24],oxy:[10,17],food:[10,35],water:[15,45],grav:[0.95,1.35],tox:[30,60],rad:[60,100],storm:[20,50],resource:[55,90],
+  pal:{sky1:'#0d1406',sky2:'#2e3d10',far:'#42541c',mid:'#576e24',ground:'#6b7d33',ground2:'#3a471c',accent:'#d8f55a',planet:'#b8d84a',planet2:'#6b8c24'},decor:'rock',hazard:'vent'},
 ];
 const NAME_A=['ロギ','ケプラ','ヴェガ','ノクス','アストラ','ミラ','セレス','オルフェ','タリ','ゼノ','ルーメ','カイロ'];
 const NAME_B=['ティ','オン','ア','イス','エラ','ウム','オス','イナ','エク','アラ'];
-const RESOURCES=[
- {id:'food',name:'食料',color:'#ffb347'},{id:'water',name:'水',color:'#3fd8ff'},
- {id:'med',name:'医薬品',color:'#7dff8a'},{id:'metal',name:'金属',color:'#c9d6e8'},
- {id:'elec',name:'電子部品',color:'#ffe28a'},{id:'fuel',name:'燃料',color:'#ff7a59'},
- {id:'seed',name:'種子',color:'#2fe8c8'},{id:'sample',name:'サンプル',color:'#c792ff'},
-];
-const RES_NAME=Object.fromEntries(RESOURCES.map(r=>[r.id,r.name]));
-const RES_COLOR=Object.fromEntries(RESOURCES.map(r=>[r.id,r.color]));
-const EQUIPMENT=[
- {id:'insulation',slot:'suit',name:'断熱スーツ',desc:'寒波・熱波と極端な気温の被害を防ぐ',cost:{metal:2,fuel:1}},
- {id:'stealth',slot:'suit',name:'隠密スーツ',desc:'生物遭遇と夜の襲撃を受けにくい',cost:{metal:1,elec:1}},
- {id:'armor',slot:'suit',name:'防護スーツ',desc:'怪我と体力ダメージを軽減',cost:{metal:3}},
- {id:'oxyTank',slot:'suit',name:'酸素タンク',desc:'酸素不足と毒性大気の影響を防ぐ',cost:{metal:2,elec:1}},
- {id:'pack',slot:'tool',name:'大容量パック',desc:'持ち帰り上限+2。遠征の疲労が少し増える',cost:{metal:2}},
- {id:'toolkit',slot:'tool',name:'工具キット',desc:'建設・信号修理・船体修理が進みやすい',cost:{metal:2,elec:1}},
- {id:'medkit',slot:'tool',name:'医療キット',desc:'休息・治療の回復量UP',cost:{med:1,elec:1}},
- {id:'scope',slot:'tool',name:'解析スコープ',desc:'遠征先の正確な収穫と危険率を表示',cost:{elec:2}},
- {id:'analysis',slot:'drone',name:'解析ドローン',desc:'遠征先の正確な収穫・危険率と危機の詳細を表示',cost:{elec:3,metal:1}},
- {id:'collector',slot:'drone',name:'自動採集ドローン',desc:'毎夜ランダムな物資+1。電力-6',cost:{elec:2,metal:2}},
- {id:'guard',slot:'drone',name:'警戒ドローン',desc:'夜の生物・嵐の船体被害を軽減',cost:{elec:2,metal:1}},
- {id:'generator',slot:'drone',name:'発電ドローン',desc:'毎夜 電力+12',cost:{elec:2}},
-];
-const EQ_NAME=Object.fromEntries(EQUIPMENT.map(e=>[e.id,e.name]));
-const SLOT_NAME={suit:'スーツ',tool:'道具',drone:'ドローン'};
-const SALVAGE_POOL=[
- {id:'food2',name:'食料 ×2',desc:'保存食',give:{food:2}},
- {id:'water2',name:'水 ×2',desc:'浄水パック',give:{water:2}},
- {id:'med2',name:'医薬品 ×2',desc:'病気と怪我に',give:{med:2}},
- {id:'metal3',name:'金属 ×3',desc:'施設と装備の材料',give:{metal:3}},
- {id:'elec3',name:'電子部品 ×3',desc:'信号修理とドローンの材料',give:{elec:3}},
- {id:'fuel2',name:'燃料 ×2',desc:'発電と暖房に',give:{fuel:2}},
- {id:'seeds',name:'種子 ×2',desc:'温室の材料',give:{seed:2}},
- {id:'eq_insulation',name:'断熱スーツ',desc:'装備: 寒波・熱波に強い',give:{},equip:'insulation'},
- {id:'eq_pack',name:'大容量パック',desc:'装備: 持ち帰り上限+2',give:{},equip:'pack'},
- {id:'eq_analysis',name:'解析ドローン',desc:'装備: 遠征先の詳細情報',give:{},equip:'analysis'},
- {id:'eq_armor',name:'防護スーツ',desc:'装備: 怪我を軽減',give:{},equip:'armor'},
- {id:'eq_toolkit',name:'工具キット',desc:'装備: 建設・修理が進む',give:{},equip:'toolkit'},
-];
-const LOCATIONS=[
- {id:'forest',name:'異星植物群',yield:{food:3,seed:1},danger:2,desc:'食べられる植物が多い'},
- {id:'lake',name:'水源',yield:{water:4},danger:1,desc:'水を汲める'},
- {id:'wreck',name:'船の残骸',yield:{metal:3,elec:2},danger:2,desc:'部品が残っている'},
- {id:'cave',name:'洞窟',yield:{metal:2,sample:1},danger:3,desc:'鉱物と未知の痕跡'},
- {id:'ruin',name:'古代遺跡',yield:{elec:2,sample:2},danger:4,desc:'装備が眠る。危険'},
- {id:'nest',name:'生物の巣',yield:{food:4,sample:1},danger:5,desc:'卵や獲物。非常に危険'},
- {id:'field',name:'鉱脈',yield:{metal:4,fuel:1},danger:2,desc:'金属資源が豊富'},
- {id:'spring',name:'温泉',yield:{water:2,med:1},danger:1,desc:'傷を癒す成分がある'},
- {id:'tower',name:'観測塔',yield:{elec:3,sample:1},danger:3,desc:'信号部品が残る'},
- {id:'swamp',name:'湿地',yield:{food:2,water:2,med:1},danger:3,desc:'薬草と水。病気のリスク'},
-];
-const FACILITY_SLOTS=4;
-const FACILITIES=[
- {id:'purifier',name:'浄水装置',cost:{metal:3,elec:1},work:2,desc:'毎夜 水+1。水不足の惑星で重要'},
- {id:'greenhouse',name:'温室',cost:{metal:2,seed:2,elec:1},work:3,desc:'2日ごとに 食料+2。食物不足に'},
- {id:'heater',name:'暖房',cost:{metal:3,fuel:1},work:2,desc:'極寒・寒波の被害を防ぐ（電力必要）'},
- {id:'filter',name:'空気フィルター',cost:{metal:2,elec:2},work:2,desc:'酸素不足・毒性の影響を防ぐ（電力必要）'},
- {id:'medbay',name:'医療ベッド',cost:{metal:2,elec:1,med:1},work:2,desc:'休息の回復量UP、病気・怪我が治りやすい'},
- {id:'solar',name:'太陽光パネル',cost:{metal:2,elec:2},work:2,desc:'毎夜 電力+12'},
- {id:'shield',name:'遮蔽板',cost:{metal:4,elec:1},work:3,desc:'放射線・嵐の被害を軽減'},
- {id:'wall',name:'防壁',cost:{metal:4},work:2,desc:'生物の夜襲と大移動の被害を軽減'},
- {id:'antenna',name:'アンテナ',cost:{metal:2,elec:3},work:3,desc:'信号修理が進みやすく、危機の詳細が分かる'},
-];
-const SKILL_BRANCHES=[
- {id:'gather',name:'採集',nodes:[
-  ['採集の目','遠征の発見物資+1'],
-  ['軽い足取り','遠征の疲労DOWN、生物遭遇を回避しやすい'],
-  ['希少物資','危険地点でサンプル・装備を見つけやすい'],
-  ['完全な採集','持ち帰り上限+2。奥へ進むリスクDOWN']]},
- {id:'craft',name:'工学',nodes:[
-  ['工具の達人','建設・信号修理が進みやすい'],
-  ['省エネ設計','施設の金属コスト-1、電力消費DOWN'],
-  ['自動修理','毎夜 船体+3'],
-  ['多重システム','浄水・温室・発電の効果UP']]},
- {id:'medical',name:'医療・耐久',nodes:[
-  ['応急処置','休息・治療の回復量UP'],
-  ['少食適応','半分配給でも翌日のAPが減らない'],
-  ['消毒と耐性','病気・怪我の悪化DOWN、環境被害を軽減'],
-  ['野戦医療','休息で病気・怪我が治りやすく、回復量大幅UP']]},
- {id:'signal',name:'信号',nodes:[
-  ['信号解析','遠征先と危機の詳細情報を表示'],
-  ['効率送信','信号修理が進みやすく、電子部品コスト-1'],
-  ['救助誘導','信号第2段階で救助がさらに1日早まる'],
-  ['帰還の道標','救助がさらに1日早まり、良いイベントが増える']]},
-];
-const SKILLS=[];
-SKILL_BRANCHES.forEach(b=>b.nodes.forEach((n,i)=>SKILLS.push({id:b.id+(i+1),branch:b.id,branchName:b.name,tier:i,name:n[0],desc:n[1],pre:i?b.id+i:null})));
-const SIGNAL_STAGES=[
- {name:'アンテナ修理',cost:{metal:1,elec:2},work:2,desc:'救助信号を送れるようになる'},
- {name:'座標送信',cost:{elec:2,fuel:1},work:2,desc:'救助が1日早まる'},
- {name:'救助船誘導',cost:{elec:3},work:2,desc:'救助がさらに1日早まる'},
-];
-function ev(title,text,choices,cond){return{title,text,choices,cond:cond||null}}
-/* choice: [label, effects, result, req] req: res id or 'equip:id'/'fac:id'/'skill:id' */
-const EVENTS=[
- ev('船外の音','夜中、船の外壁を何かが引っ掻く音がした。',[['照明を点けて追い払う',{power:-6},'光に驚いて逃げていった。'],['静かにやり過ごす',{fatigue:8},'音は止んだが、眠れない夜になった。'],['食料を外に置く',{food:-1},'朝には食料だけが消えていた。','food'],['警戒ドローンを出す',{sample:1},'生物の姿を記録し、追い払った。','equip:guard']]),
- ev('別の生存者の信号','弱い救難信号を受信した。近くに生存者がいるかもしれない。',[['応答して位置を交換する',{sample:1},'座標と地形情報を交換できた。'],['警戒して応答しない',{fatigue:4},'信号は途絶えた。'],['物資を置いて合図する',{food:-1,water:-1,elec:2},'翌朝、電子部品が置かれていた。','food']]),
- ev('幻聴','地球からの通信が聞こえる気がする。疲れているのかもしれない。',[['休んで様子を見る',{heal:5,fatigue:-10},'落ち着いて眠った。'],['通信を全て確認する',{power:-5,sample:1},'何もなかったが、記録は残った。'],['無視して作業する',{sick:1},'不安が残った。']]),
- ev('水の異臭','貯水タンクから変な臭いがする。',[['捨てて洗浄する',{water:-2},'安全を優先した。'],['沸かして使う',{fuel:-1,water:1},'問題なく使えた。','fuel'],['そのまま使う',{sick:2},'腹を壊した。'],['浄水装置で処理する',{water:1},'きれいな水になった。','fac:purifier']]),
- ev('病気の兆候','咳が止まらない。熱もあるようだ。',[['医薬品を使う',{med:-1,heal:8,sick:-1},'症状は落ち着いた。','med'],['休んで様子を見る',{heal:3,fatigue:-8},'悪化はしなかった。'],['様子を見る',{sick:2},'症状が悪化した。']],'sick'),
- ev('怪我の悪化','傷口が腫れてきた。',[['医薬品で処置する',{med:-1,heal:10,injury:-1},'回復に向かった。','med'],['清潔な布で巻き直す',{heal:4},'少し良くなった。'],['我慢する',{hp:-8},'痛みで眠れなかった。'],['医療ベッドで処置する',{heal:8,injury:-1},'しっかり治療できた。','fac:medbay']],'injured'),
- ev('物資の盗難','物資庫の食料が減っている。生物が入り込んだのか。',[['痕跡を調べる',{sample:1},'生物の足跡を記録した。'],['鍵を強化する',{metal:-1},'もう盗まれないだろう。','metal'],['見なかったことにする',{food:-1},'仕方がない。'],['防壁を点検する',{metal:1},'侵入経路を塞ぎ、金属片を回収した。','fac:wall']]),
- ev('光る植物','船の近くで淡く光る植物が群生している。',[['サンプルを採取する',{sample:2},'貴重なサンプルを得た。'],['食べてみる',{food:2,sick:1},'味は悪くないが、腹が鳴る。'],['近づかない',{},'安全第一だ。'],['採集の目で選別する',{food:2,sample:1},'食べられる部分だけを収穫した。','skill:gather1']]),
- ev('電力の異常','発電機の出力が不安定になっている。',[['部品で整備する',{elec:-1,power:16},'安定した。','elec'],['出力を落として使う',{power:-6},'だましだまし使う。'],['無視する',{power:-16,hull:-4},'停電が起きた。'],['工具キットで直す',{power:12},'手早く修理できた。','equip:toolkit']]),
- ev('未知の足跡','船の周りに大きな足跡が一周している。',[['罠を仕掛ける',{metal:-1},'今夜は近づかないだろう。','metal'],['見張りをする',{fatigue:12},'眠いが安全だ。'],['気にしない',{hull:-6},'夜中に船が揺れた。'],['隠密スーツで痕跡を消す',{sample:1},'匂いを消し、足跡を記録した。','equip:stealth']],'creature'),
- ev('雨','久しぶりの雨だ。水を集める好機かもしれない。',[['タンクに集める',{water:3},'たっぷり集まった。'],['船体を洗う',{hull:3},'少し綺麗になった。'],['中で休む',{fatigue:-8},'雨音が心地よい。']]),
- ev('通信ノイズ','通信機から規則的なノイズが聞こえる。人工的な信号か？',[['解析する',{sample:1,sp:1},'未知のパターンを記録した。'],['電源を切る',{power:4},'静かになった。'],['信号解析で解読する',{sample:2,sp:1},'古代の航行信号だった。','skill:signal1']]),
- ev('食料の腐敗','保存食の一部が傷んでいる。',[['傷んだ分を捨てる',{food:-2},'残りは安全だ。'],['加熱して食べる',{food:1,sick:1},'何とか食べられた。'],['全部捨てる',{food:-3},'安全だが痛い損失だ。']],'lowFood'),
- ev('船体のきしみ','船体から不穏なきしみ音がする。',[['金属で補強する',{metal:-1,hull:9},'問題箇所を直した。','metal'],['様子を見る',{hull:-7},'損傷が広がった。'],['自動修理に任せる',{hull:5},'修復ドローンが働いた。','skill:craft3']]),
- ev('流星群','夜空に流星群が流れている。',[['眺めて休む',{fatigue:-10,heal:3},'心が落ち着いた。'],['落下地点を記録する',{sample:1},'後で回収できるかもしれない。']]),
- ev('地下水脈','センサーが地下水脈の反応を捉えた。',[['掘削を試みる',{water:3,fatigue:8},'水が湧き出た。'],['位置だけ記録する',{sample:1},'後で使える情報だ。']]),
- ev('金属片の落下','空から金属片が落ちてきた。船の破片か、隕石か。',[['回収する',{metal:2},'使える金属だった。'],['危険なので放置する',{},'安全を取った。']]),
- ev('謎の振動','地面が微かに振動している。地下で何かが動いている。',[['センサーで調べる',{sample:1,power:-3},'巨大な生物の気配を記録した。'],['船を補強する',{hull:4},'備えはできた。'],['気にしない',{fatigue:6},'不安な夜になった。']]),
- ev('保存食の発見','船の奥から忘れていた保存食が見つかった。',[['今食べる',{food:1,heal:5},'元気が出た。'],['備蓄に回す',{food:3},'将来のために取っておく。']]),
- ev('医薬品の期限','医薬品の一部が期限切れに近い。',[['今のうちに使う',{heal:7},'無駄にならなかった。'],['処分する',{med:-1},'安全第一だ。','med']],'med'),
- ev('生物の子供','小さな異星生物が船の近くで震えている。',[['食料を分ける',{food:-1,sample:1},'懐いてついてくる。','food'],['追い払う',{},'親が来る前に離れた。'],['観察だけする',{sample:1},'生態を記録した。']]),
- ev('工具の故障','大事な工具が壊れてしまった。',[['部品で修理する',{elec:-1},'直った。','elec'],['代用品を作る',{metal:-1},'何とか使える。','metal'],['諦める',{fatigue:6},'作業効率が落ちる。']]),
- ev('静かな夜','何も起きない、穏やかな夜だ。',[['星空を眺める',{fatigue:-12,heal:3},'心が落ち着いた。'],['早めに寝る',{heal:5,fatigue:-8},'よく眠れた。']]),
- ev('通信の断片','救助船からの通信が断片的に届いた。「…あと少し…」',[['返信を送り続ける',{power:-5},'希望が繋がった。'],['記録して休む',{fatigue:-6},'励みになった。'],['アンテナで増幅する',{sp:1},'救助船の位置を特定できた。','fac:antenna']]),
- ev('種子の発芽','持ち込んだ種子が芽を出した。',[['大切に育てる',{food:1},'希望の芽だ。'],['サンプルとして記録する',{sample:1},'成長データを得た。']],'greenhouse'),
- ev('遺跡の共鳴','遠くの遺跡から低い音が響いてくる。',[['記録する',{sample:2},'未知の信号を記録した。'],['耳を塞いで休む',{fatigue:-6},'音は止んだ。'],['希少物資の知識で探る',{sample:1,elec:1},'共鳴源の部品を見つけた。','skill:gather3']]),
+
+const KITS=[
+ {id:'gatherer',name:'採集者キット',desc:'異星植物の見分けがつく。食料と水を多めに持ち、採集量が多い。',stats:'採集量+1 / 食料・水+2 / 満腹・水分消費-10%',
+  inv:{food:3,water:3,med:1,metal:0,elec:0},mods:{gather:1,hungerRate:.9,thirstRate:.9}},
+ {id:'engineer',name:'技術者キット',desc:'船の部品を持ち出せた。製作が安く、資源探知ドローン付き。',stats:'製作コスト-1 / 金属・電子部品+3 / 資源探知',
+  inv:{food:1,water:1,med:1,metal:3,elec:3},mods:{craftDiscount:1,detector:1}},
+ {id:'survivor',name:'耐久キット',desc:'防護スーツと医薬品。環境に強く、体力が高い。',stats:'体力+30 / 環境耐性+40% / 医薬品+2',
+  inv:{food:2,water:2,med:3,metal:1,elec:0},mods:{maxHp:30,envResist:.4}},
 ];
 
-/* ---------- core ---------- */
-function rngOf(run){ if(!run._rng) run._rng=mulberry(run.rngState||run.seed); return run._rng; }
-function rnd(run){ const r=rngOf(run)(); run.rngState=(run.rngState+0x6D2B79F5)>>>0; return r; }
-function ri(run,a,b){ return a+Math.floor(rnd(run)*(b-a+1)); }
-function rf(run,a,b){ return a+rnd(run)*(b-a); }
-function pick(run,arr){ return arr[Math.floor(rnd(run)*arr.length)]; }
-function shuffle(run,arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd(run)*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
-function hasSkill(run,id){ return run.skills.includes(id); }
-function hasEquip(run,id){ return run.equipped.suit===id||run.equipped.tool===id||run.equipped.drone===id; }
-function log(run,text,kind){
-  run.log.push({day:run.day,text,kind:kind||'info'});
-  if(run.log.length>240)run.log=run.log.slice(-240);
-}
+const SKILLS=[
+ {id:'speed',name:'健脚',tag:'移動',desc:'移動速度 +12%'},
+ {id:'jump',name:'跳躍ブースト',tag:'移動',desc:'ジャンプ力 +15%'},
+ {id:'double',name:'二段ジャンプ',tag:'移動',desc:'空中でもう一度ジャンプできる（2回目以降は滞空時間+）'},
+ {id:'glide',name:'滑空膜',tag:'移動',desc:'ジャンプ長押しでゆっくり落下する'},
+ {id:'fall',name:'衝撃吸収',tag:'耐久',desc:'落下ダメージ無効、穴落下ダメージ半減'},
+ {id:'oxy',name:'酸素節約',tag:'生存',desc:'酸素消費 -25%'},
+ {id:'hunger',name:'少食適応',tag:'生存',desc:'満腹の減り -25%'},
+ {id:'thirst',name:'水分保持',tag:'生存',desc:'水分の減り -25%'},
+ {id:'temp',name:'体温調整',tag:'生存',desc:'気温への耐性 +50%'},
+ {id:'gather',name:'採集の達人',tag:'採集',desc:'採集量 +1'},
+ {id:'carry',name:'大容量パック',tag:'採集',desc:'持ち物上限 +4'},
+ {id:'hazard',name:'危険耐性',tag:'耐久',desc:'危険地帯・天候ダメージ -40%'},
+ {id:'regen',name:'自然治癒',tag:'耐久',desc:'体力が少しずつ回復する'},
+ {id:'maxhp',name:'頑健',tag:'耐久',desc:'最大体力 +25、体力回復'},
+ {id:'detector',name:'資源探知',tag:'探索',desc:'画面端に近い資源の方向を表示'},
+ {id:'xp',name:'学習装置',tag:'探索',desc:'経験値 +40%'},
+ {id:'stamina',name:'持久力',tag:'移動',desc:'スタミナ上限+40、回復速度UP'},
+ {id:'sprint',name:'疾走',tag:'移動',desc:'ダッシュ速度 +20%（スタミナ消費）'},
+];
+const SKILL_BY_ID=Object.fromEntries(SKILLS.map(s=>[s.id,s]));
+
+const EQUIPMENT=[
+ {id:'suit_insul',slot:'suit',name:'断熱スーツ',desc:'気温耐性 +60%',mods:{envResist:.6}},
+ {id:'suit_shield',slot:'suit',name:'遮蔽スーツ',desc:'危険地帯・放射線ダメージ -50%',mods:{hazardResist:.5}},
+ {id:'suit_oxy',slot:'suit',name:'酸素タンク',desc:'酸素上限 +50',mods:{maxOxy:50}},
+ {id:'boots_jump',slot:'boots',name:'跳躍ブーツ',desc:'ジャンプ力 +25%',mods:{jumpMul:.25}},
+ {id:'boots_speed',slot:'boots',name:'高速ブーツ',desc:'移動速度 +18%',mods:{speedMul:.18}},
+ {id:'boots_grip',slot:'boots',name:'吸着ブーツ',desc:'落下ダメージ無効、危険地帯で滑らない',mods:{fallImmune:1}},
+ {id:'pack_big',slot:'pack',name:'拡張パック',desc:'持ち物上限 +6',mods:{carry:6}},
+ {id:'pack_filter',slot:'pack',name:'浄水フィルター',desc:'水源で水+2、毒性霧の影響半減',mods:{waterBonus:2,toxResist:.5}},
+ {id:'pack_med',slot:'pack',name:'医療パック',desc:'医薬品の回復量2倍、自動回復',mods:{medMul:1,regen:.25}},
+ {id:'drone_scan',slot:'drone',name:'探知ドローン',desc:'資源と遺跡の方向を表示',mods:{detector:1}},
+ {id:'drone_gather',slot:'drone',name:'採集ドローン',desc:'採集量 +1',mods:{gather:1}},
+ {id:'drone_light',slot:'drone',name:'照明ドローン',desc:'夜でも周囲が明るい、経験値+20%',mods:{light:1,xpMul:.2}},
+];
+const EQUIP_BY_ID=Object.fromEntries(EQUIPMENT.map(e=>[e.id,e]));
+const SLOT_NAMES={suit:'スーツ',boots:'ブーツ',pack:'パック',drone:'ドローン'};
+
+const NODE_TYPES={
+ food:{name:'食用植物',inv:'food',color:'#ffb347'},
+ water:{name:'水源',inv:'water',color:'#4da3ff'},
+ med:{name:'薬草',inv:'med',color:'#7dff8a'},
+ oxy:{name:'酸素結晶',inv:'oxy',color:'#3fd8ff'},
+ metal:{name:'金属鉱脈',inv:'metal',color:'#c9d6e8'},
+ elec:{name:'電子部品',inv:'elec',color:'#ffe28a'},
+};
+const INV_NAMES={food:'食料',water:'水',med:'医薬品',metal:'金属',elec:'電子部品',part:'信号部品',ration:'保存食'};
+
+/* ---------- planet / map generation ---------- */
+function rngOf(run){if(!run._rng)run._rng=mulberry(run.rngState||run.seed);return run._rng}
+function rnd(run){const r=rngOf(run)();run.rngState=(run.rngState+0x6D2B79F5)>>>0;return r}
+function ri(run,a,b){return a+Math.floor(rnd(run)*(b-a+1))}
+function rf(run,a,b){return a+rnd(run)*(b-a)}
+function pick(run,arr){return arr[Math.floor(rnd(run)*arr.length)]}
+function shuffle(run,arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd(run)*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
 function genPlanet(run,stage){
   const type=pick(run,PLANET_TYPES);
-  const R=(range)=>Math.round(rf(run,range[0],range[1]));
-  const tempMin=R(type.temp), tempMax=tempMin+ri(run,12,26);
+  const R=range=>Math.round(rf(run,range[0],range[1]));
   const p={
     name:pick(run,NAME_A)+pick(run,NAME_B)+'-'+ri(run,11,99),
-    type:type.id,typeName:type.name,pal:type.pal,
-    tempMin,tempMax,temp:Math.round((tempMin+tempMax)/2),
-    oxygen:R(type.oxy),food:R(type.food),water:R(type.water),
-    gravity:Math.round(rf(run,type.grav[0],type.grav[1])*10)/10,
-    toxicity:R(type.tox),radiation:R(type.rad),storm:R(type.storm),
-    creature:R(type.creature),resource:R(type.resource),
-    targetDays:12+stage+ri(run,0,2),
+    type:type.id,typeName:type.name,pal:type.pal,decor:type.decor,hazardType:type.hazard,
+    temp:R(type.temp),oxygen:R(type.oxy),food:R(type.food),water:R(type.water),
+    gravity:Math.round(rf(run,type.grav[0],type.grav[1])*100)/100,
+    toxicity:R(type.tox),radiation:R(type.rad),storm:R(type.storm),resource:R(type.resource),
+    goal:Math.round((2400+stage*250+ri(run,0,600))/100)*100,
     seed:ri(run,1,999999),
   };
-  p.hazard=Math.round(clamp(
-    (p.creature+p.toxicity+p.radiation+p.storm)/4 + Math.abs(p.temp-18)*.5 + Math.max(0,16-p.oxygen)*1.2 + (stage-1)*6,5,100));
+  p.hazard=Math.round(clamp((p.toxicity+p.radiation+p.storm)/3+Math.abs(p.temp-18)*.7+Math.max(0,16-p.oxygen)*1.6+(stage-1)*6,5,100));
   p.multiplier=Math.round((1+p.hazard/100)*100)/100;
   return p;
 }
 function planetWarnings(p){
   const w=[];
-  if(p.oxygen<14) w.push('酸素が薄い。空気フィルターか酸素タンクが命綱になる');
-  if(p.food<35) w.push('食物が乏しい。温室と採集装備を優先したい');
-  if(p.water<35) w.push('水が少ない。浄水装置か水源の確保が必要');
-  if(p.temp<0) w.push('極寒。暖房か断熱スーツなしでは体力が削られる');
-  if(p.temp>38) w.push('高温。水の消費が激しく熱中症に注意');
-  if(p.toxicity>55) w.push('大気毒性が高い。空気フィルターか酸素タンクを');
-  if(p.radiation>55) w.push('放射線が強い。遮蔽板があると安全');
-  if(p.creature>65) w.push('生物危険度が高い。防壁と隠密装備が有効');
-  if(p.gravity>1.3) w.push('重力が強い。遠征の疲労が大きい');
-  if(p.storm>60) w.push('嵐が多い。遮蔽板と船体の補強を');
-  if(!w.length) w.push('比較的穏やかな惑星。信号修理と備蓄を進めやすい');
+  if(p.oxygen<13)w.push('酸素が薄い。酸素結晶をこまめに回収すること');
+  if(p.food<30)w.push('食物が乏しい。食用植物を見逃さないこと');
+  if(p.water<30)w.push('水が少ない。水源の位置を覚えておくこと');
+  if(p.temp<-10)w.push('極寒。体温が下がり続ける。焚き火と断熱が命綱');
+  if(p.temp>38)w.push('高温。体温と水分の消耗が激しい');
+  if(p.toxicity>55)w.push('大気毒性が高い。毒性霧に注意');
+  if(p.radiation>55)w.push('放射線が強い。体力がじわじわ削られる');
+  if(p.storm>55)w.push('嵐が多い。シェルターか洞窟に避難すること');
+  if(p.gravity>1.25)w.push('重力が強い。ジャンプが低く、落下が速い');
+  if(p.gravity<0.75)w.push('重力が弱い。高く跳べるが、落下はゆっくり');
+  if(!w.length)w.push('比較的穏やかな惑星。資源を集めてビルドを育てやすい');
   return w;
 }
-const CRISIS_TYPES={
-  storm:{name:'大嵐',counter:'遮蔽板／船体'},
-  cold:{name:'寒波',counter:'暖房／断熱スーツ'},
-  heat:{name:'熱波',counter:'断熱スーツ／水'},
-  creature:{name:'生物の大移動',counter:'防壁／警戒ドローン'},
-  radiation:{name:'放射線フレア',counter:'遮蔽板'},
-  toxic:{name:'毒性霧',counter:'空気フィルター／酸素タンク'},
-};
-function genCrises(run){
-  const p=run.planet;
-  const scored=[
-    ['storm',p.storm],['creature',p.creature],['radiation',p.radiation],['toxic',p.toxicity],
-    ['cold',p.temp<5?70-p.temp:0],['heat',p.temp>30?(p.temp-20)*2:0],
-  ].filter(x=>x[1]>25).sort((a,b)=>b[1]-a[1]);
-  const days=[3,6,9].filter(d=>d<p.targetDays);
-  return days.map((d,i)=>{
-    const type=scored.length?scored[i%scored.length][0]:'storm';
-    return {day:d,type,name:CRISIS_TYPES[type].name,counter:CRISIS_TYPES[type].counter,done:false};
+
+const SEG_W=12;
+function genMap(run){
+  const p=run.planet,goal=p.goal;
+  const segments=[];let h=0;
+  for(let x=-60;x<goal+120;x+=SEG_W){
+    const nearStart=x<60,nearGoal=x>goal-60;
+    let gap=false;
+    if(!nearStart&&!nearGoal&&rnd(run)<0.04)gap=true;
+    if(!gap){
+      const dh=nearStart||nearGoal?0:ri(run,-1,1)*(rnd(run)<.3?1.2:0.6);
+      h=clamp(h+dh,-2,7);
+    }
+    const maxGap=Math.round(clamp(9.5/p.gravity,6,10));
+    segments.push({x,w:SEG_W,h,gap,gapW:gap?ri(run,5,maxGap):0});
+  }
+  const segAt=x=>segments.find(s=>x>=s.x&&x<s.x+s.w)||null;
+  const groundY=x=>{const s=segAt(x);if(!s)return null;
+    if(s.gap){const gx=s.x+(s.w-(s.gapW||s.w))/2;if(x>=gx&&x<gx+(s.gapW||s.w))return null}
+    return s.h};
+  // platforms: upper route chains + gap bridges
+  const platforms=[];
+  for(let x=140;x<goal-80;x+=ri(run,170,300)){
+    const base=groundY(x);if(base==null)continue;
+    const n=ri(run,3,6);let px=x,py=base+3.4;
+    for(let i=0;i<n;i++){
+      platforms.push({x:px,y:py,w:ri(run,10,16),upper:true});
+      px+=ri(run,13,19);py=clamp(py+rf(run,-1.1,1.4),base+2.6,base+7.5);
+    }
+  }
+  segments.forEach(s=>{
+    if(s.gap&&rnd(run)<.55)platforms.push({x:s.x-2,y:s.h+2.2,w:s.w+4,upper:false});
   });
+  // hazards on ground
+  const hazards=[];
+  for(let x=180;x<goal-120;x+=ri(run,190,340)){
+    const gy=groundY(x);if(gy==null)continue;
+    const type=rnd(run)<.55?p.hazardType:pick(run,['pool','thorn','vent','rockfall']);
+    hazards.push({x,w:type==='rockfall'?26:ri(run,7,11),type,seed:ri(run,1,9999)});
+  }
+  // resource nodes: guaranteed rotation so food/water/oxy never starve too long
+  const nodes=[];let nid=0;
+  const weights=[];
+  const addW=(t,n)=>{for(let i=0;i<n;i++)weights.push(t)};
+  addW('food',3+Math.round(p.food/25));addW('water',3+Math.round(p.water/25));
+  addW('oxy',p.oxygen<14?5:3);addW('med',2);addW('metal',1+Math.round(p.resource/35));addW('elec',1+Math.round(p.resource/45));
+  let cycle=shuffle(run,weights),ci=0;
+  const nextType=()=>{if(ci>=cycle.length){cycle=shuffle(run,weights);ci=0}return cycle[ci++]};
+  for(let x=70;x<goal-40;x+=ri(run,95,150)){
+    const type=nextType();
+    const onPlatform=platforms.length&&rnd(run)<.22;
+    if(onPlatform){
+      const cand=platforms.filter(pl=>Math.abs(pl.x-x)<160);
+      if(cand.length){const pl=pick(run,cand);nodes.push({id:nid++,x:pl.x+pl.w/2,y:pl.y,type,taken:false,upper:true});continue}
+    }
+    let nx=x;let gy=groundY(nx);
+    if(gy==null){nx+=SEG_W;gy=groundY(nx)}
+    if(gy==null)continue;
+    nodes.push({id:nid++,x:nx,y:gy,type,taken:false,upper:false});
+  }
+  // camps / ruins / signal parts
+  const camps=[];
+  for(let x=650;x<goal-200;x+=ri(run,600,800)){
+    let cx=x;if(groundY(cx)==null)cx+=SEG_W;
+    if(groundY(cx)!=null)camps.push({x:cx,fire:false,shelter:false,filter:false});
+  }
+  const ruins=[];
+  for(let x=420;x<goal-150;x+=ri(run,550,850)){
+    let rx=x;if(groundY(rx)==null)rx+=SEG_W;
+    if(groundY(rx)!=null)ruins.push({x:rx,used:false});
+  }
+  const parts=[];
+  for(let i=0;i<3;i++){
+    const px=goal*(0.25+0.25*i)+ri(run,-120,120);
+    const cand=platforms.filter(pl=>Math.abs(pl.x-px)<220);
+    if(cand.length){const pl=pick(run,cand);parts.push({x:pl.x+pl.w/2,y:pl.y+1,taken:false})}
+    else{const gy=groundY(px);if(gy!=null)parts.push({x:px,y:gy+1,taken:false})}
+  }
+  return {segments,platforms,hazards,nodes,camps,ruins,parts};
 }
-function genLocations(run){
-  const types=shuffle(run,LOCATIONS).slice(0,9);
-  if(!types.some(t=>t.yield.food)) types[0]=LOCATIONS[0];
-  if(!types.some(t=>t.yield.water)) types[1]=LOCATIONS[1];
-  return types.map((t,i)=>({
-    id:'loc'+i,type:t.id,name:t.name,desc:t.desc,yield:t.yield,
-    danger:clamp(t.danger+ri(run,-1,1)+(run.stage>2?1:0),1,5),
-    distance:ri(run,1,3),x:ri(run,8,92),y:ri(run,12,88),
-    stock:ri(run,2,4),visits:0,
-  }));
+function groundAt(map,x){
+  const s=map.segments.find(sg=>x>=sg.x&&x<sg.x+sg.w);
+  if(!s)return null;
+  if(s.gap){const gx=s.x+(s.w-(s.gapW||s.w))/2;if(x>=gx&&x<gx+(s.gapW||s.w))return null}
+  return s.h;
 }
-function newRun(seed){
-  const run={v:4,seed:seed||((Math.random()*1e9)|0),rngState:0,stage:1,day:1,totalDays:0,
-    phase:'salvage',popupSeen:false,
-    player:{hp:100,maxHp:100,satiety:68,thirst:68,fatigue:15,sick:0,injury:0,seed:12345},
-    res:{food:1,water:1,med:1,metal:1,elec:1,fuel:1,seed:0,sample:0},
-    ship:{hull:74,power:40},facilities:{},buildProject:null,
-    equipment:[],equipped:{suit:null,tool:null,drone:null},
-    skills:[],sp:0,research:0,researchSP:0,
-    signal:{stage:0,progress:0,paid:false},
-    ap:3,apPenalty:false,ration:{food:'full',water:'full'},
-    planet:null,locations:[],crises:[],weather:'晴天',forecast:'晴天',
-    expedition:null,event:null,log:[],
-    stats:{expeditions:0,built:0,events:0,signalStages:0,planetsCleared:0,crafted:0,deep:0},
-    milestones:{},ended:null,returnChoice:false};
+function surfaceAt(map,x,feetY){
+  // highest surface at x that is at or below feetY+0.6 (for landing/step)
+  let best=groundAt(map,x);
+  for(const pl of map.platforms){
+    if(x>=pl.x&&x<=pl.x+pl.w&&pl.y<=feetY+0.6&&(best==null||pl.y>best))best=pl.y;
+  }
+  return best;
+}
+
+/* ---------- run state ---------- */
+function newRun(seed,kitId){
+  const kit=KITS.find(k=>k.id===kitId)||KITS[0];
+  const run={v:5,seed:seed||((Math.random()*1e9)|0),rngState:0,stage:1,kit:kit.id,
+    phase:'play',popupSeen:false,elapsed:0,level:1,xp:0,skills:{},equip:{},
+    inv:Object.assign({food:0,water:0,med:0,metal:0,elec:0,part:0,ration:0},kit.inv),
+    stats:{gathered:0,ruins:0,crafted:0,levels:0,planetsCleared:0,maxDist:0},
+    log:[],pendingChoice:null,ended:null,distMilestone:0,
+    weather:{type:'clear',timer:0,nextIn:70,warned:false},
+    player:null,planet:null,map:null};
   run.rngState=run.seed>>>0;
-  run.player.seed=ri(run,1,99999);
   setupPlanet(run,true);
-  log(run,'不時着した。船体は損傷しているが、シェルターとして使える。','warn');
-  log(run,'生存者は自分だけだ。帰還ウィンドウまで生き延びる。','info');
+  log(run,'不時着した。信号塔を目指して東へ進む。','warn');
   return run;
 }
 function setupPlanet(run,first){
   run.planet=genPlanet(run,run.stage);
-  run.locations=genLocations(run);
-  run.crises=genCrises(run);
-  run.day=1; run.popupSeen=false; run.phase='salvage'; run.event=null; run.expedition=null; run.returnChoice=false;
-  run.signal={stage:0,progress:0,paid:false};
-  run.ap=3; run.apPenalty=false; run.ration={food:'full',water:'full'};
-  run.researchSP=0;
-  run.weather=pickWeather(run); run.forecast=pickWeather(run);
-  const picks=first?5:3;
-  run.salvage={left:picks,total:picks,pool:shuffle(run,SALVAGE_POOL).slice(0,10).map(s=>s.id),taken:[]};
-  if(!first){
-    run.ship.hull=clamp(run.ship.hull-18,25,100);
-    const pl=run.player;
-    pl.hp=clamp(pl.hp+14,1,pl.maxHp); pl.satiety=clamp(pl.satiety,45,100); pl.thirst=clamp(pl.thirst,45,100); pl.fatigue=35;
-    log(run,'宇宙の歪みに再び捕まり、新たな惑星へ不時着した。','warn');
-  }
+  run.map=genMap(run);
+  run.popupSeen=false;run.phase='play';run.pendingChoice=null;run.ended=null;
+  run.elapsed=0;run.distMilestone=0;
+  run.weather={type:'clear',timer:0,nextIn:ri(run,60,95),warned:false};
+  const st=derivedStats(run);
+  const prev=run.player;
+  run.player={
+    x:0,y:0,vx:0,vy:0,face:1,grounded:true,jumps:0,coyote:0,animT:0,
+    hp:first?st.maxHp:clamp((prev?prev.hp:st.maxHp)+st.maxHp*.5,1,st.maxHp),
+    oxy:st.maxOxy,hunger:first?92:clamp(prev?prev.hunger:92,45,100),
+    thirst:first?92:clamp(prev?prev.thirst:92,45,100),
+    temp:50,stamina:st.maxStamina,hurtCd:0,lastGroundX:0,gatherCd:0,
+  };
+  if(!first)log(run,'新たな惑星へ不時着した。信号塔まで'+run.planet.goal+'m。','warn');
 }
-function pickWeather(run){
-  const p=run.planet; const r=rnd(run)*100;
-  if(r<p.storm*.45) return '嵐';
-  if(r<p.storm*.45+18) return p.temp<0?'雪':'雨';
-  if(r<p.storm*.45+30) return '曇り';
-  return '晴天';
+function derivedStats(run){
+  const kit=KITS.find(k=>k.id===run.kit)||KITS[0];
+  const sk=id=>run.skills[id]||0;
+  const mods=Object.assign({},kit.mods);
+  Object.values(run.equip).forEach(id=>{
+    const e=EQUIP_BY_ID[id];if(!e)return;
+    Object.entries(e.mods).forEach(([k,v])=>{mods[k]=(mods[k]||0)+v});
+  });
+  return {
+    maxHp:100+(mods.maxHp||0)+sk('maxhp')*25,
+    maxOxy:100+(mods.maxOxy||0),
+    maxStamina:100+sk('stamina')*40,
+    speed:8.6*(1+sk('speed')*.12+(mods.speedMul||0)),
+    sprintMul:1.35+sk('sprint')*.2,
+    jumpVel:13.2*(1+sk('jump')*.15+(mods.jumpMul||0)),
+    doubleJump:sk('double')>0,glide:sk('glide')>0,
+    fallImmune:sk('fall')>0||!!mods.fallImmune,fallHalf:sk('fall')>0,
+    oxyRate:Math.pow(.75,sk('oxy')),
+    hungerRate:(mods.hungerRate||1)*Math.pow(.75,sk('hunger')),
+    thirstRate:(mods.thirstRate||1)*Math.pow(.75,sk('thirst')),
+    envResist:clamp((mods.envResist||0)+sk('temp')*.5,0,.92),
+    hazardResist:clamp((mods.hazardResist||0)+sk('hazard')*.4,0,.9),
+    toxResist:clamp(mods.toxResist||0,0,.9),
+    gather:1+(mods.gather||0)+sk('gather'),
+    carry:6+(mods.carry||0)+sk('carry')*4,
+    regen:sk('regen')*.35+(mods.regen||0),
+    detector:!!mods.detector||sk('detector')>0,
+    xpMul:(1+sk('xp')*.4+(mods.xpMul||0)),
+    craftDiscount:mods.craftDiscount||0,
+    waterBonus:mods.waterBonus||0,
+    medMul:1+(mods.medMul||0),
+    light:!!mods.light,
+    staminaRegen:16+sk('stamina')*8,
+  };
 }
-function effectiveTarget(run){
-  let t=run.planet.targetDays;
-  if(run.signal.stage>=2)t-=1;
-  if(run.signal.stage>=3)t-=1;
-  if(run.signal.stage>=2&&hasSkill(run,'signal3'))t-=1;
-  if(hasSkill(run,'signal4'))t-=1;
-  return Math.max(5,t);
-}
-function objectiveText(run){
-  const left=Math.max(0,effectiveTarget(run)-run.day+1);
-  const warns=[];
-  if(run.res.food<1)warns.push('食料なし');
-  if(run.res.water<1)warns.push('水なし');
-  if(run.ship.hull<35)warns.push('船体が危険');
-  if(run.player.sick>=2||run.player.injury>=2)warns.push('病気/怪我が重い');
-  const crisis=run.crises.find(c=>!c.done&&c.day>=run.day);
-  if(crisis&&crisis.day===run.day)warns.push('今夜: '+crisis.name);
-  else if(crisis)warns.push(crisis.day+'日目: '+crisis.name);
-  if(run.returnChoice)return {main:'帰還ウィンドウ開放中',warn:''};
-  return {main:'あと'+left+'日生存して帰還する（信号 '+run.signal.stage+'/3）',warn:warns.join(' ／ ')};
+function log(run,text,kind){
+  run.log.push({t:Math.round(run.elapsed),text,kind:kind||'info'});
+  if(run.log.length>60)run.log.splice(0,run.log.length-60);
 }
 function scoreOf(run){
-  const alive=run.player.hp>0?1:0;
-  const resValue=Object.entries(run.res).reduce((s,[k,v])=>s+v*(k==='sample'?60:25),0);
+  const dist=Math.round(clamp(run.player?run.player.x:0,0,run.planet.goal));
+  const invValue=Object.entries(run.inv).reduce((s,[k,v])=>s+v*(k==='part'?400:k==='ration'?80:40),0);
   const parts=[
-    ['生存日数',run.totalDays*1000],
-    ['帰還',((run.returnChoice||run.ended)&&alive)?3000:0],
-    ['到達惑星',(run.stage-1)*6000+run.stats.planetsCleared*4000],
-    ['信号修理',run.stats.signalStages*900],
-    ['遠征・施設・製作',(run.stats.expeditions*120)+(run.stats.built*500)+(run.stats.crafted*250)],
-    ['残存物資',resValue],
+    ['到達距離',dist*4],
+    ['惑星クリア',run.stats.planetsCleared*6000+(run.ended&&run.ended.type==='clear'?6000:0)],
+    ['レベル',run.level*500],
+    ['残存物資',invValue],
+    ['遺跡・製作',(run.stats.ruins*600)+(run.stats.crafted*300)],
   ];
   const base=parts.reduce((s,p)=>s+p[1],0);
   const total=Math.round(base*run.planet.multiplier);
-  return {parts,base,multiplier:run.planet.multiplier,total,alive};
+  return {parts,base,multiplier:run.planet.multiplier,total,dist};
 }
-function gainSP(run,n,why){
-  run.sp+=n; log(run,'スキルポイント +'+n+'（'+why+'）','good');
+function gainXP(run,n,why){
+  const st=derivedStats(run);
+  run.xp+=Math.round(n*st.xpMul);
+  const need=()=>80+(run.level-1)*45;
+  while(run.xp>=need()&&!run.pendingChoice){
+    run.xp-=need();run.level++;run.stats.levels++;
+    const options=shuffle(run,SKILLS).slice(0,3).map(s=>s.id);
+    run.pendingChoice={type:'level',options};
+    log(run,'レベル'+run.level+'。スキルを選べる。','good');
+  }
 }
-function milestone(run,key,why){
-  if(run.milestones[key])return;
-  run.milestones[key]=true; gainSP(run,1,why);
+function chooseSkill(run,id){
+  if(!SKILL_BY_ID[id])return false;
+  run.skills[id]=(run.skills[id]||0)+1;
+  const st=derivedStats(run);
+  if(id==='maxhp')run.player.hp=clamp(run.player.hp+25,0,st.maxHp);
+  if(id==='stamina')run.player.stamina=st.maxStamina;
+  log(run,'スキル取得: '+SKILL_BY_ID[id].name+'（'+SKILL_BY_ID[id].desc+'）','good');
+  run.pendingChoice=null;
+  // chained level-ups
+  const need=80+(run.level-1)*45;
+  if(run.xp>=need){run.xp-=need;run.level++;run.stats.levels++;
+    run.pendingChoice={type:'level',options:shuffle(run,SKILLS).slice(0,3).map(s=>s.id)}}
+  return true;
+}
+function chooseEquip(run,id){
+  const e=EQUIP_BY_ID[id];if(!e)return false;
+  run.equip[e.slot]=id;
+  log(run,'装備入手: '+e.name+'（'+e.desc+'）','good');
+  run.pendingChoice=null;
+  return true;
 }
 function hurt(run,amount,cause){
-  const pl=run.player;
-  let amt=amount;
-  if(amt>0&&hasEquip(run,'armor'))amt=Math.max(1,Math.round(amt*.7));
-  if(amt>0&&hasSkill(run,'medical3'))amt=Math.max(1,Math.round(amt*.85));
-  pl.hp=clamp(pl.hp-amt,0,pl.maxHp);
-  if(pl.hp<=0&&!run.ended){
-    run.ended={type:'dead',cause:cause+'で命を落とした'};
-    run.phase='ended';
-    log(run,'意識が遠のいていく…','err');
-  }
-  return amt;
-}
-function checkEnd(run){ return !!run.ended; }
-function costText(cost){ return Object.entries(cost).map(([k,v])=>RES_NAME[k]+v).join('・'); }
-function canPay(run,cost){ return Object.entries(cost).every(([k,v])=>(run.res[k]||0)>=v); }
-function pay(run,cost){ Object.entries(cost).forEach(([k,v])=>run.res[k]-=v); }
-function facilityCost(run,f){
-  const c={...f.cost};
-  if(hasSkill(run,'craft2')&&c.metal)c.metal=Math.max(1,c.metal-1);
-  return c;
-}
-function signalCost(run){
-  const s=SIGNAL_STAGES[run.signal.stage]; if(!s)return null;
-  const c={...s.cost};
-  if(hasSkill(run,'signal2')&&c.elec)c.elec=Math.max(1,c.elec-1);
-  return c;
-}
-function facilityCount(run){
-  return Object.keys(run.facilities).filter(k=>run.facilities[k]).length+(run.buildProject?1:0);
-}
-function carryCap(run){
-  let cap=4;
-  if(hasEquip(run,'pack'))cap+=2;
-  if(hasSkill(run,'gather4'))cap+=2;
-  return cap;
-}
-function infoLevel(run){
-  if(hasEquip(run,'analysis')||hasEquip(run,'scope')||hasSkill(run,'signal1'))return 2;
-  if(run.facilities.antenna)return 1;
-  return 0;
-}
-function takeSalvage(run,id){
-  if(run.phase!=='salvage'||run.salvage.left<=0) return false;
-  const item=SALVAGE_POOL.find(s=>s.id===id);
-  if(!item||run.salvage.taken.includes(id)) return false;
-  run.salvage.taken.push(id); run.salvage.left--;
-  Object.entries(item.give).forEach(([k,v])=>run.res[k]=(run.res[k]||0)+v);
-  if(item.equip)gainEquipment(run,item.equip,true);
-  log(run,'回収: '+item.name,'good');
-  if(run.salvage.left<=0){ run.phase='day'; run.ap=3; log(run,'回収を終え、船をシェルターとして封鎖した。','info'); }
-  return true;
-}
-function gainEquipment(run,id,autoEquip){
-  if(!run.equipment.includes(id))run.equipment.push(id);
-  const eq=EQUIPMENT.find(e=>e.id===id);
-  if(eq&&autoEquip&&!run.equipped[eq.slot])run.equipped[eq.slot]=id;
-  log(run,'装備入手: '+EQ_NAME[id],'good');
-}
-function equipItem(run,id){
-  const eq=EQUIPMENT.find(e=>e.id===id);
-  if(!eq||!run.equipment.includes(id))return false;
-  run.equipped[eq.slot]=run.equipped[eq.slot]===id?null:id;
-  log(run,(run.equipped[eq.slot]?'装備: ':'装備解除: ')+eq.name,'info');
-  return true;
-}
-function setRation(run,kind,level){
-  if(!['full','half','none'].includes(level))return false;
-  run.ration[kind]=level; return true;
-}
-function spendAP(run,n){ run.ap=Math.max(0,run.ap-n); }
-function maybeEndDay(run){
-  if(run.ended||run.phase!=='day')return;
-  if(run.ap>0)return;
-  const e=drawEvent(run);
-  if(e){run.event=e;run.phase='event';}
-  else resolveNight(run);
+  const p=run.player;if(run.ended||amount<=0)return;
+  p.hp-=amount;
+  if(p.hp<=0){p.hp=0;run.ended={type:'dead',cause};run.phase='ended';
+    log(run,'力尽きた。'+cause,'err')}
 }
 
-/* ---------- actions ---------- */
-function workBonus(run,kind){
-  let bonus=0;
-  if(hasEquip(run,'toolkit')&&rnd(run)<.45)bonus++;
-  if(kind==='build'&&hasSkill(run,'craft1')&&rnd(run)<.4)bonus++;
-  if(kind==='signal'&&(hasSkill(run,'signal2')||run.facilities.antenna)&&rnd(run)<.4)bonus++;
-  if(run.player.fatigue>85)bonus=0;
-  return bonus;
+/* ---------- interactions ---------- */
+function nearestNode(run){
+  const p=run.player;let best=null,bd=3.2;
+  for(const n of run.map.nodes){
+    if(n.taken)continue;
+    const d=Math.abs(n.x-p.x)+Math.abs(n.y-p.y)*.7;
+    if(d<bd){bd=d;best=n}
+  }
+  return best;
 }
-function buildFacility(run,id){
-  if(run.phase!=='day'||run.ap<1)return false;
-  if(run.buildProject&&run.buildProject.id!==id)return false;
-  const f=FACILITIES.find(x=>x.id===id);
-  if(!f||run.facilities[id])return false;
-  if(!run.buildProject){
-    if(facilityCount(run)>=FACILITY_SLOTS){log(run,'施設の設置枠（'+FACILITY_SLOTS+'）が埋まっている。','warn');return false;}
-    const cost=facilityCost(run,f);
-    if(!canPay(run,cost)){log(run,f.name+'の材料が足りない（'+costText(cost)+'）。','warn');return false;}
-    pay(run,cost);
-    run.buildProject={id,progress:0,work:f.work};
-    log(run,f.name+'の建設を開始した。','info');
-  }
-  spendAP(run,1);
-  run.player.fatigue=clamp(run.player.fatigue+14,0,100);
-  run.buildProject.progress+=1+workBonus(run,'build');
-  if(run.buildProject.progress>=run.buildProject.work){
-    run.facilities[f.id]=1; run.buildProject=null; run.stats.built++;
-    log(run,f.name+'が完成した。'+f.desc,'good');
-    milestone(run,'built1','施設完成');
-    if(run.stats.built>=3)milestone(run,'built3','施設3基完成');
+function nearestCamp(run){
+  const p=run.player;
+  return run.map.camps.find(c=>Math.abs(c.x-p.x)<4&&Math.abs((groundAt(run.map,c.x)||0)-p.y)<3)||null;
+}
+function nearestRuin(run){
+  const p=run.player;
+  return run.map.ruins.find(r=>!r.used&&Math.abs(r.x-p.x)<4&&Math.abs((groundAt(run.map,r.x)||0)-p.y)<3.5)||null;
+}
+function gather(run,node){
+  const st=derivedStats(run),p=run.player,planet=run.planet;
+  node.taken=true;run.stats.gathered++;
+  if(node.type==='oxy'){
+    const amt=55;const before=p.oxy;p.oxy=clamp(p.oxy+amt,0,st.maxOxy);
+    log(run,'酸素結晶で酸素を補給した（+'+Math.round(p.oxy-before)+'）。','good');
   }else{
-    log(run,f.name+'を建設中（'+run.buildProject.progress+'/'+run.buildProject.work+'）。','info');
+    const key=NODE_TYPES[node.type].inv;
+    let amt=st.gather;
+    if(key==='food'&&planet.food>65)amt+=1;
+    if(key==='water')amt+=st.waterBonus+(planet.water>70?1:0);
+    if((key==='metal'||key==='elec')&&planet.resource>70)amt+=1;
+    const room=Math.max(0,st.carry-(run.inv[key]||0));
+    const got=Math.min(amt,room);
+    run.inv[key]=(run.inv[key]||0)+got;
+    log(run,NODE_TYPES[node.type].name+'から'+INV_NAMES[key]+'+'+got+(got<amt?'（持ち物上限）':'')+'。',got?'good':'warn');
   }
-  maybeEndDay(run);
+  gainXP(run,8,'採集');
   return true;
 }
-function signalAction(run){
-  if(run.phase!=='day'||run.ap<1)return false;
-  const stage=SIGNAL_STAGES[run.signal.stage];
-  if(!stage){log(run,'信号修理は完了している。','info');return false;}
-  if(!run.signal.paid){
-    const cost=signalCost(run);
-    if(!canPay(run,cost)){log(run,stage.name+'の材料が足りない（'+costText(cost)+'）。','warn');return false;}
-    pay(run,cost); run.signal.paid=true;
-    log(run,stage.name+'を開始した。','info');
-  }
-  spendAP(run,1);
-  run.player.fatigue=clamp(run.player.fatigue+10,0,100);
-  run.signal.progress+=1+workBonus(run,'signal');
-  if(run.signal.progress>=stage.work){
-    run.signal.stage++; run.signal.progress=0; run.signal.paid=false; run.stats.signalStages++;
-    log(run,'信号修理完了: '+stage.name+'。'+stage.desc,'good');
-    milestone(run,'signal'+run.signal.stage,'信号修理');
-    if(run.day>=effectiveTarget(run)&&run.signal.stage>=2){
-      log(run,'救助船が予定より早く接近している。','good');
-    }
-  }else{
-    log(run,stage.name+'を進めた（'+run.signal.progress+'/'+stage.work+'）。','info');
-  }
-  maybeEndDay(run);
-  return true;
+function eat(run){
+  const p=run.player;
+  if(run.inv.ration>0&&p.hunger<55){run.inv.ration--;p.hunger=clamp(p.hunger+62,0,100);
+    p.hp=clamp(p.hp+12,0,derivedStats(run).maxHp);log(run,'保存食を食べた。','info');return true}
+  if(run.inv.food<=0)return false;
+  run.inv.food--;p.hunger=clamp(p.hunger+38,0,100);log(run,'食料を食べた。','info');return true;
 }
-function craftEquipment(run,id){
-  if(run.phase!=='day'||run.ap<1)return false;
-  const eq=EQUIPMENT.find(e=>e.id===id);
-  if(!eq||run.equipment.includes(id))return false;
-  if(!canPay(run,eq.cost)){log(run,eq.name+'の材料が足りない（'+costText(eq.cost)+'）。','warn');return false;}
-  pay(run,eq.cost); spendAP(run,1);
-  run.player.fatigue=clamp(run.player.fatigue+12,0,100);
+function drink(run){
+  const p=run.player;if(run.inv.water<=0)return false;
+  run.inv.water--;p.thirst=clamp(p.thirst+40,0,100);log(run,'水を飲んだ。','info');return true;
+}
+function useMed(run){
+  const p=run.player,st=derivedStats(run);if(run.inv.med<=0)return false;
+  run.inv.med--;p.hp=clamp(p.hp+30*st.medMul,0,st.maxHp);log(run,'医薬品を使った。','good');return true;
+}
+const CRAFTS=[
+ {id:'fire',name:'焚き火',cost:{metal:1},desc:'このキャンプで体温が回復し、体力も少し戻る'},
+ {id:'shelter',name:'簡易シェルター',cost:{metal:2},desc:'このキャンプで嵐・毒性霧を回避できる'},
+ {id:'filter',name:'酸素フィルター',cost:{metal:1,elec:1},desc:'このキャンプで酸素が回復する'},
+ {id:'ration',name:'保存食を作る',cost:{food:2},desc:'食料2→保存食1（満腹+62、体力+12）'},
+ {id:'medkit',name:'医薬品を作る',cost:{food:1,elec:1},desc:'食料1+電子部品1→医薬品1'},
+];
+function craftCost(run,craft){
+  const st=derivedStats(run);const cost={};
+  Object.entries(craft.cost).forEach(([k,v])=>{
+    cost[k]=Math.max(k==='food'?v:0,v-(k==='metal'||k==='elec'?st.craftDiscount:0));
+    if(cost[k]<=0)delete cost[k];
+  });
+  return cost;
+}
+function doCraft(run,camp,craftId){
+  const craft=CRAFTS.find(c=>c.id===craftId);if(!craft||!camp)return false;
+  if((craftId==='fire'&&camp.fire)||(craftId==='shelter'&&camp.shelter)||(craftId==='filter'&&camp.filter))return false;
+  const cost=craftCost(run,craft);
+  if(!Object.entries(cost).every(([k,v])=>(run.inv[k]||0)>=v))return false;
+  Object.entries(cost).forEach(([k,v])=>run.inv[k]-=v);
+  if(craftId==='fire')camp.fire=true;
+  else if(craftId==='shelter')camp.shelter=true;
+  else if(craftId==='filter')camp.filter=true;
+  else if(craftId==='ration')run.inv.ration++;
+  else if(craftId==='medkit')run.inv.med++;
   run.stats.crafted++;
-  gainEquipment(run,id,true);
-  log(run,eq.name+'を製作した。','good');
-  maybeEndDay(run);
+  log(run,craft.name+'を製作した。','good');
+  gainXP(run,15,'製作');
   return true;
 }
-function simpleAction(run,action){
-  if(run.phase!=='day'||run.ap<1)return false;
-  const pl=run.player;
-  if(action==='rest'){
-    spendAP(run,1);
-    let heal=ri(run,5,9)+(hasSkill(run,'medical1')?4:0)+(hasEquip(run,'medkit')?5:0)
-      +(run.facilities.medbay?6:0)+(hasSkill(run,'medical4')?6:0);
-    pl.hp=clamp(pl.hp+heal,0,pl.maxHp);
-    pl.fatigue=clamp(pl.fatigue-46,0,100);
-    if(pl.injury>0&&rnd(run)<(hasSkill(run,'medical4')?.65:run.facilities.medbay?.5:.3))pl.injury--;
-    if(pl.sick>0&&rnd(run)<(hasSkill(run,'medical4')?.55:run.facilities.medbay?.4:.2))pl.sick--;
-    log(run,'休息した（体力+'+heal+'）。','info');
-  }else if(action==='treat'){
-    spendAP(run,1);
-    let heal=ri(run,7,12)+(hasSkill(run,'medical1')?4:0)+(hasEquip(run,'medkit')?5:0);
-    if(run.res.med>0&&(pl.sick>0||pl.injury>0)){
-      run.res.med--; if(pl.sick>0)pl.sick--; if(pl.injury>0)pl.injury--;
-      log(run,'医薬品で治療した（体力+'+heal+'）。','good');
-    }else{
-      if(pl.sick>0&&rnd(run)<.5)pl.sick--;
-      if(pl.injury>0&&rnd(run)<.5)pl.injury--;
-      log(run,'応急処置をした（体力+'+heal+'）。','info');
-    }
-    pl.hp=clamp(pl.hp+heal,0,pl.maxHp);
-    pl.fatigue=clamp(pl.fatigue+6,0,100);
-  }else if(action==='repair'){
-    spendAP(run,1);
-    let amt=ri(run,8,14)+(hasEquip(run,'toolkit')?5:0)+(hasSkill(run,'craft1')?4:0);
-    if(pl.fatigue>85)amt=Math.round(amt/2);
-    run.ship.hull=clamp(run.ship.hull+amt,0,100);
-    pl.fatigue=clamp(pl.fatigue+14,0,100);
-    log(run,'船体を修理した（+'+amt+'）。','good');
-  }else if(action==='research'){
-    spendAP(run,1);
-    run.research+=1+(run.res.sample>0&&rnd(run)<.4?1:0);
-    pl.fatigue=clamp(pl.fatigue+10,0,100);
-    log(run,'惑星データを解析した（研究 '+run.research+'/3）。','info');
-    while(run.research>=3){
-      run.research-=3;
-      if(run.researchSP<2){run.researchSP++;gainSP(run,1,'研究成果');}
-      else log(run,'研究は進んだが、新しい知見は得られなかった。','info');
-    }
-  }else return false;
-  maybeEndDay(run);
+function craftEquip(run,camp,equipId){
+  const e=EQUIP_BY_ID[equipId];if(!e||!camp)return false;
+  if(run.equip[e.slot]===equipId)return false;
+  const st=derivedStats(run);
+  const cost={metal:Math.max(0,2-st.craftDiscount),elec:Math.max(0,2-st.craftDiscount)};
+  if(run.inv.metal<cost.metal||run.inv.elec<cost.elec)return false;
+  run.inv.metal-=cost.metal;run.inv.elec-=cost.elec;
+  run.equip[e.slot]=equipId;run.stats.crafted++;
+  log(run,e.name+'を製作して装備した。','good');
+  gainXP(run,20,'装備製作');
   return true;
 }
-function expeditionCost(loc){ return loc.distance>=3?2:1; }
-function encounterChance(run,loc){
-  const p=run.planet;
-  let chance=loc.danger*7+p.creature*.2+(run.weather==='嵐'?8:0);
-  if(hasEquip(run,'stealth'))chance-=12;
-  if(hasEquip(run,'guard'))chance-=6;
-  if(hasSkill(run,'gather2'))chance-=8;
-  if(run.player.fatigue>80)chance+=10;
-  return clamp(Math.round(chance),3,85);
-}
-function lootPoolFor(run,loc,deep){
-  const p=run.planet;
-  const pool=[];
-  let mult=loc.stock<=0?.45:1;
-  if(deep)mult*=1.1;
-  Object.entries(loc.yield).forEach(([k,v])=>{
-    let amt=v*mult*rf(run,.75,1.25);
-    if(k==='food')amt*=0.42+p.food/125;
-    if(k==='water')amt*=0.42+p.water/125;
-    if(k==='metal'||k==='elec')amt*=0.65+p.resource/130;
-    amt=Math.max(0,Math.round(amt));
-    for(let i=0;i<amt;i++)pool.push({res:k});
-  });
-  if(hasSkill(run,'gather1')&&pool.length)pool.push({res:pool[0].res});
-  if(loc.danger>=4&&hasSkill(run,'gather3')&&rnd(run)<.6)pool.push({res:'sample'});
-  if(deep){
-    const extras=shuffle(run,['food','water','metal','elec','med','sample','fuel']);
-    pool.push({res:extras[0]},{res:extras[1]});
-    if(rnd(run)<.5)pool.push({res:extras[2]});
-  }
-  // equipment discovery in ruins / towers / caves
-  const eqChance=(loc.type==='ruin'?.45:loc.type==='tower'?.3:loc.type==='cave'?.22:0)
-    +(hasSkill(run,'gather3')?.15:0)+(deep?.15:0);
-  if(eqChance>0&&rnd(run)<eqChance){
-    const candidates=EQUIPMENT.filter(e=>!run.equipment.includes(e.id));
-    if(candidates.length)pool.push({equip:pick(run,candidates).id});
-  }
-  return shuffle(run,pool);
-}
-function startExpedition(run,locId){
-  if(run.phase!=='day')return false;
-  const loc=run.locations.find(l=>l.id===locId);
-  if(!loc)return false;
-  const cost=expeditionCost(loc);
-  if(run.ap<cost){log(run,'遠征にはAP'+cost+'が必要だ。','warn');return false;}
-  spendAP(run,cost);
-  run.stats.expeditions++;
-  loc.visits++;
-  if(loc.stock>0)loc.stock--;
-  const p=run.planet, pl=run.player;
-  let fatigue=12+loc.distance*6+Math.max(0,(p.gravity-1)*16)
-    +(hasEquip(run,'pack')?4:0)-(hasSkill(run,'gather2')?7:0);
-  pl.fatigue=clamp(pl.fatigue+fatigue,0,100);
-  pl.satiety=clamp(pl.satiety-5,0,100);
-  pl.thirst=clamp(pl.thirst-6,0,100);
-  run.expedition={locId:loc.id,locName:loc.name,locType:loc.type,danger:loc.danger,
-    pool:lootPoolFor(run,loc,false),selected:[],deep:false,encounter:false};
-  log(run,loc.name+'へ遠征した。','info');
-  if(loc.type==='ruin')milestone(run,'ruin','遺跡探索');
-  if(run.stats.expeditions>=3)milestone(run,'exp3','遠征の経験');
-  if(rnd(run)*100<encounterChance(run,loc)){
-    run.expedition.encounter=true;
-    run.phase='encounter';
-    log(run,loc.name+'で異星生物に遭遇した。','warn');
-  }else{
-    run.phase='loot';
-  }
-  return true;
-}
-function resolveEncounter(run,idx){
-  const ex=run.expedition;
-  if(run.phase!=='encounter'||!ex)return false;
-  const pl=run.player;
-  const choices=['flee','distract','food','hide','fight'];
-  const c=choices[idx];
-  if(!c)return false;
-  if(c==='flee'){
-    pl.fatigue=clamp(pl.fatigue+12,0,100);
-    if(rnd(run)<.3&&!hasEquip(run,'stealth')){pl.injury=clamp(pl.injury+1,0,3);log(run,'逃げる途中で傷を負った。','warn');}
-    else log(run,'息を殺して離れた。','info');
-    ex.pool=ex.pool.slice(0,Math.max(1,ex.pool.length-2));
-  }else if(c==='distract'){
-    log(run,'音を立てて注意を逸らし、逃げ切った。','good');
-  }else if(c==='food'){
-    if(run.res.food<1)return false;
-    run.res.food--; log(run,'食料を置いて退いた。生物は食料に夢中だ。','info');
-  }else if(c==='hide'){
-    pl.fatigue=clamp(pl.fatigue+16,0,100);
-    log(run,'隠れてやり過ごした。長い時間が過ぎた。','info');
-  }else if(c==='fight'){
-    const dmg=hurt(run,ri(run,8,16),'異星生物との戦闘');
-    if(rnd(run)<.45)pl.injury=clamp(pl.injury+1,0,3);
-    ex.pool.push({res:'sample'});
-    log(run,'やむを得ず戦い、追い払った（体力-'+dmg+'）。サンプルを得た。','warn');
-    if(checkEnd(run))return true;
-  }
-  ex.encounter=false;
-  run.phase='loot';
-  return true;
-}
-function toggleLoot(run,i){
-  const ex=run.expedition;
-  if(run.phase!=='loot'||!ex||!ex.pool[i])return false;
-  const at=ex.selected.indexOf(i);
-  if(at>=0)ex.selected.splice(at,1);
-  else{
-    if(ex.selected.length>=carryCap(run))return false;
-    ex.selected.push(i);
-  }
-  return true;
-}
-function goDeeper(run){
-  const ex=run.expedition;
-  if(run.phase!=='loot'||!ex||ex.deep)return false;
-  ex.deep=true; run.stats.deep++;
-  const loc=run.locations.find(l=>l.id===ex.locId);
-  const extra=lootPoolFor(run,loc,true).slice(0,3);
-  ex.pool=ex.pool.concat(extra);
-  const pl=run.player;
-  pl.fatigue=clamp(pl.fatigue+14,0,100);
-  let risk=.38-(hasSkill(run,'gather4')?.14:0)-(hasEquip(run,'stealth')?.08:0);
-  if(rnd(run)<risk){
-    const dmg=hurt(run,ri(run,5,12),'奥地での事故');
-    if(rnd(run)<.5)pl.injury=clamp(pl.injury+1,0,3);
-    log(run,'奥へ進んで事故に遭った（体力-'+dmg+'）。','warn');
-    if(checkEnd(run))return true;
-  }else{
-    log(run,'奥へ進み、追加の物資を発見した。','good');
-  }
-  return true;
-}
-function confirmLoot(run){
-  const ex=run.expedition;
-  if(run.phase!=='loot'||!ex)return false;
-  const got={};
-  ex.selected.forEach(i=>{
-    const item=ex.pool[i]; if(!item)return;
-    if(item.equip)gainEquipment(run,item.equip,true);
-    else{run.res[item.res]=(run.res[item.res]||0)+1;got[item.res]=(got[item.res]||0)+1;}
-  });
-  const gotText=Object.entries(got).map(([k,v])=>RES_NAME[k]+'+'+v).join(' ');
-  log(run,ex.locName+'から帰還。'+(gotText||'持ち帰りなし')+'。',gotText?'good':'warn');
-  // environmental exposure on expedition
-  const p=run.planet, pl=run.player;
-  if(p.toxicity>55&&!run.facilities.filter&&!hasEquip(run,'oxyTank')&&rnd(run)<.2){
-    pl.sick=clamp(pl.sick+1,0,3);log(run,'毒性大気で体調を崩した。','warn');
-  }
-  if(ex.danger>=4&&rnd(run)<.14&&!hasEquip(run,'armor')){
-    pl.injury=clamp(pl.injury+1,0,3);log(run,'遠征で怪我をした。','warn');
-  }
-  run.expedition=null;
-  run.phase='day';
-  maybeEndDay(run);
-  return true;
-}
-/* ---------- events ---------- */
-function reqOk(run,req){
-  if(!req)return true;
-  if(req.startsWith('equip:'))return hasEquip(run,req.slice(6));
-  if(req.startsWith('fac:'))return !!run.facilities[req.slice(4)];
-  if(req.startsWith('skill:'))return hasSkill(run,req.slice(6));
-  return (run.res[req]||0)>0;
-}
-function reqText(req){
-  if(!req)return '';
-  if(req.startsWith('equip:'))return '必要: '+EQ_NAME[req.slice(6)];
-  if(req.startsWith('fac:')){const f=FACILITIES.find(x=>x.id===req.slice(4));return '必要: '+(f?f.name:req);}
-  if(req.startsWith('skill:')){const s=SKILLS.find(x=>x.id===req.slice(6));return '必要: '+(s?s.name:req);}
-  return '必要: '+RES_NAME[req]+'1';
-}
-function eventCondOk(run,cond){
-  if(!cond)return true;
-  const p=run.planet, pl=run.player;
-  switch(cond){
-    case 'sick': return pl.sick>0;
-    case 'injured': return pl.injury>0;
-    case 'lowFood': return run.res.food<=3;
-    case 'creature': return p.creature>45;
-    case 'greenhouse': return !!run.facilities.greenhouse;
-    case 'antenna': return !!run.facilities.antenna;
-    case 'med': return run.res.med>0;
-    default: return true;
-  }
-}
-function drawEvent(run){
-  const pool=EVENTS.filter(e=>eventCondOk(run,e.cond));
-  if(!pool.length)return null;
-  if(rnd(run)>(hasSkill(run,'signal4')?.78:.68)&&run.day>1) return null;
-  const e=pick(run,pool);
-  return {title:e.title,text:e.text,choices:e.choices};
-}
-function applyEffects(run,eff){
-  const pl=run.player;
-  Object.entries(eff||{}).forEach(([k,v])=>{
-    if(RES_NAME[k])run.res[k]=Math.max(0,(run.res[k]||0)+v);
-    else if(k==='hp')hurt(run,-v,'イベント');
-    else if(k==='heal')pl.hp=clamp(pl.hp+v,0,pl.maxHp);
-    else if(k==='sick')pl.sick=clamp(pl.sick+v,0,3);
-    else if(k==='injury')pl.injury=clamp(pl.injury+v,0,3);
-    else if(k==='fatigue')pl.fatigue=clamp(pl.fatigue+v,0,100);
-    else if(k==='hull')run.ship.hull=clamp(run.ship.hull+v,0,100);
-    else if(k==='power')run.ship.power=clamp(run.ship.power+v,0,100);
-    else if(k==='sp')gainSP(run,v,'イベント');
-  });
-}
-function resolveEvent(run,idx){
-  const e=run.event; if(!e)return false;
-  const choice=e.choices[idx]; if(!choice)return false;
-  if(!reqOk(run,choice[3]))return false;
-  applyEffects(run,choice[1]);
-  log(run,e.title+': '+choice[2],'info');
-  run.stats.events++;
-  run.event=null;
-  if(checkEnd(run))return true;
-  resolveNight(run);
-  return true;
-}
-/* ---------- night ---------- */
-function resolveNight(run){
-  const p=run.planet, pl=run.player;
-  run.totalDays++;
-  const powered=run.ship.power>0;
-  // facilities & drones
-  if(run.facilities.purifier){const amt=hasSkill(run,'craft4')&&run.day%2===0?2:1;run.res.water+=amt;log(run,'浄水装置が水を生成した（水+'+amt+'）。','good');}
-  if(run.facilities.greenhouse&&run.day%2===0){const amt=hasSkill(run,'craft4')?3:2;run.res.food+=amt;log(run,'温室で収穫があった（食料+'+amt+'）。','good');}
-  if(hasSkill(run,'craft3'))run.ship.hull=clamp(run.ship.hull+3,0,100);
-  if(hasEquip(run,'collector')&&run.ship.power>=6){
-    const got=pick(run,['food','water','metal','elec','med','seed','fuel']);
-    run.res[got]++; run.ship.power-=6;
-    log(run,'自動採集ドローンが'+RES_NAME[got]+'を持ち帰った。','good');
-  }
-  // power balance
-  let gen=4+(run.facilities.solar?12:0)+(hasEquip(run,'generator')?12:0)
-    +(run.weather==='晴天'?5:run.weather==='嵐'?-5:0);
-  let use=Object.keys(run.facilities).filter(k=>run.facilities[k]).length*3;
-  if(hasSkill(run,'craft2'))use=Math.max(0,use-3);
-  run.ship.power=clamp(run.ship.power+gen-use,0,100);
-  // ration
-  let penalty=false;
-  const eat=(kind,resId,stat,fullGain)=>{
-    const level=run.ration[kind];
-    let gain=0;
-    if(level==='full'&&run.res[resId]>=1){run.res[resId]--;gain=fullGain;}
-    else if(level==='half'&&run.res[resId]>=0.5){run.res[resId]-=0.5;gain=Math.round(fullGain*.48);penalty=true;}
-    else if(level!=='none'){penalty=true;}
-    else penalty=true;
-    pl[stat]=clamp(pl[stat]+gain,0,100);
-    return gain;
-  };
-  eat('food','food','satiety',38);
-  eat('water','water','thirst',40);
-  run.res.food=Math.round(run.res.food*2)/2;
-  run.res.water=Math.round(run.res.water*2)/2;
-  // daily drain
-  pl.satiety=clamp(pl.satiety-38,0,100);
-  pl.thirst=clamp(pl.thirst-(40+(p.temp>34?8:0)),0,100);
-  const fatigueRecovery=penalty&&!hasSkill(run,'medical2')?20:32;
-  pl.fatigue=clamp(pl.fatigue-fatigueRecovery,0,100);
-  run.apPenalty=penalty&&!hasSkill(run,'medical2');
-  if(penalty)log(run,'配給が足りず、体が重い。','warn');
-  // environment pressure
-  const coldProtected=(run.facilities.heater&&powered)||hasEquip(run,'insulation');
-  const airProtected=(run.facilities.filter&&powered)||hasEquip(run,'oxyTank');
-  if(p.temp<0&&!coldProtected){const d=hurt(run,ri(run,6,11),'凍傷');log(run,'極寒で体力を削られた（-'+d+'）。暖房か断熱スーツが必要だ。','warn');}
-  if(p.temp>38&&!hasEquip(run,'insulation')){const d=hurt(run,ri(run,5,9),'熱中症');log(run,'高温で体力を削られた（-'+d+'）。','warn');}
-  if(p.oxygen<14&&!airProtected){const d=hurt(run,ri(run,5,9),'酸素不足');log(run,'酸素不足で息苦しい（体力-'+d+'）。','warn');}
-  if(p.toxicity>55&&!airProtected&&rnd(run)<.3){pl.sick=clamp(pl.sick+1,0,3);log(run,'毒性大気で体調を崩した。','warn');}
-  if(p.radiation>55&&!run.facilities.shield&&rnd(run)<.28){pl.sick=clamp(pl.sick+1,0,3);log(run,'放射線の影響で体調を崩した。','warn');}
-  // hunger / thirst
-  if(pl.satiety<=0){const d=hurt(run,ri(run,14,20),'飢餓');log(run,'空腹で衰弱している（体力-'+d+'）。','err');}
-  if(pl.thirst<=0){const d=hurt(run,ri(run,18,25),'脱水');log(run,'脱水で衰弱している（体力-'+d+'）。','err');}
-  // sick / injury progression
-  if(pl.sick>0){hurt(run,pl.sick*5,'病気');if(rnd(run)<(hasSkill(run,'medical3')?.45:.24))pl.sick--;}
-  if(pl.injury>0){hurt(run,pl.injury*4,'怪我');if(rnd(run)<(hasSkill(run,'medical3')?.45:.28))pl.injury--;}
-  if(pl.hp>0&&pl.satiety>35&&pl.thirst>35&&pl.sick===0)pl.hp=clamp(pl.hp+1,0,pl.maxHp);
-  // weather / creatures
-  if(run.weather==='嵐'){
-    let dmg=ri(run,4,10);
-    if(run.facilities.shield)dmg=Math.round(dmg/2);
-    if(hasEquip(run,'guard'))dmg=Math.max(1,dmg-2);
-    run.ship.hull=clamp(run.ship.hull-dmg,0,100);
-    log(run,'嵐が船を叩いた。船体-'+dmg+'。','warn');
-  }
-  if(p.creature>55&&rnd(run)<(hasEquip(run,'stealth')?.12:.3)){
-    let dmg=ri(run,2,7);
-    if(run.facilities.wall)dmg=Math.max(0,dmg-4);
-    if(hasEquip(run,'guard'))dmg=Math.max(0,dmg-2);
-    run.ship.hull=clamp(run.ship.hull-dmg,0,100);
-    log(run,'夜、生物が船の周りをうろついた。船体-'+dmg+'。','warn');
-  }
-  // crisis
-  const crisis=run.crises.find(c=>!c.done&&c.day===run.day);
-  if(crisis){
-    crisis.done=true;
-    resolveCrisis(run,crisis,powered);
-  }
-  if(run.ship.hull<=0){
-    run.ship.hull=0;
-    hurt(run,ri(run,10,18),'船体崩壊');
-    log(run,'船体が限界に達した。シェルターが崩壊しつつある。','err');
-  }
-  if(checkEnd(run))return;
-  // milestones
-  if(run.totalDays===3)milestone(run,'day3','3日生存');
-  if(run.totalDays===6)milestone(run,'day6','6日生存');
-  if(run.totalDays===9)milestone(run,'day9','9日生存');
-  // return window
-  if(run.day>=effectiveTarget(run)){
-    run.returnChoice=true; run.phase='return';
-    log(run,'帰還ウィンドウが開いた。救助船が接近している。','good');
-    return;
-  }
-  run.day++;
-  run.weather=run.forecast; run.forecast=pickWeather(run);
-  run.ap=run.apPenalty?2:3;
-  run.ration={food:run.res.food>=1?'full':run.res.food>=0.5?'half':'none',
-              water:run.res.water>=1?'full':run.res.water>=0.5?'half':'none'};
-  run.phase='day';
-  const next=run.crises.find(c=>!c.done);
-  log(run,'DAY '+run.day+' 朝。天候は'+run.weather+'。帰還まであと'+(effectiveTarget(run)-run.day+1)+'日'
-    +(next?'。'+next.day+'日目に'+next.name+'の予報。':'。'),'info');
-}
-function resolveCrisis(run,crisis,powered){
-  const pl=run.player;
-  log(run,'危機: '+crisis.name+'が襲った。','err');
-  if(crisis.type==='storm'){
-    let dmg=ri(run,12,21);
-    if(run.facilities.shield)dmg=Math.round(dmg/2);
-    if(hasEquip(run,'guard'))dmg=Math.max(1,dmg-3);
-    run.ship.hull=clamp(run.ship.hull-dmg,0,100);
-    log(run,'大嵐で船体-'+dmg+'。'+(run.facilities.shield?'遮蔽板が被害を抑えた。':''),'warn');
-  }else if(crisis.type==='cold'){
-    if((run.facilities.heater&&powered)||hasEquip(run,'insulation'))log(run,'暖房と装備で寒波をしのいだ。','good');
-    else{const d=hurt(run,ri(run,12,19),'寒波');pl.fatigue=clamp(pl.fatigue+18,0,100);log(run,'寒波で凍えた（体力-'+d+'）。','warn');}
-  }else if(crisis.type==='heat'){
-    if(hasEquip(run,'insulation'))log(run,'断熱スーツで熱波をしのいだ。','good');
-    else{const d=hurt(run,ri(run,10,17),'熱波');pl.thirst=clamp(pl.thirst-22,0,100);log(run,'熱波で脱水が進んだ（体力-'+d+'）。','warn');}
-  }else if(crisis.type==='creature'){
-    let dmg=ri(run,10,18);
-    if(run.facilities.wall)dmg=Math.max(0,dmg-8);
-    if(hasEquip(run,'guard'))dmg=Math.max(0,dmg-4);
-    if(hasEquip(run,'stealth'))dmg=Math.max(0,dmg-4);
-    run.ship.hull=clamp(run.ship.hull-dmg,0,100);
-    if(dmg>6&&rnd(run)<.5){pl.injury=clamp(pl.injury+1,0,3);}
-    log(run,'生物の大移動が船を襲った。船体-'+dmg+'。'+(run.facilities.wall?'防壁が守ってくれた。':''),'warn');
-  }else if(crisis.type==='radiation'){
-    if(run.facilities.shield)log(run,'遮蔽板で放射線フレアをしのいだ。','good');
-    else{pl.sick=clamp(pl.sick+2,0,3);const d=hurt(run,ri(run,7,13),'放射線フレア');log(run,'放射線を浴びた（体力-'+d+'、病気悪化）。','warn');}
-  }else if(crisis.type==='toxic'){
-    if((run.facilities.filter&&powered)||hasEquip(run,'oxyTank'))log(run,'フィルターで毒性霧をしのいだ。','good');
-    else{pl.sick=clamp(pl.sick+2,0,3);log(run,'毒性霧を吸い込んだ。病気が悪化した。','warn');}
-  }
-}
-function chooseReturn(run,next){
-  if(next){
-    run.stats.planetsCleared++; run.stage++;
-    gainSP(run,2,'惑星を生き延びた');
-    setupPlanet(run,false);
-    log(run,'次の惑星へ跳んだ。帰還を先延ばしにして、スコアを伸ばす。','warn');
-  }else{
-    run.stats.planetsCleared++;
-    run.ended={type:'return',cause:'帰還ウィンドウで救助された'};
-    run.phase='ended';
-    log(run,'救助船に回収された。帰還成功。','good');
-  }
-}
-function buySkill(run,id){
-  const s=SKILLS.find(x=>x.id===id); if(!s)return false;
-  if(run.skills.includes(id)||run.sp<1)return false;
-  if(s.pre&&!run.skills.includes(s.pre))return false;
-  run.sp--; run.skills.push(id);
-  log(run,'スキル取得: '+s.name+'（'+s.desc+'）','good');
-  return true;
+function openRuin(run,ruin){
+  ruin.used=true;run.stats.ruins++;
+  const pool=EQUIPMENT.filter(e=>run.equip[e.slot]!==e.id);
+  const options=shuffle(run,pool).slice(0,3).map(e=>e.id);
+  run.pendingChoice={type:'equip',options};
+  log(run,'遺跡で装備を見つけた。','good');
+  gainXP(run,40,'遺跡');
 }
 
-/* ---------- auto policy for balance simulation ---------- */
-function desiredFacilities(run){
-  const p=run.planet, list=[];
-  if(p.temp<0)list.push('heater');
-  if(p.oxygen<14||p.toxicity>55)list.push('filter');
-  if(p.radiation>55||p.storm>62)list.push('shield');
-  if(p.creature>65)list.push('wall');
-  if(p.water<38)list.push('purifier');
-  if(p.food<38)list.push('greenhouse');
-  list.push('medbay','solar','antenna','purifier','greenhouse','wall','shield','heater','filter');
-  return [...new Set(list)].filter(id=>!run.facilities[id]);
-}
-function autoSalvage(run,policy){
-  const p=run.planet;
-  const score=id=>{
-    if(policy==='neglect')return Math.random();
-    let s=0;
-    if(id==='food2')s=5; if(id==='water2')s=5;
-    if(id==='elec3')s=4; if(id==='metal3')s=4;
-    if(id==='med2')s=3; if(id==='fuel2')s=2.5;
-    if(id==='seeds')s=p.food<38?4:1.5;
-    if(id==='eq_insulation')s=(p.temp<0||p.temp>38)?6:1;
-    if(id==='eq_pack')s=policy==='gather'?6:3.5;
-    if(id==='eq_analysis')s=3;
-    if(id==='eq_armor')s=p.creature>60?5:2.5;
-    if(id==='eq_toolkit')s=policy==='facility'||policy==='signal'?5:3;
-    return s;
-  };
-  const pool=run.salvage.pool.filter(id=>!run.salvage.taken.includes(id))
-    .sort((a,b)=>score(b)-score(a));
-  if(pool.length)takeSalvage(run,pool[0]);
-}
-function autoBuySkills(run,policy){
-  const orders={
-    sensible:['gather1','craft1','medical1','signal1','gather2','craft2','medical2','signal2','gather3','craft3','medical3','signal3','gather4','craft4','medical4','signal4'],
-    gather:['gather1','gather2','gather3','gather4','medical1','medical2','craft1','signal1'],
-    facility:['craft1','craft2','craft3','craft4','gather1','signal1','medical1','medical2'],
-    signal:['signal1','signal2','signal3','signal4','craft1','gather1','medical1','medical2'],
-    endurance:['medical1','medical2','medical3','medical4','gather1','gather2','craft1','signal1'],
-    reckless:['gather1','gather2','gather3','gather4'],
-    neglect:[],
-  };
-  const order=orders[policy]||orders.sensible;
-  let guard=0;
-  while(run.sp>0&&guard++<20){
-    const next=order.find(id=>!run.skills.includes(id));
-    if(!next||!buySkill(run,next))break;
+/* ---------- simulation update ---------- */
+const WEATHER_NAMES={clear:'晴天',storm:'嵐',cold:'寒波',heat:'熱波',toxic:'毒性霧'};
+function updateWeather(run,dt){
+  const w=run.weather,p=run.planet;
+  if(w.type==='clear'){
+    w.nextIn-=dt;
+    if(w.nextIn<12&&!w.warned){w.warned=true;
+      const kinds=['storm','toxic'];
+      if(p.temp<8)kinds.push('cold','cold');
+      if(p.temp>26)kinds.push('heat','heat');
+      if(p.storm>55)kinds.push('storm');
+      w.pending=pick(run,kinds);
+      log(run,WEATHER_NAMES[w.pending]+'が近づいている。','warn');
+    }
+    if(w.nextIn<=0){w.type=w.pending||'storm';w.timer=rf(run,22,34);w.warned=false;
+      log(run,WEATHER_NAMES[w.type]+'が発生した。','err')}
+  }else{
+    w.timer-=dt;
+    if(w.timer<=0){w.type='clear';w.nextIn=rf(run,55,95)*(1.25-p.storm/160);
+      log(run,'天候が回復した。','info')}
   }
 }
-function autoLoot(run,policy){
-  const ex=run.expedition; if(!ex)return;
-  if(policy==='reckless'&&!ex.deep)goDeeper(run);
-  if(run.phase!=='loot')return;
-  const daysLeft=Math.max(1,effectiveTarget(run)-run.day+1);
-  const prio=item=>{
-    if(item.equip)return 90;
-    const need={food:run.res.food<daysLeft?80:30,water:run.res.water<daysLeft?80:30,
-      med:55,elec:run.signal.stage<3?65:35,metal:60,sample:45,seed:40,fuel:40};
-    return need[item.res]||10;
-  };
-  const idx=ex.pool.map((item,i)=>i).sort((a,b)=>prio(ex.pool[b])-prio(ex.pool[a]));
-  ex.selected=[];
-  idx.slice(0,carryCap(run)).forEach(i=>toggleLoot(run,i));
-  confirmLoot(run);
+function atShelter(run){
+  const camp=nearestCamp(run);
+  return !!(camp&&camp.shelter);
 }
-function autoDayAction(run,policy){
-  const pl=run.player, p=run.planet;
-  const daysLeft=Math.max(1,effectiveTarget(run)-run.day+1);
-  if(policy==='neglect'){simpleAction(run,'rest');return;}
-  if(pl.hp<32||pl.sick>=2||pl.injury>=2){simpleAction(run,run.res.med>0?'treat':'rest');return;}
-  if(policy==='gather'&&(pl.hp<55||pl.sick>=1||pl.injury>=1)){simpleAction(run,run.res.med>0&&(pl.sick>0||pl.injury>0)?'treat':'rest');return;}
-  if(pl.fatigue>88){simpleAction(run,'rest');return;}
-  if(policy==='gather'&&!run.equipment.includes('pack')&&canPay(run,{metal:2})){craftEquipment(run,'pack');return;}
-  if(run.buildProject){buildFacility(run,run.buildProject.id);return;}
-  const desired=desiredFacilities(run);
-  const buildFirst=policy!=='reckless'&&policy!=='neglect';
-  if(buildFirst&&facilityCount(run)<FACILITY_SLOTS){
-    for(const fid of desired){
-      const f=FACILITIES.find(x=>x.id===fid);
-      const urgent=(fid==='heater'&&p.temp<0)||(fid==='filter'&&(p.oxygen<14||p.toxicity>55))
-        ||(fid==='shield'&&p.radiation>55)||(fid==='wall'&&p.creature>65)
-        ||(fid==='purifier'&&p.water<38)||(fid==='greenhouse'&&p.food<38);
-      if((urgent||policy==='facility')&&canPay(run,facilityCost(run,f))){
-        if(buildFacility(run,fid))return;
+function update(run,dt,input){
+  if(run.ended||run.pendingChoice||!run.popupSeen)return;
+  const p=run.player,planet=run.planet,map=run.map,st=derivedStats(run);
+  run.elapsed+=dt;
+  updateWeather(run,dt);
+  const weather=run.weather.type;
+  const sheltered=atShelter(run);
+  const camp=nearestCamp(run);
+
+  /* movement */
+  const move=(input.right?1:0)-(input.left?1:0);
+  const sprinting=move!==0&&input.sprint&&p.stamina>1;
+  let speed=st.speed*(sprinting?st.sprintMul:1);
+  if(weather==='storm'&&!sheltered)speed*=.72;
+  if(p.hunger<=0||p.thirst<=0)speed*=.75;
+  if(sprinting)p.stamina=clamp(p.stamina-22*dt,0,st.maxStamina);
+  else p.stamina=clamp(p.stamina+st.staminaRegen*dt,0,st.maxStamina);
+  if(move!==0)p.face=move;
+  const targetVx=move*speed;
+  const accel=p.grounded?42:26;
+  p.vx+=clamp(targetVx-p.vx,-accel*dt,accel*dt);
+  if(Math.abs(p.vx)<.05&&move===0)p.vx=0;
+
+  const grav=20*planet.gravity;
+  if(p.grounded)p.coyote=.12;else p.coyote-=dt;
+  if(input.jumpPressed){
+    if(p.grounded||p.coyote>0){
+      p.vy=st.jumpVel;p.grounded=false;p.jumps=1;p.coyote=0;
+    }else if(st.doubleJump&&p.jumps<2){
+      p.vy=st.jumpVel*.88;p.jumps=2;
+    }
+  }
+  if(!p.grounded){
+    let g=grav;
+    if(st.glide&&input.jump&&p.vy<0)g=grav*.22;
+    else if(input.jump&&p.vy>0)g=grav*.72;
+    p.vy-=g*dt;
+    p.vy=Math.max(p.vy,-26);
+  }
+
+  const prevY=p.y,prevX=p.x;
+  p.x+=p.vx*dt;
+  p.x=clamp(p.x,-30,planet.goal+40);
+  // wall / step handling
+  const surfHere=surfaceAt(map,p.x,p.y);
+  if(p.grounded){
+    if(surfHere==null){p.grounded=false;p.vy=Math.min(p.vy,0)}
+    else if(surfHere>p.y+1.45){p.x=prevX;p.vx=0}
+    else p.y=surfHere;
+  }
+  if(!p.grounded){
+    p.y+=p.vy*dt;
+    if(p.vy<=0){
+      const surf=surfaceAt(map,p.x,prevY);
+      if(surf!=null&&prevY>=surf-.01&&p.y<=surf){
+        const fallSpeed=-p.vy;
+        p.y=surf;p.grounded=true;p.jumps=0;
+        if(fallSpeed>17&&!st.fallImmune){
+          const dmg=(fallSpeed-17)*1.1;
+          hurt(run,dmg,'落下の衝撃');
+          log(run,'落下で傷を負った（体力-'+Math.round(dmg)+'）。','warn');
+        }
+        p.vy=0;
+      }
+    }
+    if(p.y<-7){
+      const dmg=st.fallHalf?3:6;
+      hurt(run,dmg,'穴への落下');
+      if(!run.ended){
+        p.x=p.lastGroundX;p.y=(groundAt(map,p.x)??0);p.vx=0;p.vy=0;p.grounded=true;p.jumps=0;
+        log(run,'穴に落ちたが這い上がった（体力-'+dmg+'）。','warn');
       }
     }
   }
-  if(policy==='signal'||(policy==='sensible'&&run.day>=3)){
-    if(run.signal.stage<3&&(run.signal.paid||canPay(run,signalCost(run)))){
-      if(signalAction(run))return;
+  if(p.grounded&&groundAt(map,p.x)!=null)p.lastGroundX=p.x;
+  if(p.grounded&&Math.abs(p.vx)>.5)p.animT+=dt*Math.abs(p.vx)*1.15;
+  p.hurtCd-=dt;p.gatherCd-=dt;
+
+  /* hazards */
+  let inHazard=null;
+  if(p.grounded){
+    for(const hz of map.hazards){
+      if(p.x>=hz.x&&p.x<=hz.x+hz.w){inHazard=hz;break}
     }
   }
-  // expedition for the scarcest need
-  const needs=[];
-  if(run.res.food<daysLeft*.85)needs.push('food');
-  if(run.res.water<daysLeft*.85)needs.push('water');
-  const nextFacility=desired.map(id=>FACILITIES.find(f=>f.id===id))
-    .find(f=>f&&facilityCount(run)<FACILITY_SLOTS);
-  if(nextFacility){
-    Object.entries(facilityCost(run,nextFacility)).forEach(([k,v])=>{
-      if((run.res[k]||0)<v)needs.push(k);
-    });
-  }
-  if(run.signal.stage<3&&!run.signal.paid){
-    Object.entries(signalCost(run)).forEach(([k,v])=>{
-      if((run.res[k]||0)<v)needs.push(k);
-    });
-  }
-  if(policy==='gather'||needs.length||run.res.food<daysLeft||run.res.water<daysLeft){
-    const want=needs[0]||(run.res.food<=run.res.water?'food':'water');
-    const candidates=run.locations
-      .filter(l=>expeditionCost(l)<=run.ap&&(l.yield[want]||policy==='gather'))
-      .sort((a,b)=>((b.stock>0)-(a.stock>0))||(a.danger-b.danger)||(a.distance-b.distance));
-    if(candidates.length&&startExpedition(run,candidates[0].id))return;
-  }
-  if(run.ship.hull<45){simpleAction(run,'repair');return;}
-  if(policy==='facility'&&facilityCount(run)<FACILITY_SLOTS){
-    for(const fid of desired){
-      const f=FACILITIES.find(x=>x.id===fid);
-      if(canPay(run,facilityCost(run,f))&&buildFacility(run,fid))return;
+  if(inHazard){
+    const resist=1-st.hazardResist;
+    if(inHazard.type==='pool'){hurt(run,7*resist*dt,'危険な液体');p.vx*=(1-1.6*dt)}
+    else if(inHazard.type==='thorn'){hurt(run,4.5*resist*dt,'棘植物');p.vx*=(1-1.2*dt)}
+    else if(inHazard.type==='vent'){p.oxy=clamp(p.oxy-6*dt,0,st.maxOxy);hurt(run,2.5*resist*dt,'毒性ガス')}
+    else if(inHazard.type==='rockfall'&&p.hurtCd<=0&&hash2(inHazard.seed,Math.floor(run.elapsed*1.4))<.16){
+      hurt(run,9*resist,'落石');p.hurtCd=1.2;log(run,'落石に当たった。','warn');
     }
   }
-  if(run.signal.stage<3&&(run.signal.paid||canPay(run,signalCost(run)))){
-    if(signalAction(run))return;
+
+  /* survival */
+  const moving=Math.abs(p.vx)>1;
+  const exert=moving?1.18:0.82;
+  p.hunger=clamp(p.hunger-0.42*st.hungerRate*exert*dt,0,100);
+  p.thirst=clamp(p.thirst-0.50*st.thirstRate*exert*dt*(planet.temp>36?1.25:1),0,100);
+  let oxyDrain=(0.16+Math.max(0,19-planet.oxygen)*0.026)*st.oxyRate*exert;
+  if(planet.oxygen>=25)oxyDrain=-0.25;
+  if(camp&&camp.filter)oxyDrain=-4;
+  p.oxy=clamp(p.oxy-oxyDrain*dt,0,st.maxOxy);
+  // body temperature: 50 comfortable
+  let envTemp=50+(planet.temp-18)*0.85;
+  if(weather==='cold')envTemp-=26;
+  if(weather==='heat')envTemp+=26;
+  if(weather==='storm')envTemp-=8;
+  const nightFrac=((run.elapsed%240)/240);
+  if(nightFrac>.55&&nightFrac<.95)envTemp-=7;
+  if(camp&&camp.fire)envTemp=50;
+  else if(sheltered)envTemp=50+(envTemp-50)*.35;
+  const tempRate=0.55*(1-st.envResist)*(camp&&camp.fire?4:1);
+  p.temp+=clamp(envTemp-p.temp,-tempRate*dt*3,tempRate*dt*3);
+  p.temp=clamp(p.temp,0,100);
+  if(p.hunger<=0)hurt(run,1.15*dt,'飢餓');
+  if(p.thirst<=0)hurt(run,1.45*dt,'脱水');
+  if(p.oxy<=0)hurt(run,2.0*dt,'酸素不足');
+  if(p.temp<18)hurt(run,(18-p.temp)*.030*dt,'低体温');
+  if(p.temp>82)hurt(run,(p.temp-82)*.030*dt,'熱中症');
+  if(planet.radiation>60)hurt(run,(planet.radiation-60)*.007*(1-st.hazardResist)*dt,'放射線');
+  if(weather==='storm'&&!sheltered)hurt(run,1.1*(1-st.hazardResist)*dt,'嵐');
+  if(weather==='toxic'&&!sheltered)hurt(run,1.0*(1-st.toxResist)*(1-st.hazardResist)*dt,'毒性霧');
+  if(st.regen>0&&p.hunger>15&&p.thirst>15)p.hp=clamp(p.hp+st.regen*dt,0,st.maxHp);
+  if(camp&&camp.fire)p.hp=clamp(p.hp+.7*dt,0,st.maxHp);
+
+  /* distance milestones / parts / goal */
+  const dist=Math.floor(clamp(p.x,0,planet.goal));
+  if(dist>run.stats.maxDist)run.stats.maxDist=dist;
+  const milestone=Math.floor(dist/250);
+  if(milestone>run.distMilestone){run.distMilestone=milestone;gainXP(run,25,'距離')}
+  for(const part of map.parts){
+    if(!part.taken&&Math.abs(part.x-p.x)<2&&Math.abs(part.y-p.y)<2.4){
+      part.taken=true;run.inv.part++;
+      log(run,'信号部品を回収した（'+run.inv.part+'/3）。','good');
+      gainXP(run,30,'信号部品');
+    }
   }
-  if(pl.hp<70){simpleAction(run,'rest');return;}
-  simpleAction(run,'research');
+  if(p.x>=planet.goal&&!run.ended){
+    run.ended={type:'clear',cause:'信号塔に到達した'};run.phase='ended';
+    log(run,'信号塔に到達した。救助信号を送信できる。','good');
+  }
 }
-function autoPlay(seed,policy){
-  policy=policy||'sensible';
-  const run=newRun(seed);
+
+/* ---------- autoplay balance simulation ---------- */
+function simulate(seed,policy){
+  const kitId=policy.kit||pick(mulberry(seed),KITS).id;
+  const run=newRun(seed,kitId);
   run.popupSeen=true;
-  let guard=0;
-  while(guard++<600){
-    if(run.phase==='ended')break;
-    if(run.phase==='return'){chooseReturn(run,false);break;}
-    if(run.phase==='salvage'){autoSalvage(run,policy);continue;}
-    if(run.phase==='encounter'){
-      resolveEncounter(run,policy==='reckless'?4:1);
-      continue;
-    }
-    if(run.phase==='loot'){autoLoot(run,policy);continue;}
-    if(run.phase==='event'){
-      const e=run.event;
-      let idx=e.choices.findIndex(ch=>reqOk(run,ch[3]));
-      if(idx<0)idx=0;
-      resolveEvent(run,idx);
-      continue;
-    }
-    if(run.phase==='day'){
-      autoBuySkills(run,policy);
-      const daysLeft=Math.max(1,effectiveTarget(run)-run.day+1);
-      if(policy==='neglect')run.ration={food:'none',water:'none'};
-      else{
-        const lvl=(res,stat)=>{
-          if(run.res[res]>=1){
-            if(policy==='endurance'&&run.res[res]<daysLeft*.7&&run.player[stat]>48)return 'half';
-            return 'full';
-          }
-          return run.res[res]>=0.5?'half':'none';
-        };
-        run.ration={food:lvl('food','satiety'),water:lvl('water','thirst')};
+  const dt=.1;let t=0;let stuckT=0,lastX=0;
+  const skillPref=policy.skills||['oxy','hunger','thirst','gather','speed','temp','hazard','regen','carry','jump','double','detector'];
+  while(!run.ended&&t<900){
+    if(run.pendingChoice){
+      if(run.pendingChoice.type==='level'){
+        const opts=run.pendingChoice.options;
+        const chosen=skillPref.find(id=>opts.includes(id))||opts[0];
+        chooseSkill(run,chosen);
+      }else{
+        chooseEquip(run,run.pendingChoice.options[0]);
       }
-      if(policy==='reckless'){
-        const loc=run.locations.filter(l=>expeditionCost(l)<=run.ap)
-          .sort((a,b)=>b.danger-a.danger)[0];
-        if(loc&&startExpedition(run,loc.id))continue;
-        simpleAction(run,'rest');continue;
-      }
-      autoDayAction(run,policy);
       continue;
     }
-    break;
+    const p=run.player,planet=run.planet,st=derivedStats(run);
+    const input={left:false,right:true,jump:false,jumpPressed:false,sprint:policy.sprint&&p.stamina>30};
+    if(policy.eat!==false){
+      if(p.hunger<38)eat(run);
+      if(p.thirst<38)drink(run);
+      if(p.hp<42)useMed(run);
+    }
+    // gather nearby node if useful
+    if(policy.gather!==false&&p.gatherCd<=0){
+      const node=nearestNode(run);
+      if(node){
+        const useful=node.type==='oxy'?p.oxy<st.maxOxy-18:
+          (run.inv[NODE_TYPES[node.type].inv]||0)<st.carry;
+        if(useful&&Math.abs(node.x-p.x)<2.4&&Math.abs(node.y-p.y)<2){
+          gather(run,node);p.gatherCd=policy.gatherDelay||0.7;
+          input.right=false;
+        }
+      }
+    }
+    const ruin=nearestRuin(run);
+    if(ruin&&policy.gather!==false)openRuin(run,ruin);
+    const camp=nearestCamp(run);
+    if(camp&&policy.craft!==false&&!camp._simDone){
+      camp._simDone=true;
+      if(planet.temp<2)doCraft(run,camp,'fire');
+      if(planet.storm>50||planet.toxicity>55)doCraft(run,camp,'shelter');
+      if(planet.oxygen<13)doCraft(run,camp,'filter');
+    }
+    // jump decisions
+    if(p.grounded){
+      const aheadX=p.x+2.2;
+      const aheadSurf=surfaceAt(run.map,aheadX,p.y+3);
+      const gapAhead=groundAt(run.map,p.x+1.6)==null&&surfaceAt(run.map,p.x+1.6,p.y+.6)==null;
+      const wallAhead=aheadSurf!=null&&aheadSurf>p.y+1.45;
+      const hazardAhead=run.map.hazards.some(hz=>hz.type!=='rockfall'&&p.x+1.8>=hz.x&&p.x<hz.x);
+      const nodeAbove=policy.gather!==false&&run.map.nodes.some(n=>!n.taken&&n.upper&&Math.abs(n.x-p.x)<3&&n.y>p.y+2);
+      if(gapAhead||wallAhead||hazardAhead||nodeAbove){input.jump=true;input.jumpPressed=true}
+    }else if(policy.gather!==false&&derivedStats(run).doubleJump&&p.jumps===1&&p.vy<1){
+      const aheadSurf=surfaceAt(run.map,p.x+4,p.y+3);
+      if(aheadSurf==null||aheadSurf>p.y+1.6){input.jump=true;input.jumpPressed=true}
+    }
+    update(run,dt,input);
+    t+=dt;
+    if(Math.abs(p.x-lastX)<.01&&p.grounded){stuckT+=dt;
+      if(stuckT>2.5){ // nudge like a player retrying
+        p.x+=3;p.y=(surfaceAt(run.map,p.x,p.y+4)??p.y);stuckT=0;
+      }
+    }else stuckT=0;
+    lastX=p.x;
   }
-  return {cleared:!!(run.ended&&run.ended.type==='return'),days:run.totalDays,
-    hp:Math.round(run.player.hp),score:scoreOf(run).total,run};
+  return {clear:!!(run.ended&&run.ended.type==='clear'),dist:Math.round(run.stats.maxDist),
+    goal:run.planet.goal,time:Math.round(t),hp:Math.round(run.player.hp),level:run.level,
+    cause:run.ended?run.ended.cause:'timeout',planet:run.planet.typeName};
 }
 
-/* ---------- UI ---------- */
-let G={run:null,best:null,screen:'title',modal:null,oldRunDiscarded:false,tab:'action'};
-function save(){
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify({run:G.run,best:G.best}));}catch(e){}
-}
-function load(){
+/* ---------- browser UI ---------- */
+if(typeof document!=='undefined'){
+const app=document.getElementById('app');
+let save={best:0,run:null,oldNotice:false};
+let screen='title'; // title | kit | game
+let modal=null; // popup | planet | level | equip | craft | build | pause | clear | over
+let input={left:false,right:false,jump:false,jumpPressed:false,sprint:false};
+let rafId=null,lastTs=0,saveTimer=0,camX=0,camY=0;
+let pendingKit=null;
+
+function loadSave(){
   try{
     const raw=localStorage.getItem(SAVE_KEY);
-    if(raw){const d=JSON.parse(raw); if(d&&typeof d==='object'){G.best=d.best||null;
-      if(d.run&&d.run.v===4&&d.run.player&&d.run.planet)G.run=d.run;}}
-    if(!G.best||!G.run){
-      for(const key of OLD_KEYS){
-        const old=localStorage.getItem(key);
-        if(!old)continue;
-        try{const d=JSON.parse(old); if(d){if(!G.best&&d.best)G.best=d.best;
-          if(d.run&&!G.run)G.oldRunDiscarded=true;}}catch(e){}
+    if(raw){const data=JSON.parse(raw);
+      if(data&&typeof data==='object'){save.best=data.best||0;save.run=data.run||null;save.oldNotice=!!data.oldNotice}}
+  }catch(e){save={best:0,run:null,oldNotice:false}}
+  // inherit best from old versions, discard old runs
+  let oldBest=0,hadOld=false;
+  for(const key of OLD_KEYS){
+    try{const raw=localStorage.getItem(key);if(!raw)continue;hadOld=true;
+      const data=JSON.parse(raw);if(data&&data.best)oldBest=Math.max(oldBest,data.best);
+    }catch(e){hadOld=true}
+  }
+  if(oldBest>save.best)save.best=oldBest;
+  if(hadOld&&!save.oldNotice)save.oldNotice=true;
+  if(save.run&&(!save.run.planet||!save.run.map||!save.run.player))save.run=null;
+}
+function persist(){
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify({best:save.best,run:save.run,oldNotice:save.oldNotice}))}catch(e){}
+}
+function run(){return save.run}
+function fmtTime(sec){const m=Math.floor(sec/60),s=Math.floor(sec%60);return m+':'+String(s).padStart(2,'0')}
+
+function renderTitle(){
+  screen='title';modal=null;stopLoop();
+  const r=run();
+  app.innerHTML=
+  '<div class="title-wrap">'+
+    '<h1 class="game-title">RETURN WINDOW</h1>'+
+    '<p class="title-sub">一人で信号塔まで生き延びろ</p>'+
+    (save.best?'<div class="title-best">BEST '+save.best.toLocaleString()+'</div>':'')+
+    (save.oldNotice&&!r?'<div class="notice">旧バージョンの進行中データは仕様変更のため破棄されました。自己ベストは保持されています。</div>':'')+
+    '<div class="title-actions">'+
+      (r&&!r.ended?'<button class="btn primary" id="btnContinue">続きから（'+esc(r.planet.name)+' / '+Math.round(clamp(r.player.x,0,r.planet.goal))+'m）</button>':'')+
+      '<button class="btn '+(r&&!r.ended?'':'primary')+'" id="btnNew">新規開始</button>'+
+    '</div>'+
+  '</div>';
+  const bc=document.getElementById('btnContinue');
+  if(bc)bc.onclick=()=>{screen='game';renderGame();startLoop();
+    if(!r.popupSeen)openModal('popup');
+    else if(r.pendingChoice)openModal(r.pendingChoice.type==='level'?'level':'equip')};
+  document.getElementById('btnNew').onclick=renderKit;
+}
+function renderKit(){
+  screen='kit';stopLoop();
+  app.innerHTML='<h2 class="screen-head">キット選択</h2><p class="screen-sub">持ち出せる装備は1つだけ</p>'+
+    '<div class="kit-grid">'+KITS.map(k=>
+      '<button class="kit-card frame" data-kit="'+k.id+'">'+
+      '<span class="kit-name">'+k.name+'</span>'+
+      '<span class="kit-desc">'+k.desc+'</span>'+
+      '<span class="kit-stats">'+k.stats+'</span></button>').join('')+'</div>';
+  app.querySelectorAll('[data-kit]').forEach(b=>b.onclick=()=>{
+    pendingKit=b.dataset.kit;
+    save.run=newRun(null,pendingKit);save.oldNotice=false;persist();
+    screen='game';renderGame();startLoop();openModal('popup');
+  });
+}
+
+function barHTML(id,label){
+  return '<div class="bar-box frame" id="bar-'+id+'"><div class="bar-label"><span>'+label+'</span><b id="barv-'+id+'">-</b></div>'+
+    '<div class="bar-track"><div class="bar-fill '+id+'" id="barf-'+id+'"></div></div></div>';
+}
+function renderGame(){
+  const r=run();if(!r){renderTitle();return}
+  app.innerHTML=
+  '<div class="game-wrap">'+
+    '<div class="hud frame">'+
+      '<span class="planet-name">'+esc(r.planet.name)+'</span>'+
+      '<span class="dist" id="hudDist">0m / '+r.planet.goal+'m</span>'+
+      '<span class="dist" id="hudLevel">Lv'+r.level+'</span>'+
+      '<span class="dist" id="hudTime">0:00</span>'+
+      '<span class="spacer"></span>'+
+      '<button class="btn small" id="btnPlanet">惑星情報</button>'+
+      '<button class="btn small" id="btnBuild">ビルド</button>'+
+      '<button class="btn small" id="btnPause">一時停止</button>'+
+    '</div>'+
+    '<div class="bars">'+barHTML('hp','体力')+barHTML('oxy','酸素')+barHTML('food','満腹')+barHTML('water','水分')+barHTML('temp','体温')+'</div>'+
+    '<div class="progress"><div class="progress-fill" id="progFill"></div><span id="progText"></span></div>'+
+    '<div class="stage"><canvas id="gameCanvas"></canvas>'+
+      '<div class="weather-tag" id="weatherTag" style="display:none"></div>'+
+      '<div class="prompt" id="prompt" style="display:none"></div>'+
+      '<div class="log" id="logBox"><div class="log-head">LOG</div><div id="logLines"></div></div>'+
+    '</div>'+
+    '<div class="inv-row" id="invRow"></div>'+
+    '<div class="controls">'+
+      '<div class="ctrl-group">'+
+        '<button class="ctrl-btn" data-ctl="left">◀</button>'+
+        '<button class="ctrl-btn" data-ctl="right">▶</button>'+
+      '</div>'+
+      '<div class="ctrl-group">'+
+        '<button class="ctrl-btn wide" data-ctl="action">採集</button>'+
+        '<button class="ctrl-btn wide" data-ctl="jump">ジャンプ</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="keys-hint">左右キー/AD 移動 ・ Space ジャンプ ・ Shift ダッシュ ・ E 採集/調べる ・ 1 食べる ・ 2 飲む ・ 3 医薬品 ・ B ビルド</div>'+
+  '</div><div id="modalRoot"></div>';
+  document.getElementById('btnPlanet').onclick=()=>openModal('planet');
+  document.getElementById('btnBuild').onclick=()=>openModal('build');
+  document.getElementById('btnPause').onclick=()=>openModal('pause');
+  bindControls();
+  resizeCanvas();
+  updateHUD(true);
+}
+function bindControls(){
+  app.querySelectorAll('[data-ctl]').forEach(btn=>{
+    const ctl=btn.dataset.ctl;
+    const on=e=>{e.preventDefault();btn.classList.add('on');
+      if(ctl==='left')input.left=true;
+      else if(ctl==='right')input.right=true;
+      else if(ctl==='jump'){if(!input.jump)input.jumpPressed=true;input.jump=true}
+      else if(ctl==='action')doAction();
+    };
+    const off=e=>{e.preventDefault();btn.classList.remove('on');
+      if(ctl==='left')input.left=false;
+      else if(ctl==='right')input.right=false;
+      else if(ctl==='jump')input.jump=false;
+    };
+    btn.addEventListener('pointerdown',on);
+    btn.addEventListener('pointerup',off);
+    btn.addEventListener('pointerleave',off);
+    btn.addEventListener('pointercancel',off);
+    btn.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+document.addEventListener('keydown',e=>{
+  if(screen!=='game')return;
+  const k=e.key.toLowerCase();
+  if(['arrowleft','arrowright','arrowup',' '].includes(k))e.preventDefault();
+  if(k==='arrowleft'||k==='a')input.left=true;
+  else if(k==='arrowright'||k==='d')input.right=true;
+  else if(k===' '||k==='arrowup'||k==='w'){if(!input.jump)input.jumpPressed=true;input.jump=true}
+  else if(k==='shift')input.sprint=true;
+  else if(e.repeat)return;
+  else if(k==='e')doAction();
+  else if(k==='1'){if(run()&&eat(run()))updateHUD(true)}
+  else if(k==='2'){if(run()&&drink(run()))updateHUD(true)}
+  else if(k==='3'){if(run()&&useMed(run()))updateHUD(true)}
+  else if(k==='b')openModal(modal==='build'?null:'build');
+  else if(k==='escape')openModal(modal?null:'pause');
+});
+document.addEventListener('keyup',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='arrowleft'||k==='a')input.left=false;
+  else if(k==='arrowright'||k==='d')input.right=false;
+  else if(k===' '||k==='arrowup'||k==='w')input.jump=false;
+  else if(k==='shift')input.sprint=false;
+});
+function doAction(){
+  const r=run();if(!r||modal||r.ended||r.pendingChoice)return;
+  const ruin=nearestRuin(r);
+  if(ruin){openRuin(r,ruin);persist();updateHUD(true);
+    if(r.pendingChoice)openModal('equip');return}
+  const camp=nearestCamp(r);
+  const node=nearestNode(r);
+  if(node&&(!camp||Math.abs(node.x-r.player.x)<2.4)){
+    if(r.player.gatherCd<=0){gather(r,node);r.player.gatherCd=.45;persist();updateHUD(true);
+      if(r.pendingChoice)openModal('level')}
+    return;
+  }
+  if(camp)openModal('craft');
+}
+function promptText(r){
+  if(modal||r.ended)return '';
+  if(nearestRuin(r))return '遺跡を調べる（E / 採集）';
+  const node=nearestNode(r);
+  if(node&&Math.abs(node.x-r.player.x)<2.6)return NODE_TYPES[node.type].name+'を採集（E / 採集）';
+  if(nearestCamp(r))return 'キャンプで製作（E / 採集）';
+  return '';
+}
+function updateHUD(force){
+  const r=run();if(!r||screen!=='game')return;
+  const p=r.player,st=derivedStats(r);
+  const setBar=(id,val,max,low)=>{
+    const f=document.getElementById('barf-'+id),v=document.getElementById('barv-'+id),box=document.getElementById('bar-'+id);
+    if(!f)return;
+    f.style.transform='scaleX('+clamp(val/max,0,1)+')';
+    v.textContent=Math.round(val);
+    box.classList.toggle('low',!!low);
+  };
+  setBar('hp',p.hp,st.maxHp,p.hp<30);
+  setBar('oxy',p.oxy,st.maxOxy,p.oxy<25);
+  setBar('food',p.hunger,100,p.hunger<25);
+  setBar('water',p.thirst,100,p.thirst<25);
+  setBar('temp',p.temp,100,p.temp<22||p.temp>78);
+  const dist=Math.round(clamp(p.x,0,r.planet.goal));
+  const hd=document.getElementById('hudDist');if(hd)hd.textContent=dist+'m / '+r.planet.goal+'m';
+  const hl=document.getElementById('hudLevel');if(hl)hl.textContent='Lv'+r.level+' XP'+r.xp;
+  const ht=document.getElementById('hudTime');if(ht)ht.textContent=fmtTime(r.elapsed);
+  const pf=document.getElementById('progFill');if(pf)pf.style.width=(dist/r.planet.goal*100)+'%';
+  const pt=document.getElementById('progText');if(pt)pt.textContent='信号塔まであと'+(r.planet.goal-dist)+'m';
+  const wt=document.getElementById('weatherTag');
+  if(wt){
+    if(r.weather.type!=='clear'){wt.style.display='';wt.textContent=WEATHER_NAMES[r.weather.type]+' '+Math.ceil(r.weather.timer)+'s'}
+    else if(r.weather.warned&&r.weather.pending){wt.style.display='';wt.textContent=WEATHER_NAMES[r.weather.pending]+'接近中'}
+    else wt.style.display='none';
+  }
+  const pr=document.getElementById('prompt');
+  if(pr){const t=promptText(r);pr.style.display=t?'':'none';pr.textContent=t}
+  const inv=document.getElementById('invRow');
+  if(inv){
+    const chip=(key,label,btn,fn)=>'<span class="inv-chip">'+label+' <b>'+(r.inv[key]||0)+'</b>'+
+      (btn?'<button data-inv="'+fn+'">'+btn+'</button>':'')+'</span>';
+    inv.innerHTML=
+      chip('food','食料','食べる','eat')+chip('ration','保存食',null)+
+      chip('water','水','飲む','drink')+chip('med','医薬品','使う','med')+
+      chip('metal','金属',null)+chip('elec','電子部品',null)+chip('part','信号部品',null)+
+      '<span class="inv-chip">上限 <b>'+st.carry+'</b></span>';
+    inv.querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>{
+      const fn=b.dataset.inv;
+      if(fn==='eat')eat(r);else if(fn==='drink')drink(r);else if(fn==='med')useMed(r);
+      persist();updateHUD(true);
+    });
+  }
+  const ll=document.getElementById('logLines');
+  if(ll)ll.innerHTML=r.log.slice(-4).map(l=>'<div class="'+l.kind+'">['+fmtTime(l.t)+'] '+esc(l.text)+'</div>').join('');
+}
+
+/* ---------- canvas rendering ---------- */
+let canvas=null,ctx=null,canvasCssW=960,canvasDpr=1;
+function resizeCanvas(){
+  canvas=document.getElementById('gameCanvas');if(!canvas)return;
+  ctx=canvas.getContext('2d');
+  const rect=canvas.getBoundingClientRect();
+  canvasCssW=rect.width;canvasDpr=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=Math.max(320,Math.round(rect.width*canvasDpr));
+  canvas.height=Math.max(240,Math.round(rect.height*canvasDpr));
+}
+window.addEventListener('resize',()=>{if(screen==='game')resizeCanvas()});
+function drawScene(){
+  const r=run();if(!r||!canvas||!ctx)return;
+  const W=canvas.width,H=canvas.height;
+  const pal=r.planet.pal,p=r.player,map=r.map;
+  const scale=clamp(canvasCssW/38,8,24)*canvasDpr; // px per meter
+  const viewW=W/scale;
+  const targetCamX=clamp(p.x-viewW*.38,-40,r.planet.goal+60-viewW);
+  camX+=(targetCamX-camX)*.12;
+  const targetCamY=p.y;
+  camY+=(targetCamY-camY)*.08;
+  const groundScreenY=H*.72;
+  const X=wx=>(wx-camX)*scale;
+  const Y=wy=>groundScreenY-(wy-camY)*scale;
+  // sky
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,pal.sky1);grad.addColorStop(.65,pal.sky2);grad.addColorStop(1,pal.far);
+  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+  // stars
+  ctx.fillStyle='#cfeaff';
+  for(let i=0;i<90;i++){
+    const sx=((hash2(i,7)*1600-camX*scale*.05)%W+W)%W;
+    const sy=hash2(i,13)*H*.55;
+    const s=hash2(i,29)>.85?3:2;
+    ctx.globalAlpha=.35+hash2(i,41)*.65;
+    ctx.fillRect(sx,sy,s,s);
+  }
+  ctx.globalAlpha=1;
+  // big planet in sky
+  const px=W*.78-(camX*scale*.02)%(W*.3),py=H*.2,pr=Math.min(W,H)*.13;
+  ctx.fillStyle=pal.planet;ctx.beginPath();ctx.arc(px,py,pr,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=pal.planet2;
+  for(let i=0;i<5;i++){
+    const a=hash2(i,r.planet.seed)*Math.PI*2,d=hash2(i,r.planet.seed+3)*pr*.65;
+    ctx.beginPath();ctx.arc(px+Math.cos(a)*d,py+Math.sin(a)*d,pr*(.12+hash2(i,5)*.16),0,Math.PI*2);ctx.fill();
+  }
+  ctx.strokeStyle='rgba(255,255,255,.25)';ctx.lineWidth=3;
+  ctx.beginPath();ctx.ellipse(px,py,pr*1.55,pr*.34,-.25,0,Math.PI*2);ctx.stroke();
+  // mountain layers
+  const layer=(par,color,base,amp,seed)=>{
+    ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,H);
+    for(let sx=0;sx<=W;sx+=14){
+      const wx=(sx+camX*scale*par)/scale;
+      const hgt=base+Math.sin(wx*.021+seed)*amp+Math.sin(wx*.007+seed*2)*amp*.8+Math.abs(Math.sin(wx*.11+seed*3))*amp*.55;
+      ctx.lineTo(sx,H-hgt*scale);
+    }
+    ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+  };
+  ctx.globalAlpha=.7;layer(.25,pal.mid,10.5,3,3);ctx.globalAlpha=1;
+  ctx.globalAlpha=.55;layer(.5,pal.ground,6.8,2,9);ctx.globalAlpha=1;
+  // terrain
+  for(const seg of map.segments){
+    const sx=X(seg.x);if(sx+seg.w*scale<0||sx>W)continue;
+    if(seg.gap){
+      const gw=(seg.gapW||seg.w)*scale,gx=sx+(seg.w*scale-gw)/2;
+      ctx.fillStyle=pal.ground2;ctx.fillRect(sx,Y(seg.h),seg.w*scale+1,H-Y(seg.h));
+      ctx.fillStyle=pal.ground;ctx.fillRect(sx,Y(seg.h),seg.w*scale+1,Math.max(5,scale*.42));
+      ctx.fillStyle='rgba(0,0,0,.55)';
+      ctx.fillRect(gx,Y(seg.h),gw,H-Y(seg.h));
+      continue;
+    }
+    const sy=Y(seg.h);
+    ctx.fillStyle=pal.ground2;ctx.fillRect(sx,sy,seg.w*scale+1,H-sy);
+    ctx.fillStyle=pal.ground;ctx.fillRect(sx,sy,seg.w*scale+1,Math.max(5,scale*.42));
+    ctx.fillStyle=pal.accent;ctx.globalAlpha=.5;
+    ctx.fillRect(sx,sy,seg.w*scale+1,2);ctx.globalAlpha=1;
+    // pixel texture
+    ctx.fillStyle='rgba(0,0,0,.22)';
+    for(let i=0;i<4;i++){
+      const tx=sx+hash2(seg.x,i)*seg.w*scale,ty=sy+8+hash2(seg.x,i+9)*(H-sy-14);
+      if(ty<H-4)ctx.fillRect(tx,ty,5,4);
+    }
+    // decor
+    if(hash2(seg.x,77)<.5)drawDecor(sx+seg.w*scale*hash2(seg.x,78),sy,scale,r.planet.decor,pal,seg.x);
+  }
+  // hazards
+  for(const hz of map.hazards){
+    const sx=X(hz.x);if(sx+hz.w*scale<0||sx>W)continue;
+    const gy=groundAt(map,hz.x+hz.w/2);if(gy==null)continue;
+    const sy=Y(gy);
+    if(hz.type==='pool'){
+      ctx.fillStyle=r.planet.type==='volcano'?'#ff5a2a':r.planet.type==='ice'?'#8fe8ff':'#7de85a';
+      ctx.globalAlpha=.85;ctx.fillRect(sx,sy-3,hz.w*scale,6);ctx.globalAlpha=1;
+      ctx.fillStyle='rgba(255,255,255,.5)';
+      for(let i=0;i<4;i++)ctx.fillRect(sx+((r.elapsed*22+i*hz.w*scale/4)%(hz.w*scale)),sy-3,7,2);
+    }else if(hz.type==='thorn'){
+      ctx.strokeStyle='#2a4a2a';ctx.lineWidth=3;
+      for(let i=0;i<hz.w;i+=1.4){
+        const tx=sx+i*scale;
+        ctx.beginPath();ctx.moveTo(tx,sy);ctx.lineTo(tx+scale*.3,sy-scale*1.1);ctx.lineTo(tx+scale*.6,sy);ctx.stroke();
+      }
+      ctx.fillStyle='#ff5a6e';
+      for(let i=0;i<hz.w;i+=2.8)ctx.fillRect(sx+i*scale+3,sy-scale*1.15,4,4);
+    }else if(hz.type==='vent'){
+      ctx.fillStyle='rgba(168,232,90,.35)';
+      for(let i=0;i<5;i++){
+        const vx=sx+hz.w*scale*(i/5)+Math.sin(r.elapsed*2+i)*4;
+        const vh=(Math.sin(r.elapsed*1.6+i*1.7)*.5+.5)*scale*2.6+scale;
+        ctx.fillRect(vx,sy-vh,7,vh);
+      }
+    }else if(hz.type==='rockfall'){
+      ctx.fillStyle='#8a93a8';
+      for(let i=0;i<3;i++){
+        const cycle=(r.elapsed*1.4+hash2(hz.seed,i)*3)%3;
+        const rx=sx+hash2(hz.seed,i+4)*hz.w*scale;
+        const ry=sy-scale*9+cycle/3*scale*9;
+        if(cycle<2.7)ctx.fillRect(rx,ry,7,7);
       }
     }
-  }catch(e){G.run=null;}
-  if(G.run&&G.run.ended)G.screen='game';
-}
-function updateBest(){
-  if(!G.run)return;
-  const s=scoreOf(G.run);
-  const rec={score:s.total,days:G.run.totalDays,planets:G.run.stage,alive:s.alive};
-  if(!G.best||rec.score>G.best.score)G.best=rec;
-}
-function bar(label,val,max,cls){
-  const pct=clamp(Math.round(val/max*100),0,100);
-  return '<div class="stat"><div class="lab"><span>'+label+'</span><b>'+Math.round(val)+'</b></div><div class="bar '+cls+(pct<=28?' low':'')+'"><i style="width:'+pct+'%"></i></div></div>';
-}
-function playerState(pl){
-  const bits=[];
-  if(pl.hp<=0)bits.push('死亡');
-  if(pl.sick>0)bits.push('病気'+pl.sick);
-  if(pl.injury>0)bits.push('怪我'+pl.injury);
-  if(pl.satiety<=15)bits.push('飢餓');
-  if(pl.thirst<=15)bits.push('脱水');
-  if(pl.fatigue>=85)bits.push('疲労限界');
-  if(!bits.length)bits.push('安定');
-  return '<span class="crew-state'+(bits[0]!=='安定'?' bad':'')+'">'+bits.join('・')+'</span>';
-}
-function playerCard(run){
-  const pl=run.player;
-  const eq=['suit','tool','drone'].map(slot=>{
-    const id=run.equipped[slot];
-    return '<span class="facility-chip'+(id?' on':'')+'">'+SLOT_NAME[slot]+': '+(id?EQ_NAME[id]:'なし')+'</span>';
-  }).join('');
-  return '<div class="crew-card"><div class="crew-head">'
-    +'<div class="avatar"><canvas class="pixel" data-avatar="'+pl.seed+'" width="24" height="24"></canvas></div>'
-    +'<div><div class="crew-name">主人公</div><div class="crew-sub">唯一の生存者</div></div>'
-    +playerState(pl)+'</div>'
-    +'<div class="stat-grid">'
-    +bar('体力',pl.hp,pl.maxHp,'hp')+bar('満腹',pl.satiety,100,'food')+bar('水分',pl.thirst,100,'water')
-    +bar('疲労',pl.fatigue,100,'fatigue')
-    +'<div class="stat"><div class="lab"><span>病気/怪我</span><b>'+pl.sick+'/'+pl.injury+'</b></div><div class="bar '+(pl.sick+pl.injury>=3?'low':'')+'"><i style="width:'+clamp((pl.sick+pl.injury)/6*100,0,100)+'%"></i></div></div>'
-    +'<div class="stat"><div class="lab"><span>AP</span><b>'+run.ap+'</b></div><div class="bar"><i style="width:'+(run.ap/3*100)+'%"></i></div></div>'
-    +'</div><div class="facility-row">'+eq+'</div></div>';
-}
-function resRow(run){
-  return '<div class="res-row">'+RESOURCES.map(r=>{
-    const v=run.res[r.id]||0;
-    const low=(r.id==='food'||r.id==='water')&&v<1;
-    return '<span class="res'+(low?' low':'')+'"><i style="background:'+r.color+'"></i>'+r.name+' '+v+'</span>';
-  }).join('')
-  +'<span class="res'+(run.ship.hull<35?' low':'')+'"><i style="background:#c9d6e8"></i>船体 '+Math.round(run.ship.hull)+'</span>'
-  +'<span class="res'+(run.ship.power<20?' low':'')+'"><i style="background:#ffe28a"></i>電力 '+Math.round(run.ship.power)+'</span>'
-  +'<span class="res"><i style="background:#ffb347"></i>SP '+run.sp+'</span></div>';
-}
-function logHtml(run){
-  const lines=run.log.slice(-60).map(l=>
-    '<div class="log-line '+l.kind+'"><span class="time">[DAY '+l.day+']</span> '+esc(l.text)+'</div>').join('');
-  return '<div class="console-log"><div class="log-head">LOG</div>'
-    +'<div class="log-body" id="logBody">'+lines+'</div></div>';
-}
-function shelterHtml(run){
-  const chips=FACILITIES.filter(f=>run.facilities[f.id]||(run.buildProject&&run.buildProject.id===f.id)).map(f=>{
-    const on=run.facilities[f.id];
-    const building=run.buildProject&&run.buildProject.id===f.id;
-    return '<span class="facility-chip'+(on?' on':' building')+'">'+f.name+(on?' ●':' '+run.buildProject.progress+'/'+run.buildProject.work)+'</span>';
-  }).join('');
-  return '<div class="frame panel"><div class="shelter-box"><canvas class="pixel" id="shelterCanvas" width="320" height="164"></canvas>'
-    +'<div class="shelter-tag">SHELTER — 不時着船（施設 '+facilityCount(run)+'/'+FACILITY_SLOTS+'）</div></div>'
-    +(chips?'<div class="facility-row">'+chips+'</div>':'')+'</div>';
-}
-function rationHtml(run){
-  const lvlBtn=(kind,level,label)=>{
-    const res=kind;
-    const disabled=(level==='full'&&run.res[res]<1)||(level==='half'&&run.res[res]<0.5);
-    return '<button class="toggle'+(run.ration[kind]===level?' on':'')+'" data-act="ration" data-kind="'+kind+'" data-level="'+level+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
-  };
-  return '<h3>今夜の配給</h3><div class="meta">通常は食料・水を1つずつ消費。半分だと翌日のAPが2になる（少食適応で無効）。</div>'
-    +'<div class="toggle-row"><span class="meta" style="align-self:center">食料</span>'
-    +lvlBtn('food','full','通常 1')+lvlBtn('food','half','半分 0.5')+lvlBtn('food','none','なし')+'</div>'
-    +'<div class="toggle-row"><span class="meta" style="align-self:center">水</span>'
-    +lvlBtn('water','full','通常 1')+lvlBtn('water','half','半分 0.5')+lvlBtn('water','none','なし')+'</div>';
-}
-function signalHtml(run){
-  const stages=SIGNAL_STAGES.map((s,i)=>{
-    const state=i<run.signal.stage?'done':i===run.signal.stage?'current':'';
-    const prog=i===run.signal.stage&&run.signal.paid?' '+run.signal.progress+'/'+s.work:'';
-    return '<div class="signal-stage '+state+'"><span class="t">'+(i+1)+'. '+s.name+prog+'</span><span class="d">'+s.desc+' ／ 材料 '+costText(i===run.signal.stage?signalCost(run):s.cost)+'</span></div>';
-  }).join('');
-  const stage=SIGNAL_STAGES[run.signal.stage];
-  return '<h3>帰還信号（'+run.signal.stage+'/3）</h3><div class="signal-list">'+stages+'</div>'
-    +(stage?'<button class="btn primary wide" style="margin-top:8px" data-act="signal" '+(run.ap<1||(!run.signal.paid&&!canPay(run,signalCost(run)))?'disabled':'')+'>信号修理 AP1'+(run.signal.paid?'':'（材料 '+costText(signalCost(run))+'）')+'</button>'
-      :'<div class="ok-box">信号修理完了。救助が早まっている。</div>');
-}
-function crisisHtml(run){
-  if(!run.crises.length)return '';
-  const info=infoLevel(run);
-  const rows=run.crises.map(c=>{
-    const when=c.done?'終了':c.day===run.day?'今夜':c.day+'日目';
-    return '<span class="facility-chip'+(c.done?'':c.day===run.day?' building':' on')+'">'+when+': '+c.name+(info>=1&&!c.done?'（対策: '+c.counter+'）':'')+'</span>';
-  }).join('');
-  return '<h3>危機予報</h3><div class="facility-row">'+rows+'</div>';
-}
-function dayPanel(run){
-  const p=run.planet;
-  const tabs=[['action','行動'],['expedition','遠征'],['build','施設'],['craft','製作・装備']];
-  const tabHtml='<div class="tab-row">'+tabs.map(([id,name])=>
-    '<button class="tab'+(G.tab===id?' sel':'')+'" data-act="tab" data-id="'+id+'">'+name+'</button>').join('')+'</div>';
-  const apPips='<span class="ap-pips">'+[0,1,2].map(i=>'<i class="'+(i<run.ap?'on':'')+'"></i>').join('')+'</span>';
-  let body='';
-  if(G.tab==='action'){
-    const acts=[
-      ['rest','休息','体力・疲労回復'],
-      ['treat','治療','医薬品があれば病気・怪我を治す'],
-      ['repair','船体修理','船体を回復'],
-      ['research','研究','3回でSP+1（1惑星2回まで）'],
-    ];
-    body='<div class="choice-grid">'+acts.map(([id,name,desc])=>
-      '<button class="choice" data-act="simple" data-id="'+id+'" '+(run.ap<1?'disabled':'')+'><span class="t">'+name+' AP1</span><span class="d">'+desc+'</span></button>').join('')+'</div>'
-      +signalHtml(run)+rationHtml(run);
-  }else if(G.tab==='expedition'){
-    const info=infoLevel(run);
-    const dests=run.locations.map(l=>{
-      const cost=expeditionCost(l);
-      const main=Object.entries(l.yield).sort((a,b)=>b[1]-a[1])[0];
-      const yieldText=info>=2
-        ?Object.entries(l.yield).map(([k,v])=>RES_NAME[k]+v).join('・')+' ／ 遭遇率'+encounterChance(run,l)+'%'
-        :'主な収穫: '+RES_NAME[main[0]];
-      return '<button class="dest" data-act="expedition" data-id="'+l.id+'" '+(run.ap<cost?'disabled':'')+'>'
-        +'<span><span class="t">'+l.name+'</span><br><span class="d">'+l.desc+' ／ '+yieldText+(l.stock<=0?' ／ 枯渇気味':' ／ 在庫'+l.stock)+'</span></span>'
-        +'<span class="right"><span class="danger-dots">'+'●'.repeat(l.danger)+'</span><br>距離'+l.distance+' AP'+cost+'</span></button>';
-    }).join('');
-    body='<div class="meta">持ち帰り上限 <b>'+carryCap(run)+'</b>。発見した物資から選んで持ち帰る。'+(info<2?'解析装備や信号解析で詳細が見える。':'')+'</div>'
-      +'<div class="map-mini"><canvas class="pixel" data-map="1" width="320" height="140"></canvas>'
-      +run.locations.map(l=>'<span class="map-node'+(l.stock<=0?' depleted':'')+'" style="left:'+l.x+'%;top:'+l.y+'%"></span>').join('')
-      +'<span class="map-node home" style="left:50%;top:50%"></span></div>'
-      +'<div class="dest-list">'+dests+'</div>';
-  }else if(G.tab==='build'){
-    const opts=FACILITIES.map(f=>{
-      const built=run.facilities[f.id];
-      const building=run.buildProject&&run.buildProject.id===f.id;
-      const cost=facilityCost(run,f);
-      const disabled=built||run.ap<1||(run.buildProject&&!building)
-        ||(!building&&facilityCount(run)>=FACILITY_SLOTS)||(!building&&!canPay(run,cost));
-      return '<button class="dest'+(built?' sel':'')+'" data-act="build" data-id="'+f.id+'" '+(disabled?'disabled':'')+'>'
-        +'<span><span class="t">'+f.name+(built?' ✓':building?' 建設中 '+run.buildProject.progress+'/'+run.buildProject.work:'')+'</span><br><span class="d">'+f.desc+'</span></span>'
-        +'<span class="right">'+costText(cost)+'<br>作業'+f.work+' AP</span></button>';
-    }).join('');
-    body='<div class="meta">設置枠 <b>'+facilityCount(run)+'/'+FACILITY_SLOTS+'</b>。惑星の弱点に合わせて選ぶ。建設は1APごとに進む。</div>'
-      +'<div class="dest-list">'+opts+'</div>';
-  }else if(G.tab==='craft'){
-    const crafts=EQUIPMENT.map(eq=>{
-      const owned=run.equipment.includes(eq.id);
-      const equipped=run.equipped[eq.slot]===eq.id;
-      if(owned){
-        return '<button class="dest'+(equipped?' sel':'')+'" data-act="equip" data-id="'+eq.id+'">'
-          +'<span><span class="t">'+eq.name+(equipped?' 装備中':'')+'</span><br><span class="d">'+SLOT_NAME[eq.slot]+' ／ '+eq.desc+'</span></span>'
-          +'<span class="right">'+(equipped?'外す':'装備')+'</span></button>';
+  }
+  // platforms
+  for(const pl of map.platforms){
+    const sx=X(pl.x);if(sx+pl.w*scale<0||sx>W)continue;
+    const sy=Y(pl.y);
+    ctx.fillStyle=pal.ground2;ctx.fillRect(sx,sy,pl.w*scale,Math.max(6,scale*.5));
+    ctx.fillStyle=pal.accent;ctx.globalAlpha=.75;ctx.fillRect(sx,sy,pl.w*scale,3);ctx.globalAlpha=1;
+    ctx.fillStyle='rgba(0,0,0,.3)';
+    ctx.fillRect(sx+4,sy+Math.max(6,scale*.5),5,8);
+    ctx.fillRect(sx+pl.w*scale-9,sy+Math.max(6,scale*.5),5,8);
+  }
+  // camps / ruins / parts / nodes
+  for(const camp of map.camps){
+    const sx=X(camp.x);if(sx<-80||sx>W+80)continue;
+    const gy=groundAt(map,camp.x);if(gy==null)continue;const sy=Y(gy);
+    if(camp.shelter){
+      ctx.fillStyle='#2a4a6e';ctx.beginPath();
+      ctx.moveTo(sx-scale*2.4,sy);ctx.lineTo(sx,sy-scale*2.6);ctx.lineTo(sx+scale*2.4,sy);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#0a1424';ctx.fillRect(sx-scale*.55,sy-scale*1.5,scale*1.1,scale*1.5);
+    }
+    ctx.fillStyle='#5a4632';ctx.fillRect(sx-scale*1.5,sy-4,scale*3,4);
+    if(camp.fire){
+      const fl=Math.sin(r.elapsed*11)*3;
+      ctx.fillStyle='#ff7a45';ctx.beginPath();
+      ctx.moveTo(sx-8,sy-4);ctx.lineTo(sx,sy-scale*1.5-fl);ctx.lineTo(sx+8,sy-4);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#ffd23f';ctx.beginPath();
+      ctx.moveTo(sx-4,sy-4);ctx.lineTo(sx,sy-scale*.9-fl);ctx.lineTo(sx+4,sy-4);ctx.closePath();ctx.fill();
+      ctx.fillStyle='rgba(255,160,60,.14)';ctx.beginPath();ctx.arc(sx,sy-scale,scale*4.2,0,Math.PI*2);ctx.fill();
+    }
+    if(camp.filter){
+      ctx.fillStyle='#3fd8ff';ctx.fillRect(sx+scale*1.8,sy-scale*1.8,7,scale*1.8);
+      ctx.fillStyle='rgba(63,216,255,.3)';ctx.beginPath();ctx.arc(sx+scale*1.8+3,sy-scale*2.1,9+Math.sin(r.elapsed*3)*2,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle='#dff4ff';ctx.font='700 '+Math.max(10,scale*.62)+'px sans-serif';ctx.textAlign='center';
+    ctx.fillText('CAMP',sx,sy-scale*3.1);
+  }
+  for(const ruin of map.ruins){
+    const sx=X(ruin.x);if(sx<-90||sx>W+90)continue;
+    const gy=groundAt(map,ruin.x);if(gy==null)continue;const sy=Y(gy);
+    ctx.fillStyle=ruin.used?'#3a4258':'#5a6a8c';
+    ctx.fillRect(sx-scale*2.2,sy-scale*3.4,scale*.8,scale*3.4);
+    ctx.fillRect(sx+scale*1.4,sy-scale*2.6,scale*.8,scale*2.6);
+    ctx.fillRect(sx-scale*2.6,sy-scale*3.9,scale*5.2,scale*.6);
+    if(!ruin.used){
+      ctx.fillStyle='#c792ff';ctx.globalAlpha=.65+Math.sin(r.elapsed*4)*.3;
+      ctx.fillRect(sx-5,sy-scale*2.1,10,10);ctx.globalAlpha=1;
+    }
+  }
+  for(const part of map.parts){
+    if(part.taken)continue;
+    const sx=X(part.x);if(sx<-40||sx>W+40)continue;
+    const sy=Y(part.y)+Math.sin(r.elapsed*3+part.x)*4;
+    ctx.fillStyle='#ffe28a';ctx.fillRect(sx-7,sy-7,14,14);
+    ctx.fillStyle='#7d5a10';ctx.fillRect(sx-3,sy-3,6,6);
+  }
+  for(const node of map.nodes){
+    if(node.taken)continue;
+    const sx=X(node.x);if(sx<-50||sx>W+50)continue;
+    const sy=Y(node.y);
+    const bob=Math.sin(r.elapsed*2.6+node.id)*2;
+    const col=NODE_TYPES[node.type].color;
+    if(node.type==='food'){
+      ctx.strokeStyle='#2a7a4a';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx,sy-scale*1.2);ctx.stroke();
+      ctx.fillStyle=col;
+      ctx.beginPath();ctx.arc(sx-6,sy-scale*1.25+bob,6,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.arc(sx+6,sy-scale*1.05+bob,6,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.arc(sx,sy-scale*1.6+bob,6,0,Math.PI*2);ctx.fill();
+    }else if(node.type==='water'){
+      ctx.fillStyle=col;ctx.globalAlpha=.85;
+      ctx.beginPath();ctx.ellipse(sx,sy-3,scale*1.5,6,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle='#dff4ff';ctx.fillRect(sx-8,sy-5+bob*.4,16,2);
+    }else if(node.type==='oxy'){
+      ctx.fillStyle=col;
+      ctx.beginPath();ctx.moveTo(sx,sy-scale*2+bob);ctx.lineTo(sx+8,sy);ctx.lineTo(sx-8,sy);ctx.closePath();ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.65)';ctx.fillRect(sx-2,sy-scale*1.5+bob,4,scale);
+    }else if(node.type==='med'){
+      ctx.strokeStyle='#2a7a4a';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx,sy-scale);ctx.stroke();
+      ctx.fillStyle=col;ctx.fillRect(sx-3,sy-scale*1.5+bob,6,14);ctx.fillRect(sx-7,sy-scale*1.5+4+bob,14,6);
+    }else{
+      ctx.fillStyle='#4a5468';
+      ctx.beginPath();ctx.moveTo(sx-scale*1.1,sy);ctx.lineTo(sx-scale*.4,sy-scale*1.1);
+      ctx.lineTo(sx+scale*.7,sy-scale*.8);ctx.lineTo(sx+scale*1.1,sy);ctx.closePath();ctx.fill();
+      ctx.fillStyle=col;
+      ctx.fillRect(sx-6,sy-scale*.75+bob*.3,5,5);ctx.fillRect(sx+3,sy-scale*.5,5,5);
+    }
+  }
+  // crashed ship at start
+  if(camX<90){
+    const sx=X(-14),sy=Y(groundAt(map,-14)||0);
+    ctx.fillStyle='#8a93a8';
+    ctx.beginPath();ctx.moveTo(sx-scale*3,sy);ctx.lineTo(sx-scale*1,sy-scale*2.6);
+    ctx.lineTo(sx+scale*2.6,sy-scale*1.8);ctx.lineTo(sx+scale*3.4,sy);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#3fd8ff';ctx.fillRect(sx-scale*.2,sy-scale*2,scale*.9,scale*.7);
+    ctx.fillStyle='rgba(255,122,69,.8)';
+    ctx.beginPath();ctx.moveTo(sx+scale*2.4,sy-scale*1.6);
+    ctx.lineTo(sx+scale*3.1,sy-scale*2.6-Math.sin(r.elapsed*9)*4);
+    ctx.lineTo(sx+scale*3.6,sy-scale*1.4);ctx.closePath();ctx.fill();
+  }
+  // signal tower at goal
+  {
+    const sx=X(r.planet.goal+14);
+    if(sx>-160&&sx<W+160){
+      const gy=groundAt(map,r.planet.goal+14)??0,sy=Y(gy);
+      ctx.strokeStyle='#9fc6e8';ctx.lineWidth=4;
+      ctx.beginPath();ctx.moveTo(sx-scale*2,sy);ctx.lineTo(sx,sy-scale*11);ctx.lineTo(sx+scale*2,sy);ctx.stroke();
+      ctx.lineWidth=2;
+      for(let i=1;i<6;i++){
+        const yy=sy-scale*11*i/6,ww=scale*2*(1-i/7);
+        ctx.beginPath();ctx.moveTo(sx-ww,yy);ctx.lineTo(sx+ww,yy);ctx.stroke();
       }
-      const disabled=run.ap<1||!canPay(run,eq.cost);
-      return '<button class="dest" data-act="craft" data-id="'+eq.id+'" '+(disabled?'disabled':'')+'>'
-        +'<span><span class="t">'+eq.name+'</span><br><span class="d">'+SLOT_NAME[eq.slot]+' ／ '+eq.desc+'</span></span>'
-        +'<span class="right">'+costText(eq.cost)+'<br>製作 AP1</span></button>';
-    }).join('');
-    body='<div class="meta">装備枠はスーツ／道具／ドローン各1つ。付け替えは無料。遺跡でも入手できる。</div>'
-      +'<div class="dest-list">'+crafts+'</div>';
+      const pulse=(r.elapsed%1.6)/1.6;
+      ctx.strokeStyle='rgba(63,216,255,'+(1-pulse)+')';ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(sx,sy-scale*11,8+pulse*scale*3.4,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#3fd8ff';ctx.fillRect(sx-4,sy-scale*11-4,8,8);
+      ctx.fillStyle='#dff4ff';ctx.font='700 '+Math.max(11,scale*.7)+'px sans-serif';ctx.textAlign='center';
+      ctx.fillText('信号塔',sx,sy-scale*12.2);
+    }
   }
-  return '<div class="frame panel"><div class="phase-step">DAY '+run.day+' — 天候 '+run.weather+' ／ 明日 '+run.forecast+'</div>'
-    +'<h2>今日の行動 '+apPips+' <span style="font-size:15px;color:var(--cyan)">AP '+run.ap+'/3</span></h2>'
-    +crisisHtml(run)+tabHtml+body+'</div>';
-}
-function phasePanel(run){
-  if(run.phase==='salvage'){
-    const cards=run.salvage.pool.map(id=>{
-      const s=SALVAGE_POOL.find(x=>x.id===id);
-      const taken=run.salvage.taken.includes(id);
-      return '<button class="choice'+(taken?' sel':'')+'" data-act="salvage" data-id="'+id+'" '+(taken||run.salvage.left<=0?'disabled':'')+'>'
-        +'<span class="t">'+s.name+(taken?' ✓':'')+'</span><span class="d">'+s.desc+'</span></button>';
-    }).join('');
-    return '<div class="frame panel pop"><div class="phase-step">物資回収</div><h2>船から何を持ち出す？</h2>'
-      +'<div class="meta">炎上する船から持ち出せるのはあと <b>'+run.salvage.left+'個</b>。惑星の弱点に合わせた選択が序盤を決める。</div>'
-      +'<div class="choice-grid">'+cards+'</div></div>';
+  drawPlayer(X(p.x),Y(p.y),scale,r);
+  // detector arrows
+  const st=derivedStats(r);
+  if(st.detector){
+    const targets=[];
+    for(const n of map.nodes)if(!n.taken&&Math.abs(n.x-p.x)>viewW*.5&&Math.abs(n.x-p.x)<260)targets.push({x:n.x,col:NODE_TYPES[n.type].color});
+    for(const ru of map.ruins)if(!ru.used&&Math.abs(ru.x-p.x)>viewW*.5)targets.push({x:ru.x,col:'#c792ff'});
+    targets.sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x));
+    targets.slice(0,3).forEach((t,i)=>{
+      const right=t.x>p.x;
+      const ax=right?W-18:18,ay=54+i*24;
+      ctx.fillStyle=t.col;ctx.beginPath();
+      if(right){ctx.moveTo(ax,ay);ctx.lineTo(ax-13,ay-7);ctx.lineTo(ax-13,ay+7)}
+      else{ctx.moveTo(ax,ay);ctx.lineTo(ax+13,ay-7);ctx.lineTo(ax+13,ay+7)}
+      ctx.closePath();ctx.fill();
+    });
   }
-  if(run.phase==='day')return dayPanel(run);
-  if(run.phase==='encounter'&&run.expedition){
-    const choices=[
-      ['静かに逃げる','発見物資が少し減る。疲労+'],
-      ['音を立てて逸らす','安全に離れる'],
-      ['食料を置いて退く','食料-1'],
-      ['隠れてやり過ごす','疲労が大きく増える'],
-      ['やむを得ず戦う','傷を負うがサンプルを得る'],
-    ];
-    return '<div class="frame panel pop"><div class="phase-step">遭遇</div><h2>異星生物との遭遇</h2>'
-      +'<div class="meta" style="font-size:15px;color:var(--text)">'+esc(run.expedition.locName)+'で異星生物に遭遇した。こちらに気づいている。どうする？</div>'
-      +'<div class="choice-grid">'+choices.map(([t,d],i)=>
-        '<button class="choice" data-act="encounter" data-i="'+i+'" '+((i===2&&run.res.food<1)?'disabled':'')+'><span class="t">'+t+'</span><span class="d">'+d+'</span></button>').join('')+'</div></div>';
+  // weather / night overlays
+  const nightFrac=((r.elapsed%240)/240);
+  let dark=0;
+  if(nightFrac>.55&&nightFrac<.95)dark=Math.sin((nightFrac-.55)/.4*Math.PI)*.5;
+  if(st.light)dark*=.45;
+  if(dark>0){ctx.fillStyle='rgba(2,4,16,'+dark+')';ctx.fillRect(0,0,W,H)}
+  const weather=r.weather.type;
+  if(weather==='storm'){
+    ctx.strokeStyle='rgba(180,220,255,.55)';ctx.lineWidth=2;
+    for(let i=0;i<70;i++){
+      const rx=((hash2(i,3)*W-r.elapsed*520)%W+W)%W;
+      const ry=((hash2(i,9)*H+r.elapsed*760)%H+H)%H;
+      ctx.beginPath();ctx.moveTo(rx,ry);ctx.lineTo(rx-9,ry+18);ctx.stroke();
+    }
+  }else if(weather==='toxic'){
+    ctx.fillStyle='rgba(140,220,90,.16)';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(190,255,140,.35)';
+    for(let i=0;i<26;i++){
+      const rx=((hash2(i,21)*W-r.elapsed*36)%W+W)%W;
+      const ry=H*.35+hash2(i,23)*H*.55+Math.sin(r.elapsed+i)*7;
+      ctx.beginPath();ctx.arc(rx,ry,13+hash2(i,27)*20,0,Math.PI*2);ctx.fill();
+    }
+  }else if(weather==='cold'||weather==='heat'){
+    ctx.fillStyle=weather==='cold'?'rgba(160,220,255,.13)':'rgba(255,150,70,.13)';
+    ctx.fillRect(0,0,W,H);
   }
-  if(run.phase==='loot'&&run.expedition){
-    const ex=run.expedition;
-    const items=ex.pool.map((item,i)=>{
-      const sel=ex.selected.includes(i);
-      const name=item.equip?EQ_NAME[item.equip]:RES_NAME[item.res];
-      const color=item.equip?'#c792ff':RES_COLOR[item.res];
-      return '<button class="loot-item'+(sel?' sel':'')+'" data-act="loot" data-i="'+i+'"><i style="background:'+color+'"></i>'+name+(item.equip?'（装備）':'')+(sel?' ✓':'')+'</button>';
-    }).join('');
-    return '<div class="frame panel pop"><div class="phase-step">遠征 — '+esc(ex.locName)+'</div><h2>何を持ち帰る？</h2>'
-      +'<div class="meta">発見 '+ex.pool.length+'個 ／ 持ち帰り <b>'+ex.selected.length+'/'+carryCap(run)+'</b>。選ばなかった物資は置いていく。</div>'
-      +'<div class="loot-grid">'+(items||'<div class="meta">発見物資なし。</div>')+'</div>'
-      +(!ex.deep?'<button class="btn warn wide" style="margin-top:10px" data-act="deeper">奥へ進む（追加発見・疲労と事故のリスク）</button>':'')
-      +'<button class="btn primary wide next-btn" data-act="confirm-loot">持ち帰って帰還する</button></div>';
+}
+function drawDecor(sx,sy,scale,kind,pal,seedX){
+  const s=scale*(0.8+hash2(seedX,55)*.7);
+  if(kind==='tree'){
+    ctx.fillStyle='#3a2a1c';ctx.fillRect(sx-3,sy-s*1.6,6,s*1.6);
+    ctx.fillStyle=pal.mid;
+    ctx.beginPath();ctx.arc(sx,sy-s*2.2,s*.95,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=pal.accent;ctx.globalAlpha=.5;
+    ctx.beginPath();ctx.arc(sx-s*.3,sy-s*2.5,s*.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+  }else if(kind==='cactus'){
+    ctx.fillStyle='#2a7a4f';
+    ctx.fillRect(sx-5,sy-s*2.1,10,s*2.1);
+    ctx.fillRect(sx-s*.75,sy-s*1.6,7,s*.8);ctx.fillRect(sx-s*.75,sy-s*1.6,s*.75,7);
+    ctx.fillRect(sx+s*.45,sy-s*1.35,7,s*.65);ctx.fillRect(sx+5,sy-s*1.35,s*.45,7);
+  }else if(kind==='pine'){
+    ctx.fillStyle='#3a2a1c';ctx.fillRect(sx-3,sy-s*.7,6,s*.7);
+    ctx.fillStyle='#1d5a6e';
+    for(let i=0;i<3;i++){
+      const w=s*(1.15-i*.28),yy=sy-s*.6-i*s*.75;
+      ctx.beginPath();ctx.moveTo(sx-w/2,yy);ctx.lineTo(sx,yy-s*1.05);ctx.lineTo(sx+w/2,yy);ctx.closePath();ctx.fill();
+    }
+    ctx.fillStyle='#eaf6ff';ctx.fillRect(sx-4,sy-s*2.85,8,5);
+  }else if(kind==='crystal'){
+    ctx.fillStyle=pal.accent;ctx.globalAlpha=.8;
+    ctx.beginPath();ctx.moveTo(sx,sy-s*2.3);ctx.lineTo(sx+s*.42,sy);ctx.lineTo(sx-s*.42,sy);ctx.closePath();ctx.fill();
+    ctx.globalAlpha=.55;
+    ctx.beginPath();ctx.moveTo(sx+s*.55,sy-s*1.4);ctx.lineTo(sx+s*.85,sy);ctx.lineTo(sx+s*.25,sy);ctx.closePath();ctx.fill();
+    ctx.globalAlpha=1;
+  }else if(kind==='reed'){
+    ctx.strokeStyle='#2a7a4f';ctx.lineWidth=3;
+    for(let i=-1;i<=1;i++){
+      ctx.beginPath();ctx.moveTo(sx+i*7,sy);
+      ctx.quadraticCurveTo(sx+i*10,sy-s*1.2,sx+i*13,sy-s*1.9);ctx.stroke();
+    }
+    ctx.fillStyle='#a8e85a';ctx.fillRect(sx-3,sy-s*2.05,6,9);
+  }else{
+    ctx.fillStyle=pal.mid;
+    ctx.beginPath();ctx.moveTo(sx-s*.8,sy);ctx.lineTo(sx-s*.25,sy-s*1.15);
+    ctx.lineTo(sx+s*.55,sy-s*.8);ctx.lineTo(sx+s*.85,sy);ctx.closePath();ctx.fill();
   }
-  if(run.phase==='event'&&run.event){
-    const e=run.event;
-    const choices=e.choices.map((ch,i)=>{
-      const disabled=!reqOk(run,ch[3]);
-      return '<button class="choice" data-act="event" data-i="'+i+'" '+(disabled?'disabled':'')+'>'
-        +'<span class="t">'+esc(ch[0])+'</span>'
-        +(ch[3]?'<span class="cost">'+reqText(ch[3])+'</span>':'')
-        +'</button>';
-    }).join('');
-    return '<div class="frame panel pop"><div class="phase-step">EVENT</div><h2>'+esc(e.title)+'</h2>'
-      +'<div class="meta" style="font-size:15px;color:var(--text)">'+esc(e.text)+'</div>'
-      +'<div class="choice-grid">'+choices+'</div></div>';
+}
+function drawPlayer(sx,sy,scale,r){
+  const p=r.player;
+  const u=Math.max(3,scale*.16); // pixel unit
+  const f=p.face;
+  const run=p.grounded&&Math.abs(p.vx)>.6;
+  const legSwing=run?Math.sin(p.animT*2.4)*3.2:0;
+  const air=!p.grounded;
+  ctx.save();
+  ctx.translate(sx,sy);
+  ctx.scale(f,1);
+  // shadow handled by ground proximity
+  // legs
+  ctx.fillStyle='#2a3a5e';
+  if(air){
+    ctx.fillRect(-3.4*u,-4.6*u,2.6*u,4.2*u);
+    ctx.fillRect(1.2*u,-4.2*u,2.6*u,3.6*u);
+  }else{
+    ctx.fillRect((-2.6+legSwing*.55)*u,-4.8*u,2.6*u,4.8*u);
+    ctx.fillRect((.4-legSwing*.55)*u,-4.8*u,2.6*u,4.8*u);
   }
-  if(run.phase==='return'){
-    return '<div class="frame panel pop"><div class="phase-step">RETURN WINDOW</div><h2>帰還ウィンドウが開いた</h2>'
-      +'<div class="meta">救助船が接近している。帰還して記録を確定するか、次の惑星へ跳んでスコアを伸ばすか。施設・装備・スキルは引き継がれる。</div>'
-      +'<div class="choice-grid"><button class="choice sel" data-act="return-home"><span class="t">帰還する</span><span class="d">記録を確定して終了</span></button>'
-      +'<button class="choice" data-act="return-next"><span class="t">次の惑星へ</span><span class="d">危険度とスコア倍率が上がる</span></button></div></div>';
+  // boots
+  ctx.fillStyle='#141c30';
+  if(air){ctx.fillRect(-3.4*u,-.9*u,3.4*u,.9*u);ctx.fillRect(1.2*u,-1.1*u,3.4*u,.9*u)}
+  else{ctx.fillRect((-2.6+legSwing*.55)*u,-.9*u,3.6*u,.9*u);ctx.fillRect((.4-legSwing*.55)*u,-.9*u,3.6*u,.9*u)}
+  // backpack
+  ctx.fillStyle='#b85c2a';ctx.fillRect(-5.2*u,-10.6*u,2.8*u,5.6*u);
+  ctx.fillStyle='#8a421c';ctx.fillRect(-5.2*u,-10.6*u,2.8*u,1.4*u);
+  // suit body
+  ctx.fillStyle='#e8eef7';ctx.fillRect(-2.8*u,-11*u,5.6*u,6.4*u);
+  ctx.fillStyle='#3fd8ff';ctx.fillRect(-2.8*u,-9.2*u,5.6*u,1.5*u);
+  ctx.fillStyle='#ffb347';ctx.fillRect(.6*u,-7.4*u,1.5*u,1.5*u);
+  // arm
+  ctx.fillStyle='#d5deec';
+  const armSwing=run?-legSwing*.5:0;
+  if(air)ctx.fillRect(2.2*u,-11.6*u,2.3*u,4.6*u);
+  else ctx.fillRect((2.2+armSwing*.4)*u,-10.6*u,2.3*u,5*u);
+  // helmet
+  ctx.fillStyle='#f2f6fc';
+  ctx.beginPath();ctx.arc(.4*u,-13.4*u,3.5*u,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#123a5e';
+  ctx.beginPath();ctx.arc(1.5*u,-13.4*u,2.5*u,-1.15,1.15);ctx.lineTo(1.5*u,-13.4*u);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(160,230,255,.85)';ctx.fillRect(2.2*u,-15*u,1.4*u,.9*u);
+  // drone
+  if(r.equip.drone){
+    const dx=-7*u,dy=-15.5*u+Math.sin(r.elapsed*5)*1.6*u;
+    ctx.fillStyle='#9fc6e8';ctx.fillRect(dx-2*u,dy-1*u,4*u,2*u);
+    ctx.fillStyle='#3fd8ff';ctx.fillRect(dx-.7*u,dy-.5*u,1.4*u,1.1*u);
+    ctx.strokeStyle='rgba(220,240,255,.7)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(dx-3.4*u,dy-1.5*u);ctx.lineTo(dx+3.4*u,dy-1.5*u);ctx.stroke();
   }
-  return '<div class="frame panel"><h2>待機中</h2></div>';
+  ctx.restore();
 }
-function planetStatsHtml(run){
-  const p=run.planet;
-  const item=(k,v,cls)=>'<div class="pstat"><div class="k">'+k+'</div><div class="v '+cls+'">'+v+'</div></div>';
-  const oxy=p.oxygen<12?'不足':p.oxygen<18?'薄い':p.oxygen<26?'十分':'豊富';
-  const food=p.food<30?'乏しい':p.food<55?'普通':p.food<80?'豊富':'非常に豊富';
-  const water=p.water<30?'乏しい':p.water<60?'普通':'豊富';
-  const grav=p.gravity<.85?'軽い':p.gravity<=1.2?'標準':'重い';
-  return '<div class="planet-stats">'
-    +item('酸素状態',p.oxygen+'%（'+oxy+'）',p.oxygen<14?'bad':p.oxygen<18?'mid':'good')
-    +item('食物状態',food+'（'+p.food+'）',p.food<35?'bad':p.food<55?'mid':'good')
-    +item('水',water+'（'+p.water+'）',p.water<35?'bad':'good')
-    +item('重力',p.gravity.toFixed(1)+'G（'+grav+'）',p.gravity>1.3?'mid':'good')
-    +item('気温',p.tempMin+'〜'+p.tempMax+'℃',p.temp<0||p.temp>38?'bad':'good')
-    +item('大気毒性',p.toxicity,p.toxicity>55?'bad':p.toxicity>35?'mid':'good')
-    +item('放射線',p.radiation,p.radiation>55?'bad':p.radiation>35?'mid':'good')
-    +item('嵐頻度',p.storm,p.storm>60?'bad':'mid')
-    +item('生物危険度',p.creature,p.creature>65?'bad':p.creature>45?'mid':'good')
-    +item('資源豊富度',p.resource,p.resource>60?'good':'mid')
-    +item('生存目標',effectiveTarget(run)+'日','mid')
-    +item('危険度倍率','×'+p.multiplier.toFixed(2),'mid')
-    +'</div>';
-}
-function planetModal(run,first){
-  const p=run.planet;
-  const warns=planetWarnings(p).slice(0,3).map(w=>'<div>・'+esc(w)+'</div>').join('');
-  const crises=run.crises.map(c=>c.day+'日目 '+c.name).join(' ／ ');
-  return '<div class="modal-back"><div class="modal frame pop"><div class="phase-step">'+(first?'着陸スキャン':'惑星情報')+'</div>'
-    +'<h2>'+esc(p.name)+' <span style="font-size:15px;color:var(--accent)">'+esc(p.typeName)+'</span></h2>'
-    +'<div class="planet-visual"><canvas class="pixel" id="planetCanvas" width="320" height="160"></canvas></div>'
-    +planetStatsHtml(run)
-    +'<div class="warn-box"><b>注意点と最初の目的</b>'+warns
-    +(crises?'<div>・危機予報: '+esc(crises)+'</div>':'')
-    +'<div>・まず物資を回収し、'+effectiveTarget(run)+'日間生き延びて帰還する。信号修理で救助を早められる</div></div>'
-    +'<div class="close-row"><button class="btn primary" data-act="close-modal">'+(first?'探索開始':'閉じる')+'</button></div></div></div>';
-}
-function skillsModal(run){
-  const branches=SKILL_BRANCHES.map(b=>{
-    const nodes=SKILLS.filter(s=>s.branch===b.id).map(s=>{
-      const owned=run.skills.includes(s.id);
-      const avail=!owned&&run.sp>=1&&(!s.pre||run.skills.includes(s.pre));
-      return '<button class="skill-node'+(owned?' owned':avail?' avail':'')+'" data-act="skill" data-id="'+s.id+'" '+((owned||!avail)?'disabled':'')+'>'
-        +'<span class="t">'+(owned?'✓ ':'')+s.name+'</span> <span class="cost">'+(owned?'取得済み':'SP1')+'</span><br><span class="d">'+s.desc+'</span></button>';
-    }).join('');
-    return '<div class="skill-branch"><h3>'+b.name+'</h3>'+nodes+'</div>';
-  }).join('');
-  return '<div class="modal-back"><div class="modal frame"><div class="phase-step">SKILL TREE</div><h2>スキル（SP '+run.sp+'）</h2>'
-    +'<div class="meta">SPは生存マイルストーン、信号修理、施設完成、遺跡探索、研究で獲得。前提スキルから順に取得する。</div>'
-    +'<div class="skill-branches">'+branches+'</div>'
-    +'<div class="close-row"><button class="btn primary" data-act="close-modal">閉じる</button></div></div></div>';
-}
-function equipmentModal(run){
-  const slots=['suit','tool','drone'].map(slot=>{
-    const id=run.equipped[slot];
-    return '<div class="pstat"><div class="k">'+SLOT_NAME[slot]+'</div><div class="v '+(id?'good':'mid')+'">'+(id?EQ_NAME[id]:'なし')+'</div></div>';
-  }).join('');
-  const owned=run.equipment.map(id=>{
-    const eq=EQUIPMENT.find(e=>e.id===id);
-    const equipped=run.equipped[eq.slot]===id;
-    return '<button class="dest'+(equipped?' sel':'')+'" data-act="equip" data-id="'+id+'">'
-      +'<span><span class="t">'+eq.name+(equipped?' 装備中':'')+'</span><br><span class="d">'+SLOT_NAME[eq.slot]+' ／ '+eq.desc+'</span></span>'
-      +'<span class="right">'+(equipped?'外す':'装備')+'</span></button>';
-  }).join('');
-  return '<div class="modal-back"><div class="modal frame"><div class="phase-step">EQUIPMENT</div><h2>装備</h2>'
-    +'<div class="planet-stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">'+slots+'</div>'
-    +'<div class="dest-list">'+(owned||'<div class="meta">所持装備なし。製作タブか遺跡で入手できる。</div>')+'</div>'
-    +'<div class="close-row"><button class="btn primary" data-act="close-modal">閉じる</button></div></div></div>';
-}
-function helpModal(){
-  return '<div class="modal-back"><div class="modal frame"><h2>遊び方</h2><div class="meta" style="font-size:14px">'
-    +'1. 着陸ポップアップで惑星の弱点と危機予報を確認する<br>'
-    +'2. 物資回収で持ち出す物を選ぶ<br>'
-    +'3. 1日AP3を、遠征・施設建設・信号修理・製作・休息などに使う<br>'
-    +'4. 遠征では発見物資から持ち帰る物を選ぶ。奥へ進むと追加発見とリスク<br>'
-    +'5. 食料と水は毎夜1つずつ消費。半分配給は翌日のAPが減る<br>'
-    +'6. 施設は4基まで。装備はスーツ／道具／ドローン各1つ<br><br>'
-    +'目標日数を生き延びれば帰還できる。信号修理で救助を早められる。死亡でゲームオーバー。</div>'
-    +'<div class="close-row"><button class="btn primary" data-act="close-modal">閉じる</button></div></div></div>';
-}
-function render(){
-  const app=document.getElementById('app'); if(!app)return;
-  if(G.screen==='title'||!G.run){
-    const best=G.best?'<div class="best-line">BEST '+G.best.score.toLocaleString()+' ／ '+G.best.days+'日 ／ '+G.best.planets+'惑星</div>':'<div class="best-line"></div>';
-    app.innerHTML='<div class="title-wrap"><div class="title-scene"><canvas class="pixel" id="titleCanvas" width="320" height="200"></canvas>'
-      +'<div class="title-text"><h1>RETURN WINDOW</h1></div></div>'
-      +'<div class="title-menu">'+best
-      +(G.run?'<button class="btn primary" data-act="continue">続きから</button>':'')
-      +'<button class="btn '+(G.run?'':'primary')+'" data-act="new">新規開始</button>'
-      +'<button class="btn" data-act="help">遊び方</button>'
-      +(G.oldRunDiscarded?'<div class="note-line">旧バージョンの進行中データは仕様変更のため破棄されました。自己ベストは保持されています。</div>':'')
-      +'</div></div>'+(G.modal==='help'?helpModal():'');
-    drawTitle(); return;
-  }
-  const run=G.run;
-  if(run.phase==='ended'){
-    const s=scoreOf(run); const e=run.ended||{type:'dead',cause:''};
-    app.innerHTML='<div class="end-wrap"><div class="frame panel pop">'
-      +'<div class="big-result">'+(e.type==='return'?'帰還成功':'GAME OVER')+'</div>'
-      +'<div class="meta" style="text-align:center">'+esc(e.cause)+' ／ 生存 '+run.totalDays+'日 ／ 到達 '+run.stage+'惑星目 ／ 信号 '+run.signal.stage+'/3</div>'
-      +'<table class="score-table">'+s.parts.map(p=>'<tr><td>'+p[0]+'</td><td>'+p[1].toLocaleString()+'</td></tr>').join('')
-      +'<tr><td>惑星危険度倍率</td><td>×'+s.multiplier.toFixed(2)+'</td></tr></table>'
-      +'<div class="score-total">'+s.total.toLocaleString()+'</div>'
-      +(G.best?'<div class="best-line">BEST '+G.best.score.toLocaleString()+'</div>':'')
-      +'<button class="btn primary wide next-btn" data-act="new">もう一度挑戦</button>'
-      +'<button class="btn wide" style="margin-top:8px" data-act="title">タイトルへ</button>'
-      +'</div><div style="margin-top:8px">'+logHtml(run)+'</div></div>';
-    scrollLog(); return;
-  }
-  const obj=objectiveText(run);
-  let modal='';
-  if(!run.popupSeen) modal=planetModal(run,true);
-  else if(G.modal==='planet') modal=planetModal(run,false);
-  else if(G.modal==='skills') modal=skillsModal(run);
-  else if(G.modal==='equipment') modal=equipmentModal(run);
-  else if(G.modal==='help') modal=helpModal();
-  app.innerHTML=
-    '<div class="hud frame"><span class="planet">'+esc(run.planet.name)+'</span><span class="ptype">'+esc(run.planet.typeName)+'</span>'
-    +'<span class="day">DAY '+run.day+'/'+effectiveTarget(run)+'</span><span class="day">'+run.stage+'惑星目</span>'
-    +'<span class="score">SCORE '+scoreOf(run).total.toLocaleString()+'</span></div>'
-    +'<div class="objective"><span class="tag">目的</span><span>'+esc(obj.main)+(obj.warn?' <span class="warn-text">／ '+esc(obj.warn)+'</span>':'')+'</span></div>'
-    +'<div class="sys-actions">'
-    +'<button class="btn" data-act="open-planet">惑星情報</button>'
-    +'<button class="btn" data-act="open-skills">スキル'+(run.sp>0?'<span class="badge">'+run.sp+'</span>':'')+'</button>'
-    +'<button class="btn" data-act="open-equipment">装備</button>'
-    +'<button class="btn" data-act="title">タイトル</button></div>'
-    +'<div class="game-grid"><div class="col">'
-    +phasePanel(run)
-    +shelterHtml(run)
-    +'</div><div class="col">'
-    +'<div class="frame panel"><h2 style="font-size:17px">物資</h2>'+resRow(run)+'</div>'
-    +'<div class="frame panel"><h2 style="font-size:17px">生存者</h2>'+playerCard(run)+'</div>'
-    +logHtml(run)
-    +'</div></div>'+modal;
-  drawShelter(run);
-  document.querySelectorAll('[data-avatar]').forEach(cv=>drawAvatar(cv,+cv.dataset.avatar));
-  document.querySelectorAll('[data-map]').forEach(cv=>drawMap(cv,run));
-  const pc=document.getElementById('planetCanvas'); if(pc)drawPlanet(pc,run.planet);
-  scrollLog();
-}
-function scrollLog(){ const t=document.getElementById('logBody'); if(t)t.scrollTop=t.scrollHeight; }
 
-/* ---------- pixel drawing ---------- */
-function px(ctx,x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x|0,y|0,w|0,h|0);}
-function drawStars(ctx,w,h,seed,n){
-  const r=mulberry(seed);
-  for(let i=0;i<n;i++){const x=r()*w,y=r()*h,s=r()<.12?2:1;
-    px(ctx,x,y,s,s,r()<.2?'#9fd8ff':'#ffffff');}
+/* ---------- modals ---------- */
+function planetStatRows(p){
+  const label=(v,lo,hi)=>v<lo?'乏しい':v>hi?'豊富':'普通';
+  return '<div class="stat-grid">'+
+    row('タイプ',p.typeName)+row('信号塔まで',p.goal+'m')+
+    row('酸素',p.oxygen+'%')+row('食物',label(p.food,30,65)+' ('+p.food+')')+
+    row('水',label(p.water,30,65)+' ('+p.water+')')+row('重力',p.gravity.toFixed(2)+'G')+
+    row('気温',p.temp+'℃')+row('大気毒性',p.toxicity)+
+    row('放射線',p.radiation)+row('嵐の頻度',p.storm)+
+    row('資源',label(p.resource,35,70)+' ('+p.resource+')')+row('危険度',p.hazard+'（スコア×'+p.multiplier+'）')+
+  '</div>';
+  function row(k,v){return '<div class="row"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>'}
 }
-function drawPlanetShape(ctx,cx,cy,rad,pal,seed){
-  const r=mulberry(seed);
-  const blobs=[];for(let i=0;i<26;i++)blobs.push([r()*2-1,r()*2-1,.12+r()*.3]);
-  for(let y=-rad;y<rad;y+=3)for(let x=-rad;x<rad;x+=3){
-    const d=(x*x+y*y)/(rad*rad); if(d>1)continue;
-    let c=pal[1];
-    for(const b of blobs){const dx=x/rad-b[0],dy=y/rad-b[1];if(dx*dx+dy*dy<b[2]*b[2])c=pal[3];}
-    if(d>.72)c=pal[0];
-    if(x<-rad*.55&&y<-rad*.55&&d>.3)c=pal[2];
-    px(ctx,cx+x,cy+y,3,3,c);
+function drawPlanetCanvas(cv,p){
+  const c=cv.getContext('2d');const W=cv.width,H=cv.height;
+  c.fillStyle='#05070f';c.fillRect(0,0,W,H);
+  c.fillStyle='#cfeaff';
+  for(let i=0;i<60;i++)c.fillRect(hash2(i,p.seed)*W,hash2(i,p.seed+7)*H,2,2);
+  const cx=W/2,cy=H/2,rad=Math.min(W,H)*.36;
+  c.fillStyle=p.pal.planet;c.beginPath();c.arc(cx,cy,rad,0,Math.PI*2);c.fill();
+  c.save();c.beginPath();c.arc(cx,cy,rad,0,Math.PI*2);c.clip();
+  c.fillStyle=p.pal.planet2;
+  for(let i=0;i<9;i++){
+    const a=hash2(i,p.seed+11)*Math.PI*2,d=hash2(i,p.seed+13)*rad*.8;
+    c.beginPath();c.arc(cx+Math.cos(a)*d,cy+Math.sin(a)*d,rad*(.1+hash2(i,17)*.22),0,Math.PI*2);c.fill();
   }
-  ctx.strokeStyle='rgba(199,146,255,.8)';ctx.lineWidth=2;ctx.setLineDash([5,4]);
-  ctx.beginPath();ctx.ellipse(cx,cy,rad*1.45,rad*.34,-.35,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+  c.fillStyle='rgba(255,255,255,.16)';
+  for(let i=0;i<4;i++)c.fillRect(cx-rad,cy-rad*.7+i*rad*.42,rad*2,rad*.13);
+  c.fillStyle='rgba(0,0,20,.38)';c.fillRect(cx+rad*.25,cy-rad,rad*.75,rad*2);
+  c.restore();
+  c.strokeStyle='rgba(255,255,255,.3)';c.lineWidth=3;
+  c.beginPath();c.ellipse(cx,cy,rad*1.5,rad*.32,-.22,0,Math.PI*2);c.stroke();
+  // pixel rocket
+  const rx=cx+rad*1.05,ry=cy-rad*.95;
+  c.fillStyle='#e8eef7';c.fillRect(rx-4,ry-16,8,22);
+  c.fillStyle='#ff5a6e';c.beginPath();c.moveTo(rx-4,ry-16);c.lineTo(rx,ry-26);c.lineTo(rx+4,ry-16);c.closePath();c.fill();
+  c.fillStyle='#3fd8ff';c.fillRect(rx-2,ry-11,4,5);
+  c.fillStyle='#ffb347';c.beginPath();c.moveTo(rx-3,ry+6);c.lineTo(rx,ry+16);c.lineTo(rx+3,ry+6);c.closePath();c.fill();
 }
-function drawTitle(){
-  const cv=document.getElementById('titleCanvas');if(!cv)return;
-  const ctx=cv.getContext('2d');const W=cv.width,H=cv.height;
-  px(ctx,0,0,W,H,'#02030a');drawStars(ctx,W,H,42,170);
-  const r=mulberry(7);
-  for(let i=0;i<40;i++)px(ctx,r()*W,r()*H*.6,8+r()*26,3,'rgba(90,60,180,.16)');
-  drawPlanetShape(ctx,W*.68,H*.42,58,['#0b2a4a','#2f8fd2','#dff6ff','#14663a'],99);
-  drawPlanetShape(ctx,W*.16,H*.2,18,['#3a1c05','#e8a34d','#ffe3ae','#b45f22'],55);
-  const x=W*.3,y=H*.58;
-  px(ctx,x,y,10,34,'#e8f2ff');px(ctx,x+2,y-10,6,10,'#ff5a6e');px(ctx,x-7,y+24,7,12,'#ffb347');px(ctx,x+10,y+24,7,12,'#ffb347');
-  px(ctx,x+3,y+8,4,6,'#3fd8ff');px(ctx,x+2,y+34,6,10,'#ffe28a');px(ctx,x+3,y+44,4,8,'#ff7a59');
-  for(let gx=0;gx<W;gx+=6){const gh=8+Math.sin(gx*.05)*4;px(ctx,gx,H-gh,6,gh,'#0d2b3d');}
-}
-function drawPlanet(cv,p){
-  const ctx=cv.getContext('2d');const W=cv.width,H=cv.height;
-  px(ctx,0,0,W,H,'#02030a');drawStars(ctx,W,H,p.seed,130);
-  const r=mulberry(p.seed+3);
-  for(let i=0;i<26;i++)px(ctx,r()*W,r()*H*.55,10+r()*30,3,'rgba(90,60,180,.15)');
-  drawPlanetShape(ctx,W*.5,H*.52,58,p.pal,p.seed);
-  const x=W*.16,y=H*.24;
-  px(ctx,x,y,7,22,'#e8f2ff');px(ctx,x+1,y-7,5,7,'#ff5a6e');px(ctx,x-5,y+15,5,8,'#ffb347');px(ctx,x+7,y+15,5,8,'#ffb347');px(ctx,x+2,y+5,3,4,'#3fd8ff');
-}
-function drawAvatar(cv,seed){
-  const ctx=cv.getContext('2d');const r=mulberry(seed);
-  px(ctx,0,0,24,24,'#07101f');
-  const suit=['#3fd8ff','#ffb347','#7dff8a','#c792ff','#ff8b98'][Math.floor(r()*5)];
-  px(ctx,7,3,10,10,'#f2c79b');px(ctx,7,3,10,3,'#2b2b3a');
-  px(ctx,9,8,2,2,'#111');px(ctx,14,8,2,2,'#111');px(ctx,10,11,5,1,'#8a5a3b');
-  px(ctx,5,14,14,10,suit);px(ctx,10,16,4,4,'#eaf7ff');
-}
-function drawMap(cv,run){
-  const ctx=cv.getContext('2d');const W=cv.width,H=cv.height,p=run.planet;
-  px(ctx,0,0,W,H,p.pal[0]);
-  const r=mulberry(p.seed+11);
-  for(let i=0;i<260;i++)px(ctx,r()*W,r()*H,4,3,r()<.5?p.pal[1]:p.pal[3]);
-  ctx.strokeStyle='rgba(230,245,255,.35)';ctx.lineWidth=1;ctx.setLineDash([3,3]);
-  run.locations.forEach(l=>{ctx.beginPath();ctx.moveTo(W/2,H/2);ctx.lineTo(l.x/100*W,l.y/100*H);ctx.stroke();});
-  ctx.setLineDash([]);
-}
-function drawShelter(run){
-  const cv=document.getElementById('shelterCanvas');if(!cv)return;
-  const ctx=cv.getContext('2d');const W=cv.width,H=cv.height,p=run.planet;
-  px(ctx,0,0,W,H,'#030612');drawStars(ctx,W,H,p.seed+21,70);
-  drawPlanetShape(ctx,W*.9,H*.17,21,p.pal,p.seed);
-  const r=mulberry(p.seed+31);
-  for(let x=0;x<W;x+=6){const gh=16+Math.sin(x*.04+p.seed)*5+r()*4;px(ctx,x,H-gh,6,gh,p.pal[0]);px(ctx,x,H-gh,6,3,p.pal[1]);}
-  const sx=38,sy=52,sw=238,sh=86;
-  px(ctx,sx,sy,sw,sh,'#13233d');
-  px(ctx,sx,sy,sw,6,'#c9d6e8');px(ctx,sx,sy+sh-6,sw,6,'#5a6f8a');
-  px(ctx,sx-14,sy+22,14,42,'#8fa8c4');
-  px(ctx,sx+sw,sy+10,16,26,'#ffb347');px(ctx,sx+sw,sy+50,16,26,'#ff7a59');
-  const rooms=[['操縦',sx+8],['物資',sx+62],['医療',sx+116],['機関',sx+170]];
-  rooms.forEach(([name,x],i)=>{
-    px(ctx,x,sy+12,48,62,'#0a1526');ctx.strokeStyle='#2f6296';ctx.strokeRect(x+.5,sy+12.5,48,62);
-    ctx.fillStyle='#849dbc';ctx.font='9px sans-serif';ctx.fillText(name,x+4,sy+22);
-    if(i===0){px(ctx,x+8,sy+34,32,14,'#0b3d4a');px(ctx,x+11,sy+37,8,3,'#2fe8c8');px(ctx,x+23,sy+37,8,3,'#3fd8ff');}
-    if(i===1){for(let b=0;b<4;b++)px(ctx,x+7+(b%2)*20,sy+34+Math.floor(b/2)*18,16,14,b%2?'#ffb347':'#3fd8ff');}
-    if(i===2){px(ctx,x+6,sy+52,36,8,'#e8f2ff');px(ctx,x+20,sy+30,8,8,'#ff5a6e');px(ctx,x+23,sy+27,2,14,'#ff5a6e');}
-    if(i===3){px(ctx,x+10,sy+32,26,30,'#26395c');px(ctx,x+16,sy+38,14,14,'#ffe28a');}
+function openModal(name){
+  modal=name;
+  const root=document.getElementById('modalRoot');
+  if(!root)return;
+  if(!name){root.innerHTML='';return}
+  const r=run();if(!r){root.innerHTML='';return}
+  let html='';
+  if(name==='popup'||name==='planet'){
+    const p=r.planet;
+    html='<h2>'+esc(p.name)+'</h2><p class="sub">'+(name==='popup'?'不時着した。信号塔まで生き延びて到達すること':'惑星情報')+'</p>'+
+      '<canvas class="planet-canvas" id="planetCanvas" width="300" height="210"></canvas>'+
+      planetStatRows(p)+
+      '<ul class="warn-list">'+planetWarnings(p).map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul>'+
+      '<div class="modal-actions"><button class="btn primary" id="mClose">'+(name==='popup'?'出発する':'閉じる')+'</button></div>';
+  }else if(name==='level'){
+    const opts=(r.pendingChoice&&r.pendingChoice.options)||[];
+    html='<h2>レベル'+r.level+'</h2><p class="sub">スキルを1つ選ぶ</p><div class="choice-grid">'+
+      opts.map(id=>{const s=SKILL_BY_ID[id];const owned=r.skills[id]||0;
+        return '<button class="choice-card frame" data-skill="'+id+'">'+
+        '<span class="choice-tag">'+s.tag+(owned?' / 所持×'+owned:'')+'</span>'+
+        '<span class="choice-name">'+s.name+'</span>'+
+        '<span class="choice-desc">'+s.desc+'</span></button>'}).join('')+'</div>';
+  }else if(name==='equip'){
+    const opts=(r.pendingChoice&&r.pendingChoice.options)||[];
+    html='<h2>装備を発見</h2><p class="sub">1つ選んで装備する</p><div class="choice-grid">'+
+      opts.map(id=>{const e=EQUIP_BY_ID[id];const cur=r.equip[e.slot];
+        return '<button class="choice-card frame" data-equip="'+id+'">'+
+        '<span class="choice-tag">'+SLOT_NAMES[e.slot]+(cur?' / 現在: '+EQUIP_BY_ID[cur].name:'')+'</span>'+
+        '<span class="choice-name">'+e.name+'</span>'+
+        '<span class="choice-desc">'+e.desc+'</span></button>'}).join('')+'</div>';
+  }else if(name==='craft'){
+    const camp=nearestCamp(r);
+    if(!camp){modal=null;root.innerHTML='';return}
+    const costText=cost=>Object.entries(cost).map(([k,v])=>INV_NAMES[k]+v).join(' + ')||'無料';
+    const canAfford=cost=>Object.entries(cost).every(([k,v])=>(r.inv[k]||0)>=v);
+    html='<h2>キャンプ</h2><p class="sub">金属 '+r.inv.metal+' / 電子部品 '+r.inv.elec+' / 食料 '+r.inv.food+'</p><div class="list-rows">'+
+      CRAFTS.map(c=>{
+        const done=(c.id==='fire'&&camp.fire)||(c.id==='shelter'&&camp.shelter)||(c.id==='filter'&&camp.filter);
+        const cost=craftCost(r,c);
+        return '<div class="list-row"><div class="grow"><div class="name">'+c.name+'</div>'+
+          '<div class="desc">'+c.desc+'（'+costText(cost)+'）</div></div>'+
+          '<button class="btn small" data-craft="'+c.id+'" '+((done||!canAfford(cost))?'disabled':'')+'>'+(done?'設置済み':'製作')+'</button></div>';
+      }).join('')+
+      EQUIPMENT.filter(e=>r.equip[e.slot]!==e.id).map(e=>{
+        const st=derivedStats(r);
+        const cost={metal:Math.max(0,2-st.craftDiscount),elec:Math.max(0,2-st.craftDiscount)};
+        return '<div class="list-row"><div class="grow"><div class="name">'+e.name+'<span class="muted">（'+SLOT_NAMES[e.slot]+'）</span></div>'+
+          '<div class="desc">'+e.desc+'（'+costText(cost)+'）</div></div>'+
+          '<button class="btn small" data-craftequip="'+e.id+'" '+(canAfford(cost)?'':'disabled')+'>製作</button></div>';
+      }).join('')+
+      '</div><div class="modal-actions"><button class="btn primary" id="mClose">出発する</button></div>';
+  }else if(name==='build'){
+    const st=derivedStats(r);
+    const kit=KITS.find(k=>k.id===r.kit);
+    const skillRows=Object.entries(r.skills).map(([id,n])=>
+      '<div class="list-row"><div class="grow"><div class="name">'+SKILL_BY_ID[id].name+' ×'+n+'</div>'+
+      '<div class="desc">'+SKILL_BY_ID[id].desc+'</div></div></div>').join('');
+    const equipRows=Object.keys(SLOT_NAMES).map(slot=>{
+      const id=r.equip[slot];
+      return '<div class="list-row"><div class="grow"><div class="name">'+SLOT_NAMES[slot]+': '+(id?EQUIP_BY_ID[id].name:'なし')+'</div>'+
+        '<div class="desc">'+(id?EQUIP_BY_ID[id].desc:'')+'</div></div></div>';
+    }).join('');
+    html='<h2>ビルド</h2><p class="sub">'+kit.name+' / レベル'+r.level+'</p>'+
+      '<div class="stat-grid">'+
+      '<div class="row"><span class="k">移動速度</span><span class="v">'+st.speed.toFixed(1)+' m/s</span></div>'+
+      '<div class="row"><span class="k">ジャンプ</span><span class="v">'+(st.doubleJump?'二段':'通常')+(st.glide?' + 滑空':'')+'</span></div>'+
+      '<div class="row"><span class="k">最大体力 / 酸素</span><span class="v">'+st.maxHp+' / '+st.maxOxy+'</span></div>'+
+      '<div class="row"><span class="k">採集量 / 上限</span><span class="v">+'+st.gather+' / '+st.carry+'</span></div>'+
+      '<div class="row"><span class="k">酸素消費</span><span class="v">×'+st.oxyRate.toFixed(2)+'</span></div>'+
+      '<div class="row"><span class="k">満腹 / 水分消費</span><span class="v">×'+st.hungerRate.toFixed(2)+' / ×'+st.thirstRate.toFixed(2)+'</span></div>'+
+      '</div><div class="list-rows">'+equipRows+skillRows+'</div>'+
+      '<div class="modal-actions"><button class="btn primary" id="mClose">閉じる</button></div>';
+  }else if(name==='pause'){
+    html='<h2>一時停止</h2><p class="sub">'+esc(r.planet.name)+' / '+Math.round(clamp(r.player.x,0,r.planet.goal))+'m / '+fmtTime(r.elapsed)+'</p>'+
+      '<div class="modal-actions">'+
+      '<button class="btn primary" id="mClose">再開する</button>'+
+      '<button class="btn" id="mTitle">タイトルへ（進行は保存される）</button>'+
+      '<button class="btn warn" id="mAbandon">ランを破棄して新規開始</button></div>';
+  }else if(name==='clear'||name==='over'){
+    const sc=scoreOf(r);
+    const clear=name==='clear';
+    html='<h2>'+(clear?'信号塔に到達':'ゲームオーバー')+'</h2>'+
+      '<p class="sub">'+esc(r.ended?r.ended.cause:'')+' / '+esc(r.planet.name)+' / '+sc.dist+'m / '+fmtTime(r.elapsed)+'</p>'+
+      '<div class="score-rows">'+sc.parts.map(p=>'<div class="row"><span>'+p[0]+'</span><span>'+p[1].toLocaleString()+'</span></div>').join('')+
+      '<div class="row"><span>危険度倍率</span><span>×'+sc.multiplier+'</span></div></div>'+
+      '<div class="score-total">'+sc.total.toLocaleString()+'</div>'+
+      '<p class="sub">自己ベスト '+save.best.toLocaleString()+'</p>'+
+      '<div class="modal-actions">'+
+      (clear?'<button class="btn primary" id="mNext">次の惑星へ進む</button>'+
+             '<button class="btn" id="mReturn">帰還して記録を確定</button>'
+            :'<button class="btn primary" id="mRetry">もう一度挑戦</button>'+
+             '<button class="btn" id="mTitle">タイトルへ</button>')+
+      '</div>';
+  }
+  root.innerHTML='<div class="modal-back"><div class="modal frame">'+html+'</div></div>';
+  const pc=document.getElementById('planetCanvas');
+  if(pc)drawPlanetCanvas(pc,r.planet);
+  const closeBtn=document.getElementById('mClose');
+  if(closeBtn)closeBtn.onclick=()=>{
+    if(name==='popup'){r.popupSeen=true;persist()}
+    openModal(null);updateHUD(true);
+  };
+  root.querySelectorAll('[data-skill]').forEach(b=>b.onclick=()=>{
+    chooseSkill(r,b.dataset.skill);persist();updateHUD(true);
+    openModal(r.pendingChoice?'level':null);
   });
-  const f=run.facilities;
-  if(f.solar){px(ctx,sx+30,sy-18,54,12,'#123a6e');for(let i=0;i<5;i++)px(ctx,sx+34+i*11,sy-16,8,8,'#3fd8ff');px(ctx,sx+54,sy-6,4,6,'#c9d6e8');}
-  if(f.antenna||run.signal.stage>0){px(ctx,sx+210,sy-30,3,30,'#c9d6e8');ctx.strokeStyle='#2fe8c8';ctx.beginPath();ctx.arc(sx+212,sy-32,12,Math.PI*1.15,Math.PI*1.85);ctx.stroke();px(ctx,sx+209,sy-36,6,6,run.signal.stage>=3?'#7dff8a':'#ff5a6e');}
-  if(f.greenhouse){px(ctx,sx+96,sy-16,44,16,'rgba(47,232,200,.25)');for(let i=0;i<5;i++){px(ctx,sx+101+i*8,sy-10,3,8,'#2fae5f');px(ctx,sx+99+i*8,sy-13,7,4,'#7dff8a');}}
-  if(f.shield){ctx.strokeStyle='rgba(63,216,255,.55)';ctx.lineWidth=2;ctx.setLineDash([6,5]);ctx.beginPath();ctx.ellipse(sx+sw/2,sy+sh/2,sw*.58,sh*.78,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);}
-  if(f.wall){for(let i=0;i<9;i++)px(ctx,8+i*36,H-30,20,14,'#5a6f8a');for(let i=0;i<9;i++)px(ctx,12+i*36,H-36,12,6,'#8fa8c4');}
-  if(f.purifier)px(ctx,sx+70,sy+58,12,14,'#3fd8ff');
-  if(f.heater)px(ctx,sx+124,sy+58,12,14,'#ff7a59');
-  if(f.filter)px(ctx,sx+178,sy+58,12,14,'#7dff8a');
-  if(f.medbay)px(ctx,sx+132,sy+40,20,6,'#ffffff');
-  // solo figure + drone
-  const pl=run.player;
-  if(pl.hp>0){
-    const x=sx+96,y=sy+52;
-    px(ctx,x,y-14,8,8,'#f2c79b');px(ctx,x-2,y-6,12,14,'#3fd8ff');px(ctx,x-1,y+8,4,8,'#223');px(ctx,x+6,y+8,4,8,'#223');
-    if(pl.sick>0||pl.injury>0)px(ctx,x+10,y-16,4,4,'#ff5a6e');
-  }
-  if(run.equipped.drone){px(ctx,sx+150,sy+18,12,6,'#c9d6e8');px(ctx,sx+146,sy+14,4,3,'#3fd8ff');px(ctx,sx+162,sy+14,4,3,'#3fd8ff');px(ctx,sx+154,sy+24,4,3,'#ffe28a');}
-  if(run.ship.hull<55){ctx.strokeStyle='#ff5a6e';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(sx+40,sy+8);ctx.lineTo(sx+58,sy+30);ctx.lineTo(sx+48,sy+48);ctx.stroke();}
-  if(run.weather==='嵐'){const rr=mulberry(run.day*77);for(let i=0;i<70;i++)px(ctx,rr()*W,rr()*H,2,7,'rgba(160,210,255,.7)');}
+  root.querySelectorAll('[data-equip]').forEach(b=>b.onclick=()=>{
+    chooseEquip(r,b.dataset.equip);persist();updateHUD(true);openModal(null);
+  });
+  root.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>{
+    const camp=nearestCamp(r);
+    if(camp&&doCraft(r,camp,b.dataset.craft)){persist();updateHUD(true);openModal('craft')}
+  });
+  root.querySelectorAll('[data-craftequip]').forEach(b=>b.onclick=()=>{
+    const camp=nearestCamp(r);
+    if(camp&&craftEquip(r,camp,b.dataset.craftequip)){persist();updateHUD(true);openModal('craft')}
+  });
+  const mTitle=document.getElementById('mTitle');
+  if(mTitle)mTitle.onclick=()=>{persist();renderTitle()};
+  const mAbandon=document.getElementById('mAbandon');
+  if(mAbandon)mAbandon.onclick=()=>{save.run=null;persist();renderKit()};
+  const mRetry=document.getElementById('mRetry');
+  if(mRetry)mRetry.onclick=()=>{save.run=null;persist();renderKit()};
+  const mReturn=document.getElementById('mReturn');
+  if(mReturn)mReturn.onclick=()=>{save.run=null;persist();renderTitle()};
+  const mNext=document.getElementById('mNext');
+  if(mNext)mNext.onclick=()=>{
+    r.stats.planetsCleared++;r.stage++;
+    setupPlanet(r,false);
+    camX=0;camY=0;persist();
+    renderGame();openModal('popup');
+  };
 }
-/* ---------- actions ---------- */
-function afterAction(){
-  if(G.run)updateBest();
-  save(); render();
+
+/* ---------- main loop ---------- */
+function startLoop(){
+  stopLoop();lastTs=performance.now();
+  const frame=ts=>{
+    rafId=requestAnimationFrame(frame);
+    const dt=clamp((ts-lastTs)/1000,0,.05);lastTs=ts;
+    const r=run();if(!r||screen!=='game')return;
+    if(!modal&&!r.ended&&!r.pendingChoice&&r.popupSeen){
+      update(r,dt,input);
+      input.jumpPressed=false;
+      if(r.pendingChoice)openModal(r.pendingChoice.type==='level'?'level':'equip');
+      if(r.ended){
+        const sc=scoreOf(r);
+        if(sc.total>save.best)save.best=sc.total;
+        persist();
+        openModal(r.ended.type==='clear'?'clear':'over');
+      }
+      saveTimer+=dt;
+      if(saveTimer>2){saveTimer=0;persist()}
+    }else{
+      input.jumpPressed=false;
+    }
+    drawScene();
+    updateHUD();
+  };
+  rafId=requestAnimationFrame(frame);
 }
-if(typeof document!=='undefined')document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-act]'); if(!el||el.disabled)return;
-  const act=el.dataset.act, run=G.run;
-  if(act==='new'){
-    if(run&&!run.ended&&!confirm('進行中のランを破棄して新規開始しますか？'))return;
-    G.run=newRun(); G.screen='game'; G.modal=null; G.tab='action'; G.oldRunDiscarded=false; afterAction(); return;
-  }
-  if(act==='continue'){G.screen='game';render();return;}
-  if(act==='title'){if(run&&run.ended){G.run=null;save();}G.screen='title';G.modal=null;render();return;}
-  if(act==='help'){G.modal='help';render();return;}
-  if(!run)return;
-  if(act==='close-modal'){
-    if(!run.popupSeen){run.popupSeen=true;log(run,'探索開始。'+run.planet.name+'での生存が始まる。','info');}
-    G.modal=null; afterAction(); return;
-  }
-  if(act==='open-planet'){G.modal='planet';render();return;}
-  if(act==='open-skills'){G.modal='skills';render();return;}
-  if(act==='open-equipment'){G.modal='equipment';render();return;}
-  if(act==='skill'){if(buySkill(run,el.dataset.id))afterAction();return;}
-  if(act==='salvage'){if(takeSalvage(run,el.dataset.id))afterAction();return;}
-  if(act==='tab'){G.tab=el.dataset.id;render();return;}
-  if(act==='ration'){setRation(run,el.dataset.kind,el.dataset.level);save();render();return;}
-  if(act==='simple'){if(simpleAction(run,el.dataset.id))afterAction();return;}
-  if(act==='signal'){if(signalAction(run))afterAction();return;}
-  if(act==='build'){if(buildFacility(run,el.dataset.id))afterAction();return;}
-  if(act==='craft'){if(craftEquipment(run,el.dataset.id))afterAction();return;}
-  if(act==='equip'){if(equipItem(run,el.dataset.id))afterAction();return;}
-  if(act==='expedition'){if(startExpedition(run,el.dataset.id))afterAction();return;}
-  if(act==='encounter'){if(resolveEncounter(run,+el.dataset.i))afterAction();return;}
-  if(act==='loot'){toggleLoot(run,+el.dataset.i);save();render();return;}
-  if(act==='deeper'){if(goDeeper(run))afterAction();return;}
-  if(act==='confirm-loot'){if(confirmLoot(run))afterAction();return;}
-  if(act==='event'){if(resolveEvent(run,+el.dataset.i))afterAction();return;}
-  if(act==='return-home'){chooseReturn(run,false);afterAction();return;}
-  if(act==='return-next'){chooseReturn(run,true);G.modal=null;G.tab='action';afterAction();return;}
-});
-if(typeof document!=='undefined'&&document.getElementById('app')){
-  load(); render();
-  if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
-    navigator.serviceWorker.register('sw.js?v=4').catch(()=>{});
-  }
+function stopLoop(){if(rafId)cancelAnimationFrame(rafId);rafId=null}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()});
+window.addEventListener('beforeunload',persist);
+
+loadSave();
+renderTitle();
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js?v=5').catch(()=>{});
+}
+window.__RW_TEST__={newRun,simulate,genPlanet,genMap,derivedStats,scoreOf,update,gather,eat,drink,
+  chooseSkill,chooseEquip,doCraft,craftEquip,groundAt,surfaceAt,nearestNode,nearestCamp,nearestRuin,
+  getRun:()=>save.run,setRun:r=>{save.run=r},openModal,renderGame,startLoop,
+  setInput:i=>{Object.assign(input,i)}};
 }
 if(typeof module!=='undefined'&&module.exports){
-  module.exports={newRun,takeSalvage,setRation,simpleAction,buildFacility,signalAction,craftEquipment,equipItem,
-    startExpedition,resolveEncounter,toggleLoot,goDeeper,confirmLoot,resolveEvent,resolveNight,chooseReturn,
-    buySkill,scoreOf,autoPlay,genPlanet,effectiveTarget,carryCap,facilityCount,hasEquip,hasSkill,
-    SKILLS,EVENTS,FACILITIES,EQUIPMENT,FACILITY_SLOTS};
+  module.exports={newRun,simulate,genPlanet,genMap,derivedStats,scoreOf,update,gather,eat,drink,useMed,
+    chooseSkill,chooseEquip,doCraft,craftEquip,openRuin,groundAt,surfaceAt,nearestNode,nearestCamp,nearestRuin,
+    planetWarnings,SKILLS,EQUIPMENT,KITS,PLANET_TYPES};
 }
