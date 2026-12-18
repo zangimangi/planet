@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v11 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v12 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -92,13 +92,39 @@ function genPlanet(seed,typeId){
  Object.assign(p,planetParams(p));
  return p;
 }
-function genNearby(level,seed){
- const g=rngFrom('nearby:'+seed+':'+level);
+const STAR_PALETTES=[
+ {core:'#fff3c4',mid:'#ffe28a',edge:'#ff9a3d',glow:'rgba(255,180,80,.35)',label:'黄色い恒星',short:'黄色恒星'},
+ {core:'#ffffff',mid:'#cfe8ff',edge:'#6fb7ff',glow:'rgba(120,190,255,.35)',label:'青白い恒星',short:'青白恒星'},
+ {core:'#ffe8d8',mid:'#ffb347',edge:'#e05a2b',glow:'rgba(255,120,60,.35)',label:'橙色の恒星',short:'橙色恒星'},
+ {core:'#ffd8e8',mid:'#ff8ab0',edge:'#c73d6e',glow:'rgba(255,110,170,.32)',label:'赤い恒星',short:'赤色恒星'},
+ {core:'#eaffea',mid:'#a8e063',edge:'#3d9e6e',glow:'rgba(140,255,170,.3)',label:'緑がかった恒星',short:'緑色恒星'}
+];
+const ORBIT_RADII=[.20,.24,.28,.32,.36,.40];
+function genStar(seed){
+ const g=rngFrom('star:'+seed);
+ const pal=g.pick(STAR_PALETTES);
+ return {name:g.pick(PLANET_A)+g.pick(PLANET_B)+'星',label:pal.label,short:pal.short,
+  core:pal.core,mid:pal.mid,edge:pal.edge,glow:pal.glow,
+  radius:Math.round(g.rf(82,94)),flare:g.ri(5,9),spots:g.ri(3,8)};
+}
+function assignOrbits(planets,seed){
+ const g=rngFrom('orbits:'+seed);
+ const base=g.rf(0,Math.PI*2);
+ planets.forEach((p,i)=>{
+  p.orbitIndex=i;p.distance=i+1;
+  p.orbitRadius=ORBIT_RADII[i%ORBIT_RADII.length];
+  /* 黄金角で散らして、隣り合う軌道の惑星同士が重ならないようにする */
+  p.orbitAngle=base+i*2.399963+g.rf(-.22,.22);
+ });
+ return planets;
+}
+function genSolarSystem(level,seed){
+ const g=rngFrom('system:'+seed+':'+level);
  const list=[];let guard=0;
- while(list.length<6&&guard++<300){
+ while(list.length<6&&guard++<400){
   const type=g.pick(PLANET_TYPES);
+  if(list.some(x=>x.typeId===type.id)&&guard<200)continue;
   const p=genPlanet(seed+'-'+list.length+'-'+g.ri(0,999999),type.id);
-  p.distance=g.ri(1,5);
   if(list.some(x=>x.name===p.name))continue;
   list.push(p);
  }
@@ -106,10 +132,28 @@ function genNearby(level,seed){
  for(let i=0;accessible<2&&i<list.length;i++){
   if(typeById(list[i].typeId).reqLevel>level){
    const easy=PLANET_TYPES.filter(t=>t.reqLevel<=level);
-   const np=genPlanet(seed+'-easy'+i,g.pick(easy).id);np.distance=list[i].distance;list[i]=np;accessible++;
+   const np=genPlanet(seed+'-easy'+i,g.pick(easy).id);
+   list[i]=np;accessible++;
   }
  }
- return list;
+ assignOrbits(list,seed);
+ return {seed:String(seed),id:hashStr('system:'+seed).toString(36).toUpperCase().padStart(4,'0').slice(-4),star:genStar(seed),planets:list};
+}
+function genNearby(level,seed){return genSolarSystem(level,seed).planets}
+function solarLayout(system){
+ return (system?system.planets:[]).map((p,i)=>{
+  const r=p.orbitRadius!=null?p.orbitRadius:ORBIT_RADII[i%ORBIT_RADII.length];
+  const a=p.orbitAngle!=null?p.orbitAngle:i*2.399963;
+  return {planet:p,index:i,x:50+Math.cos(a)*r*100,y:50+Math.sin(a)*r*100,radius:r,angle:a};
+ });
+}
+function canTravelTo(state,planet){
+ if(!planet)return{ok:false,reason:'惑星が見つからない。'};
+ if(state.currentPlanet&&state.currentPlanet.id===planet.id)return{ok:false,current:true,reason:'現在地'};
+ if(state.visited&&state.visited[planet.id])return{ok:false,visited:true,reason:'訪問済み。一度離れた惑星には戻れない。'};
+ const req=typeById(planet.typeId).reqLevel;
+ if(req>state.level)return{ok:false,locked:true,reqLevel:req,reason:'必要レベル '+req+'（宇宙船と探索者の強化）'};
+ return{ok:true};
 }
 const BODY_BY_HABITAT={water:['swim','swim','round','long'],float:['float','float','wing','round'],snow:['fur','round','long','fur'],forest:['round','long','wing','fur'],desert:['long','round','shell','wing'],rock:['shell','round','long','fur']};
 const COLORS=['#7dff8a','#3fd8ff','#ffb347','#ff8ab0','#c792ff','#ffe28a','#2fe8c8','#ff7a3d','#a8e063','#8ef6ff','#f4f1de','#e07a5f'];
@@ -188,7 +232,7 @@ const UNLOCKS={
 };
 function stockCapacity(level){return{fruit:4+level,bug:4+level,fish:4+level,nectar:4+level,trap:level>=2?2+level:0,net:level>=4?1+level:0}}
 function defaultState(){
- return {v:11,shipFilter:'all',shipPlanet:'',xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,
+ return {v:12,shipFilter:'all',shipPlanet:'',xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,
   areaIndex:0,daypart:'day',stock:{fruit:5,bug:5,fish:5,nectar:5,trap:0,net:0},
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
 }
@@ -200,6 +244,19 @@ function normalizeState(s){
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
  out.visited=s.visited&&typeof s.visited==='object'?s.visited:{};
  out.nearby=Array.isArray(s.nearby)?s.nearby:[];
+ if(s.solarSystem&&Array.isArray(s.solarSystem.planets)&&s.solarSystem.planets.length){
+  out.solarSystem=s.solarSystem;
+  if(!out.solarSystem.star)out.solarSystem.star=genStar(out.solarSystem.seed||out.nearbySeed||1);
+  if(!out.solarSystem.id)out.solarSystem.id=hashStr('system:'+(out.solarSystem.seed||1)).toString(36).toUpperCase().padStart(4,'0').slice(-4);
+  if(!out.solarSystem.star.short)out.solarSystem.star.short=out.solarSystem.star.label||'';
+  out.solarSystem.planets.forEach((pl,i)=>{if(pl.orbitRadius==null||pl.orbitAngle==null)assignOrbits(out.solarSystem.planets,out.solarSystem.seed||1)});
+  out.nearby=out.solarSystem.planets;
+ }else if(out.nearby.length){
+  /* 旧バージョン: 近辺惑星群をそのまま太陽系として引き継ぐ */
+  const seed=s.nearbySeed||1;
+  out.solarSystem={seed:String(seed),id:hashStr('system:'+seed).toString(36).toUpperCase().padStart(4,'0').slice(-4),star:genStar(seed),planets:assignOrbits(out.nearby.slice(),seed)};
+  out.nearby=out.solarSystem.planets;
+ }else out.solarSystem=null;
  out.stock=Object.assign({},d.stock,s.stock||{});
  out.xp=Math.max(0,+s.xp||0);out.level=levelFromXp(out.xp).level;
  return out;
@@ -282,7 +339,7 @@ function migrateV9(collection){
  refillStock(state);
  return state;
 }
-function exportState(state){return JSON.stringify({app:'PLANET',v:11,state},null,2)}
+function exportState(state){return JSON.stringify({app:'PLANET',v:12,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -296,13 +353,13 @@ function drawStars(ctx,w,h,seed,n){
  const g=rngFrom('stars:'+seed);
  for(let i=0;i<(n||70);i++){const s=g.r()<.12?3:2;px(ctx,g.r()*w,g.r()*h,s,s,g.pick(['#ffffff','#c9d6e8','#ffe8b8','#8ef6ff']))}
 }
-function drawPlanetArt(ctx,planet,w,h){
+function drawPlanetArt(ctx,planet,w,h,opts){
  const pl=planetWithParams(planet),type=typeById(pl.typeId),v=pl.visual;
  const pal={sky:shade(type.pal.sky,v.variant),far:shade(type.pal.far,v.variant),
   ground:shade(type.pal.ground,v.variant),accent:shade(type.pal.accent,Math.min(1.25,v.variant+.08))};
  const g=rngFrom('art:'+pl.seed+pl.typeId);
- px(ctx,0,0,w,h,'#04070d');drawStars(ctx,w,h,pl.seed,60);
- const cx=w/2,cy=h/2,r=Math.min(w,h)*.33,cell=Math.max(3,Math.round(r/15));
+ if(!(opts&&opts.transparent)){px(ctx,0,0,w,h,'#04070d');drawStars(ctx,w,h,pl.seed,60)}
+ const cx=w/2,cy=h/2,r=Math.min(w,h)*((opts&&opts.radiusFactor)||.33),cell=Math.max(3,Math.round(r/15));
  /* 大陸・模様の種 */
  const blobs=Array.from({length:7},()=>({x:g.rf(-.8,.8),y:g.rf(-.8,.8),r:g.rf(.18,.45)}));
  const craters=Array.from({length:8},()=>({x:g.rf(-.75,.75),y:g.rf(-.75,.75),r:g.rf(.07,.16)}));
@@ -570,21 +627,38 @@ function load(){
 }
 function toast(msg){toastMsg=msg;render();setTimeout(()=>{if(toastMsg===msg){toastMsg='';render()}},3200)}
 function currentPlanet(){return state.currentPlanet}
-function ensureNearby(){if(!state.nearby.length)state.nearby=genNearby(state.level,state.nearbySeed)}
+function ensureSystem(){
+ if(!state.solarSystem||!state.solarSystem.planets||!state.solarSystem.planets.length){
+  state.solarSystem=genSolarSystem(state.level,state.nearbySeed||1);
+ }
+ state.nearby=state.solarSystem.planets;
+ return state.solarSystem;
+}
+function ensureNearby(){return ensureSystem().planets}
 function startGame(){
- state.started=true;ensureNearby();
- if(!state.currentPlanet){const p=state.nearby.find(x=>typeById(x.typeId).reqLevel<=state.level)||state.nearby[0];landOn(p,true)}
- screen='planet';save();render();
+ state.started=true;ensureSystem();
+ screen=state.currentPlanet?'planet':'universe';
+ save();render();
 }
 function landOn(planet,first){
- state.currentPlanet=planet;state.areaIndex=0;selected=null;
+ const check=canTravelTo(state,planet);
+ if(!check.ok&&!first)return false;
+ ensureSystem();
+ state.currentPlanet=planet;state.areaIndex=0;state.daypart='day';selected=null;sceneCreatures=[];
  const isNew=!state.visited[planet.id];
  registerPlanet(state,planet);
- state.nearby=genNearby(state.level,++state.nearbySeed);
- screen='planet';save();
+ screen='planet';modal=null;save();
  AudioSys.startBgm(planet);
  if(isNew)modal={kind:'landing',planet};
  render();
+ return true;
+}
+function goAnotherSystem(){
+ state.nearbySeed=(+state.nearbySeed||1)+1;
+ state.solarSystem=genSolarSystem(state.level,state.nearbySeed);
+ state.nearby=state.solarSystem.planets;
+ state.currentPlanet=null;state.areaIndex=0;selected=null;sceneCreatures=[];modal=null;
+ screen='universe';save();render();
 }
 function visibleSpecies(){
  const p=currentPlanet();if(!p)return[];
@@ -645,22 +719,28 @@ function titleHtml(){
  '<button data-act="nav" data-screen="dex">図鑑を見る</button></div></div>';
 }
 function universeHtml(){
- ensureNearby();
- const cards=state.nearby.map((p,i)=>{
+ const system=ensureSystem(),star=system.star;
+ const planets=solarLayout(system).map(({planet:p,index:i,x,y})=>{
   const t=typeById(p.typeId),locked=t.reqLevel>state.level;
-  const pp=planetWithParams(p);
-  return '<div class="cardItem"><canvas class="planetCv" width="320" height="220" data-planet="'+i+'"></canvas>'+
-  '<h3>'+esc(p.name)+'</h3><div class="muted small">'+esc(t.name)+' ／ 距離 '+p.distance+'</div>'+
-  '<div class="chips"><span class="chip">'+p.temp+'℃</span><span class="chip">湿度 '+pp.humidity+'%</span>'+
-  '<span class="chip">重力 '+p.gravity+'G</span><span class="chip">衛星 '+pp.moons+'</span>'+
-  (pp.ring?'<span class="chip">環あり</span>':'')+'<span class="chip">1日 '+pp.dayLength+'時間</span></div>'+
-  '<div class="small">'+esc(t.desc)+'</div><div class="small muted">'+esc(pp.tendency)+' ／ '+esc(p.feature)+'</div>'+
-  (locked?'<p class="warn">必要レベル '+t.reqLevel+'（宇宙船と探索者の強化）</p>':'')+
-  '<div class="actions"><button data-act="travel" data-i="'+i+'" '+(locked?'disabled':'')+'>'+(locked?'まだ行けない':'この惑星へ')+'</button></div></div>';
+  const isCurrent=state.currentPlanet&&state.currentPlanet.id===p.id;
+  const visited=!isCurrent&&state.visited[p.id];
+  const size=58+Math.min(30,i*5);
+  return '<button class="orbitPlanet'+(locked?' locked':'')+(isCurrent?' current':'')+(visited?' visited':'')+'"'+
+  ' data-act="planetPreview" data-id="'+p.id+'" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%;--ps:'+size+'px"'+
+  ' aria-label="'+esc(p.name)+'（'+esc(t.name)+'）">'+
+  '<canvas class="orbitPlanetCv" width="180" height="180" data-planet="'+i+'"></canvas>'+
+  (locked?'<span class="lockBadge">Lv'+t.reqLevel+'</span>':'')+
+  (isCurrent?'<span class="hereBadge">現在地</span>':'')+
+  '<span class="tag'+((y<50&&!isCurrent)?' tagUp':'')+(x<26?' tagLeft':x>74?' tagRight':'')+'">'+esc(p.name)+(visited?'・訪問済み':'')+'</span></button>';
  }).join('');
- return '<section class="panel"><h2>宇宙マップ</h2><canvas id="universeCv" width="960" height="300" style="width:100%;height:auto;display:block;border:2px solid #2b4a73"></canvas>'+
- '<div class="actions"><button data-act="refreshNearby">近辺を再スキャン</button></div></section>'+
- '<div class="grid">'+cards+'</div>';
+ return '<section class="panel"><h2>宇宙マップ <span class="systemName">'+esc(star.name)+'系</span></h2>'+
+ '<div class="solarWrap"><canvas id="universeCv" width="920" height="920"></canvas>'+planets+
+ '<div class="sunInfo" aria-label="太陽系ID '+esc(system.id)+'、惑星'+system.planets.length+'、'+esc(star.label)+'">'+
+ '<span class="sunId">ID '+esc(system.id)+'</span>'+
+ '<span>惑星 '+system.planets.length+'</span>'+
+ '<span>'+esc(star.short||star.label)+'</span></div></div>'+
+ '<p class="muted small">惑星をタップすると情報が見られる。一度離れた惑星には戻れない。</p>'+
+ '<div class="actions"><button data-act="anotherSystem">別の太陽系へ</button></div></section>';
 }
 function planetHtml(){
  const p=currentPlanet();
@@ -754,7 +834,7 @@ function dexHtml(){
   '<span class="chip">重力 '+p.gravity+'G</span><span class="chip">衛星 '+planetWithParams(p).moons+'</span></div>'+
   '<div class="small">'+esc(t.desc)+'</div>'+
   '<div class="small muted">出会った生物: '+(enc.length?enc.map(x=>esc(x.name)).join('、'):'まだいない')+'</div>'+
-  '<div class="actions"><button data-act="revisit" data-pid="'+p.id+'">再訪する</button></div></div>';
+  '</div>';
  }).join('')+'</div>';
 }
 function settingsHtml(){
@@ -767,11 +847,23 @@ function settingsHtml(){
  '<label style="flex:1 1 130px"><input type="file" id="importFile" accept=".json,application/json" style="display:none"><button data-act="importFileBtn" type="button">ファイルから読み込む</button></label></div>'+
  '<div id="exportBox"></div></section>';
 }
+function planetModalActions(m,p,t){
+ if(m.kind!=='planetPreview')
+  return '<div class="actions"><button class="primary" data-act="closeModal">探索する</button></div>';
+ const check=canTravelTo(state,p);
+ let main;
+ if(check.ok)main='<button class="primary" data-act="travelSystem" data-id="'+p.id+'">この惑星へ行く</button>';
+ else if(check.current)main='<button class="primary" data-act="closeModal">現在地（探索に戻る）</button>';
+ else main='<button disabled>'+esc(check.reason)+'</button>';
+ return '<div class="rows"><div><span>必要レベル</span><b>'+t.reqLevel+(check.locked?'（未到達）':'')+'</b></div>'+
+ '<div><span>軌道</span><b>内側から '+(p.distance||((p.orbitIndex||0)+1))+' 番目</b></div></div>'+
+ '<div class="actions">'+main+'<button data-act="closeModal">閉じる</button></div>';
+}
 function modalHtml(){
  const m=modal;if(!m)return'';
- if(m.kind==='landing'||m.kind==='planetInfo'){
+ if(m.kind==='landing'||m.kind==='planetInfo'||m.kind==='planetPreview'){
   const p=m.planet,t=typeById(p.typeId);
-  return '<div class="modal"><div class="modalCard"><canvas id="landingCv" width="560" height="380"></canvas>'+
+  return '<div class="modal"><div class="modalCard'+(m.kind==='planetPreview'?' planetPreviewCard':'')+'"><canvas id="landingCv" width="560" height="380"></canvas>'+
   '<h2>'+esc(p.name)+'</h2><div class="muted">'+esc(t.name)+'</div>'+
   '<div class="rows"><div><span>気候</span><b>'+esc(p.climate)+'</b></div>'+
   '<div><span>気温</span><b>'+p.temp+'℃</b></div><div><span>酸素</span><b>'+p.oxygen+'%</b></div>'+
@@ -782,7 +874,7 @@ function modalHtml(){
   '<div><span>生物の傾向</span><b>'+esc(planetWithParams(p).tendency)+'</b></div>'+
   '<div><span>エリア</span><b>'+p.areas.map(a=>esc(a.name)).join('・')+'</b></div>'+
   '<div><span>特徴</span><b>'+esc(p.feature)+'</b></div></div>'+
-  '<p class="small">'+esc(t.desc)+'</p><div class="actions"><button class="primary" data-act="closeModal">探索する</button></div></div></div>';
+  '<p class="small">'+esc(t.desc)+'</p>'+planetModalActions(m,p,t)+'</div></div>';
  }
  if(m.kind==='name'){
   return '<div class="modal"><div class="modalCard"><canvas id="nameCv" width="320" height="320"></canvas>'+
@@ -826,6 +918,36 @@ function drawCardScene(ctx,c,frame,w,h){
  drawCreature(tmp.getContext('2d'),c,frame,380,380,{});
  ctx.drawImage(tmp,w/2-190,h-392);
 }
+function drawSolarSystem(ctx,system,w,h){
+ const cx=w/2,cy=h/2,star=system.star;
+ px(ctx,0,0,w,h,'#02040c');drawStars(ctx,w,h,'system'+system.seed,170);
+ /* 軌道の輪 */
+ solarLayout(system).forEach(({radius})=>{
+  ctx.strokeStyle='rgba(95,150,200,.42)';ctx.lineWidth=2;ctx.setLineDash([7,7]);
+  ctx.beginPath();ctx.arc(cx,cy,radius*w,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+ });
+ /* 太陽: 中心にピクセルで描画。ID等の文字はHTML側で太陽の中心に重ねる */
+ const g=rngFrom('sun:'+system.seed),r=star.radius||88,cell=6;
+ const glow=ctx.createRadialGradient(cx,cy,r*.2,cx,cy,r*2.1);
+ glow.addColorStop(0,star.glow);glow.addColorStop(1,'rgba(0,0,0,0)');
+ ctx.fillStyle=glow;ctx.fillRect(cx-r*2.1,cy-r*2.1,r*4.2,r*4.2);
+ for(let i=0;i<(star.flare||7);i++){
+  const a=i/(star.flare||7)*Math.PI*2+g.rf(-.2,.2),len=r*g.rf(1.25,1.55);
+  ctx.strokeStyle=star.edge;ctx.lineWidth=7;ctx.beginPath();
+  ctx.moveTo(cx+Math.cos(a)*r*.92,cy+Math.sin(a)*r*.92);
+  ctx.lineTo(cx+Math.cos(a)*len,cy+Math.sin(a)*len);ctx.stroke();
+ }
+ for(let y=-r;y<r;y+=cell)for(let x=-r;x<r;x+=cell){
+  const d=Math.hypot(x,y);if(d>r)continue;
+  const t=d/r;let col=t<.45?star.core:t<.78?star.mid:star.edge;
+  if(g.r()<.08)col=shade(col,.82);
+  px(ctx,cx+x,cy+y,cell,cell,col);
+ }
+ for(let i=0;i<(star.spots||5);i++){
+  const a=g.r()*6.28,d=g.r()*r*.62;
+  px(ctx,cx+Math.cos(a)*d-8,cy+Math.sin(a)*d-5,16,10,shade(star.edge,.8));
+ }
+}
 function paintCanvases(){
  const title=document.getElementById('titleScene');
  if(title){const p=genPlanet('title','jungle');drawScene(title.getContext('2d'),p,0,'night',960,420);
@@ -833,18 +955,11 @@ function paintCanvases(){
   drawCreature(tmp.getContext('2d'),sp,30,220,220,{});title.getContext('2d').drawImage(tmp,610,190);}
  const logo=document.getElementById('logoCv');if(logo)drawLogo(logo.getContext('2d'),900,300);
  const uni=document.getElementById('universeCv');
- if(uni){const ctx=uni.getContext('2d');px(ctx,0,0,960,300,'#04070d');drawStars(ctx,960,300,'uni'+state.nearbySeed,130);
-  const g=rngFrom('uni'+state.nearbySeed);
-  state.nearby.forEach((p,i)=>{const x=90+i*155+g.rf(-25,25),y=80+(i%2)*130+g.rf(-25,25);
-   const tmp=document.createElement('canvas');tmp.width=150;tmp.height=150;drawPlanetArt(tmp.getContext('2d'),p,150,150);
-   ctx.globalAlpha=typeById(p.typeId).reqLevel>state.level?.38:1;ctx.drawImage(tmp,x-55,y-55,110,110);ctx.globalAlpha=1;
-   ctx.fillStyle='#e6eef8';ctx.font='20px DotGothic16, monospace';ctx.textAlign='center';ctx.fillText(p.name,x,y+78);});
-  ctx.strokeStyle='rgba(95,134,173,.35)';ctx.lineWidth=2;
-  state.nearby.forEach((p,i)=>{const g2=rngFrom('uni'+state.nearbySeed);
-   const pts=state.nearby.map((q,j)=>[90+j*155+g2.rf(-25,25),80+(j%2)*130+g2.rf(-25,25)]);
-   ctx.beginPath();ctx.moveTo(480,150);ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke()});
-  px(ctx,474,144,12,12,'#ffffff');px(ctx,466,149,28,3,'#ffe28a');}
- document.querySelectorAll('.planetCv').forEach(cv=>{const p=state.nearby[+cv.dataset.planet];if(p)drawPlanetArt(cv.getContext('2d'),p,320,220)});
+ if(uni)drawSolarSystem(uni.getContext('2d'),ensureSystem(),920,920);
+ document.querySelectorAll('.orbitPlanetCv').forEach(cv=>{
+  const pl=ensureSystem().planets[+cv.dataset.planet];
+  if(pl)drawPlanetArt(cv.getContext('2d'),pl,180,180,{transparent:true,radiusFactor:.4});
+ });
  const area=document.getElementById('areaScene');
  if(area&&currentPlanet())drawScene(area.getContext('2d'),currentPlanet(),state.areaIndex,state.daypart,960,600);
  const room=document.getElementById('roomScene');
@@ -951,8 +1066,11 @@ function bind(){
    if(act==='start'){AudioSys.sfx('click');startGame()}
    else if(act==='nav'){screen=el.dataset.screen;if(screen==='planet'&&!currentPlanet())screen='universe';if(screen==='planet')sceneCreatures=[];save();render()}
    else if(act==='mute'){state.muted=!state.muted;if(state.muted)AudioSys.stop();else if(currentPlanet())AudioSys.startBgm(currentPlanet());save();render()}
-   else if(act==='travel'){const p=state.nearby[+el.dataset.i];if(p&&typeById(p.typeId).reqLevel<=state.level)landOn(p)}
-   else if(act==='refreshNearby'){state.nearby=genNearby(state.level,++state.nearbySeed);save();render()}
+   else if(act==='planetPreview'){const p=ensureSystem().planets.find(x=>x.id===el.dataset.id);
+    if(p){modal={kind:'planetPreview',planet:p};AudioSys.sfx('click');render()}}
+   else if(act==='travelSystem'){const p=ensureSystem().planets.find(x=>x.id===el.dataset.id);
+    if(p)landOn(p)}
+   else if(act==='anotherSystem'){AudioSys.sfx('click');goAnotherSystem()}
    else if(act==='area'){state.areaIndex=+el.dataset.i;selected=null;sceneCreatures=[];save();render()}
    else if(act==='daypart'){state.daypart=state.daypart==='day'?'night':'day';selected=null;sceneCreatures=[];save();render()}
    else if(act==='planetInfo'){modal={kind:'planetInfo',planet:currentPlanet()};render()}
@@ -973,7 +1091,6 @@ function bind(){
    else if(act==='shareCreature'){const c=state.creatures.find(x=>x.id===el.dataset.id);if(c)shareCreatureImage(c)}
    else if(act==='shareDex'){const c=state.creatures[0];if(c)shareCreatureImage(c);else toast('共有できる生物がまだいない。')}
    else if(act==='dexTab'){state.dexTab=el.dataset.tab;save();render()}
-   else if(act==='revisit'){const e=state.planetDex[el.dataset.pid];if(e)landOn(e.planet)}
    else if(act==='export'){const text=exportState(state);
     downloadBlob(new Blob([text],{type:'application/json'}),'planet-save.json');
     const box=document.getElementById('exportBox');if(box)box.innerHTML='<textarea readonly>'+esc(text)+'</textarea>';
@@ -997,11 +1114,11 @@ function bind(){
  if(nameInput)nameInput.addEventListener('keydown',e=>{if(e.key==='Enter')confirmName()});
 }
 if(typeof document!=='undefined'){
- load();ensureNearby();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=11')}catch(e){}}
+ load();ensureSystem();
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=12')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
- module.exports={PLANET_TYPES,ROOMS,genPlanet,genNearby,genSpecies,speciesForArea,makeIndividual,captureCheck,applyCapture,
+ module.exports={PLANET_TYPES,ROOMS,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,captureCheck,applyCapture,
  registerPlanet,registerEncounter,refillStock,stockCapacity,gainXp,levelFromXp,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor,planetParams,planetWithParams,typeById};
 }
