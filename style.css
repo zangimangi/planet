@@ -1130,3 +1130,20 @@ button.habitatPlate.roomTitleBtn .roomZoomHint{pointer-events:none}
 @media(max-width:640px){
  .screen-universe .orbitPlanet .tag{font-size:9px;padding:0 2px;max-width:78px}
 }
+
+/* v43 宇宙マップ: 惑星本体を少し小さくし、ラベル・現在地バッジの間隔を確保する */
+.screen-universe .orbitPlanet canvas{width:72%;height:72%;margin:14% auto 0}
+.orbitPlanet.current::after{inset:13%}
+.orbitPlanet .tag{bottom:-8px}
+.orbitPlanet .tagUp{bottom:auto;top:-8px}
+.orbitPlanet .tagLeft{left:auto;right:calc(100% + 3px);top:50%;bottom:auto;transform:translateY(-50%)}
+.orbitPlanet .tagRight{left:calc(100% + 3px);top:50%;bottom:auto;transform:translateY(-50%)}
+.orbitPlanet .hereBadgeDown{top:auto;bottom:-24px}
+.orbitPlanet .hereBadgeRight{top:50%;left:calc(100% + 4px);transform:translateY(-50%)}
+.orbitPlanet .hereBadgeLeft{top:50%;left:auto;right:calc(100% + 4px);transform:translateY(-50%)}
+@media(max-width:640px){
+ .orbitPlanet .tag{bottom:-6px}
+ .orbitPlanet .tagUp{bottom:auto;top:-6px}
+ .orbitPlanet .hereBadge{top:-20px}
+ .orbitPlanet .hereBadgeDown{top:auto;bottom:-20px}
+}

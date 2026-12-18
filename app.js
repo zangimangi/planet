@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 4.0.0（資産v42） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 5.0.0（資産v43） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=42;
-const DISPLAY_VERSION='4.0.0';
+const APP_VERSION=43;
+const DISPLAY_VERSION='5.0.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -517,111 +517,176 @@ const BODY_PLANS={
   traits:['はさみを上げて威嚇する','泡を吹くのが得意','横歩き競争に自信がある','脱皮した甲羅を飾る']}
 };
 
-/* 体型は基本22種×4=88種。各基本体型に有機的な亜型を3種ずつ加える。
-   亜型は名前・色・模様・目・声・生態・出現しやすい環境と、
-   描画時の特徴パーツ（発光・膜・眼柄・触手・冠など）が変わる。
-   機械型・幽霊型のような生物らしくない形は入れない。 */
-/* [id, 名前, 出やすい環境, 特徴パーツ, 生態の一文] */
-const BODY_SUBTYPES={
- fish:[['deepfish','深海魚型','water','glow','暗い深みで体の発光器官を光らせ、獲物と仲間を引き寄せる'],
-  ['flyingfish','飛魚型','water','fin','大きな胸ビレを広げて水面すれすれを滑空し、敵から逃げる'],
-  ['riverfish','川魚型','water','stripe','流れの速い川で岩陰に身を寄せ、流れてくる餌を待つ']],
- insect:[['beetle','甲虫型','forest','shell','硬い鞘翅で体を守り、角で木の実や倒木を押しのける'],
-  ['dragonfly','蜻蛉型','water','membrane','透き通る翅を高速で震わせ、水辺を自在に飛び回る'],
-  ['cicada','蝉型','forest','crest','腹を震わせて大きな声で鳴き、木の幹に張り付いて樹液を吸う']],
- bird:[['owl','フクロウ型','forest','eyestalk','大きな目と静かな羽音で、夜の森を音もなく飛ぶ'],
-  ['penguin','ペンギン型','snow','stripe','翼をヒレのように使い、冷たい水を泳いで魚を追う'],
-  ['hummingbird','ハチドリ型','forest','fin','翅を高速で震わせて花の前で静止し、蜜を吸う']],
- beast:[['unicornbeast','一角獣型','forest','horn','額の一本角で木の実を落とし、群れの先頭を歩く'],
-  ['longear','長耳型','desert','eyestalk','大きな耳で遠くの音を聞き分け、跳ねて素早く逃げる'],
-  ['roundbeast','丸獣型','snow','spots','丸い体と厚い毛皮で寒さをしのぎ、転がるように移動する']],
- reptile:[['lizard','トカゲ型','desert','stripe','細い体と長い尾で岩場を素早く駆け、壁も登る'],
-  ['crocodile','ワニ型','water','spikes','水辺で目と鼻だけを出して待ち、大きな顎で獲物を捕らえる'],
-  ['chameleon','カメレオン型','forest','eyestalk','左右別々に動く目と長い舌で、枝の上から虫を捕る']],
- jelly:[['moonjelly','月クラゲ型','water','glow','月のように丸い傘を光らせ、潮の流れに身を任せる'],
-  ['sailjelly','帆クラゲ型','float','membrane','帆のような膜を風に受け、空や水面を漂って移動する'],
-  ['starjelly','星クラゲ型','float','star','傘の星模様が光り、暗い場所で仲間への合図になる']],
- crustacean:[['shrimp','エビ型','water','tentacle','長い触角と曲がった体で、後ろ向きに素早く跳ねて逃げる'],
-  ['hermit','ヤドカリ型','water','shell','空の殻を背負って暮らし、成長すると大きな殻へ引っ越す'],
-  ['barnacle','フジツボ型','rock','spikes','岩に張り付いて殻の蓋を開け、羽毛のような脚で餌を集める']],
- plant:[['flowercrown','花冠型','forest','crest','頭の花冠から甘い香りを放ち、虫や小鳥を呼び寄せる'],
-  ['vine','蔦巻型','forest','tentacle','長い蔦を木や岩に巻き付け、光と水の場所へ伸びていく'],
-  ['pitcher','捕虫型','forest','glow','壺のような葉に甘い蜜をため、小さな虫を捕らえる']],
- amphibian:[['frog','カエル型','water','spots','発達した後脚で跳ね、長い舌で虫を捕らえる'],
-  ['salamander','サンショウウオ型','water','stripe','冷たい渓流の岩陰に棲み、湿った皮膚で呼吸する'],
-  ['newt','イモリ型','water','crest','鮮やかな腹の色で敵を驚かせ、池と陸地を行き来する']],
- mollusk:[['slug','ナメクジ型','forest','eyestalk','殻のない柔らかい体で、湿った落ち葉の下を滑って進む'],
-  ['snail','カタツムリ型','forest','shell','渦巻きの殻を背負い、眼柄を伸ばして周囲を見回す'],
-  ['squid','イカ型','water','fin','筒状の体から水を噴き出して泳ぎ、10本の腕で獲物を捕らえる']],
- crystal:[['quartz','水晶型','rock','spikes','透明な水晶の体で光を集め、洞窟の暗闇を照らす'],
-  ['gem','宝石型','rock','star','宝石のような多面体が七色に輝き、光の角度で色が変わる'],
-  ['icecrystal','氷晶型','snow','glow','氷の結晶でできた体が冷気を放ち、雪原で淡く光る']],
- serpent:[['seaserpent','ウミヘビ型','water','fin','尾を平たくして泳ぎ、珊瑚や岩礁の間をくねって進む'],
-  ['tsuchinoko','ツチノコ型','forest','spots','太く短い体で跳ねるように進み、木の実を丸呑みする'],
-  ['hornserpent','角蛇型','desert','horn','頭の角で砂を掘り、昼の熱を避けて地中に潜む']],
- turtle:[['seaturtle','海亀型','water','fin','大きな前ヒレで海を泳ぎ、砂浜に上がって休む'],
-  ['landturtle','陸亀型','desert','shell','高い甲羅と太い脚で乾いた大地をゆっくり歩く'],
-  ['rockturtle','岩亀型','rock','spikes','岩のような甲羅で身を隠し、苔や小石を背負って暮らす']],
- bat:[['nightwing','夜翼型','forest','membrane','大きな膜の翼で夜空を滑空し、反響で獲物を見つける'],
-  ['cavebat','洞窟コウモリ型','rock','eyestalk','洞窟の天井に群れてぶら下がり、夕方に一斉に飛び立つ'],
-  ['fruitbat','果実コウモリ型','forest','spots','大きな目と鋭い嗅覚で熟れた果物を見つけ、蜜も舐める']],
- octopus:[['earedopus','耳タコ型','water','fin','耳のようなヒレを羽ばたかせ、深い海を漂って泳ぐ'],
-  ['stripedopus','縞タコ型','water','stripe','体の縞模様を変えて岩や砂に溶け込み、獲物を待つ'],
-  ['glowopus','発光タコ型','water','glow','腕の吸盤が光り、暗い海で仲間と合図を交わす']],
- seahorse:[['crownseahorse','冠海馬型','water','crest','頭の冠のような突起が個性で、海草につかまって休む'],
-  ['leafseahorse','葉海馬型','water','leaf','葉のような付属肢で海草に溶け込み、敵の目を逃れる'],
-  ['stripeseahorse','縞海馬型','water','stripe','体の縞模様で珊瑚の影に溶け込み、小さな生物を吸い込む']],
- spider:[['webspider','網張り型','forest','ring','大きな円網を張り、糸の振動で獲物の位置を知る'],
-  ['jumpingspider','跳蛛型','forest','eyestalk','大きな目で距離を測り、跳んで獲物に飛びかかる'],
-  ['crabspider','蟹蛛型','forest','spots','カニのように横歩きし、花の上で待ち伏せする']],
- butterfly:[['moth','蛾型','forest','spots','羽毛のような触角と地味な翅で、夜に花の蜜を吸う'],
-  ['swallowtail','揚羽型','forest','stripe','尾状の突起のある大きな翅で、花畑を優雅に飛ぶ'],
-  ['whitebutterfly','紋白型','forest','spots','白い翅に黒い紋があり、昼の草原をひらひらと舞う']],
- fungus:[['capfungus','傘茸型','forest','crest','大きな傘を開いて胞子を放ち、湿った倒木のそばで暮らす'],
-  ['sporefungus','胞子茸型','forest','spots','体から胞子を雲のように放ち、風に乗せて仲間を増やす'],
-  ['glowfungus','発光茸型','rock','glow','傘の裏が淡く光り、暗い洞窟や森を照らす']],
- tentacle:[['eyestalk','眼柄型','water','eyestalk','長い眼柄を伸ばして周囲を見回し、触手で餌をつかむ'],
-  ['sucker','吸盤型','rock','tentacle','吸盤のある触手で岩や木に張り付き、器用に移動する'],
-  ['glowtentacle','発光触手型','water','glow','触手の先が光り、暗い場所で獲物をおびき寄せる']],
- manta:[['ray','エイ型','water','membrane','平たい体と大きな胸ビレを波打たせ、海底近くを泳ぐ'],
-  ['sailwing','帆翼型','float','crest','背中の帆のような膜で風を受け、雲の上を滑空する'],
-  ['starmembrane','星膜型','float','star','膜の星模様が光り、夜空に溶け込むように漂う']],
- crab:[['bigclaw','大鋏型','water','spikes','片方だけ大きなはさみを振って、仲間へ合図を送る'],
-  ['smallcrab','小蟹型','water','spots','小さな体で岩陰や潮溜まりを素早く横歩きする'],
-  ['rockcrab','岩蟹型','rock','shell','岩のような甲羅で身を隠し、海岸の岩場で暮らす']]
+/* 生物の体型は基本型50種のみ（亜型・派生型はない）。
+   魚型・深海魚型・虫型・甲虫型・蜻蛉型・鳥型・フクロウ型・ペンギン型・獣型・一角獣型・
+   長耳型・爬虫型・トカゲ型・ワニ型・カメレオン型・クラゲ型・甲殻型・
+   エビ型・ヤドカリ型・植物型・花冠型・捕虫型・両生型・カエル型・軟体型・
+   カタツムリ型・イカ型・結晶型・宝石型・蛇型・ツチノコ型・亀型・海亀型・
+   コウモリ型・タコ型・海馬型・クモ型・蝶型・キノコ型・触手型・膜翼型・カニ型・
+   象型・虎型・猿型・ライオン型・キリン型・カバ型・熊型・ウサギ型。
+   機械型・幽霊型のような生物らしくない形は入れない。
+   group は出現傾向・動きの高さ・パーツ候補を共有する系統で、型そのものは50種すべて独立している。 */
+const PLAN_ORDER=['fish','deepfish','insect','beetle','dragonfly','bird','owl','penguin',
+ 'beast','unicornbeast','longear','reptile','lizard','crocodile','chameleon','jelly',
+ 'crustacean','shrimp','hermit','plant','flowercrown','pitcher','amphibian','frog',
+ 'mollusk','snail','squid','crystal','gem','serpent','tsuchinoko','turtle','seaturtle',
+ 'bat','octopus','seahorse','spider','butterfly','fungus','tentacle','manta','crab',
+ 'elephant','tiger','monkey','lion','giraffe','hippo','bear','rabbit'];
+/* [id, 名前, 系統, 出やすい環境, 生態の一文, 色相のずれ] */
+const EXTRA_PLANS=[
+ ['deepfish','深海魚型','fish','water','暗い深みで頭の発光器官を光らせ、獲物と仲間を引き寄せる',70],
+ ['beetle','甲虫型','insect','forest','硬い鞘翅で体を守り、角で木の実や倒木を押しのける',40],
+ ['dragonfly','蜻蛉型','insect','water','透き通る翅を高速で震わせ、水辺を自在に飛び回る',110],
+ ['owl','フクロウ型','bird','forest','大きな目と静かな羽音で、夜の森を音もなく飛ぶ',30],
+ ['penguin','ペンギン型','bird','snow','翼をヒレのように使い、冷たい水を泳いで魚を追う',200],
+ ['unicornbeast','一角獣型','beast','forest','額の一本角で木の実を落とし、群れの先頭を歩く',90],
+ ['longear','長耳型','beast','desert','大きな耳で遠くの音を聞き分け、跳ねて素早く逃げる',150],
+ ['lizard','トカゲ型','reptile','desert','細い体と長い尾で岩場を素早く駆け、壁も登る',60],
+ ['crocodile','ワニ型','reptile','water','水辺で目と鼻だけを出して待ち、大きな顎で獲物を捕らえる',-30],
+ ['chameleon','カメレオン型','reptile','forest','左右別々に動く目と長い舌で、枝の上から虫を捕る',120],
+ ['shrimp','エビ型','crustacean','water','長い触角と曲がった体で、後ろ向きに素早く跳ねて逃げる',25],
+ ['hermit','ヤドカリ型','crustacean','water','空の殻を背負って暮らし、成長すると大きな殻へ引っ越す',80],
+ ['flowercrown','花冠型','plant','forest','頭の花冠から甘い香りを放ち、虫や小鳥を呼び寄せる',140],
+ ['pitcher','捕虫型','plant','forest','壺のような葉に甘い蜜をため、小さな虫を捕らえる',-60],
+ ['frog','カエル型','amphibian','water','発達した後脚で跳ね、長い舌で虫を捕らえる',35],
+ ['snail','カタツムリ型','mollusk','forest','渦巻きの殻を背負い、眼柄を伸ばして周囲を見回す',55],
+ ['squid','イカ型','mollusk','water','筒状の体から水を噴き出して泳ぎ、10本の腕で獲物を捕らえる',-45],
+ ['gem','宝石型','crystal','rock','宝石のような多面体が七色に輝き、光の角度で色が変わる',100],
+ ['tsuchinoko','ツチノコ型','serpent','forest','太く短い体で跳ねるように進み、木の実を丸呑みする',45],
+ ['seaturtle','海亀型','turtle','water','大きな前ヒレで海を泳ぎ、砂浜に上がって休む',75]
+];
+/* 新規の哺乳類型8種。色は種らしい色を土台に、ゲノムで個体差がつく */
+const MAMMAL_PLANS={
+ elephant:{name:'象型',group:'beast',habitatAffinity:'forest',motions:['walk','walk','sleepy'],foods:['fruit','fruit','nectar'],
+  personalities:['のんびり','人懐こい','マイペース','甘えん坊'],sizes:['大きい','とても大きい','中くらい'],
+  eyes:['dot','big','sleepy'],patterns:['speckle','spots','belly','none'],
+  colors:['#9db4c8','#8fa8c8','#b8c4d4','#a8b8c8','#c4b8d4','#93a8b8'],
+  voice:{waves:['triangle','sine'],base:[220,420],labels:['パオーン','プァー','モォー']},
+  adaptations:['長い鼻で水や木の実をつかみ、大きな耳で体温を逃がす','太い脚で大地をゆっくり歩き、群れで子を守る','牙で木の皮を剥ぎ、鼻で匂いの地図を読む'],
+  traits:['鼻で水を噴いて遊ぶ','耳をぱたぱた動かして涼む','仲間の背に鼻を乗せて挨拶する']},
+ tiger:{name:'虎型',group:'beast',habitatAffinity:'forest',motions:['walk','walk','hop'],foods:['fish','bug','fish'],
+  personalities:['警戒心が強い','マイペース','好奇心旺盛','のんびり'],sizes:['大きい','中くらい','大きい'],
+  eyes:['dot','big','star'],patterns:['stripes','stripes','belly','none'],
+  colors:['#ffb347','#ff9a3d','#f4a259','#ffb877','#e8935c','#ffc46b'],
+  voice:{waves:['sawtooth','triangle'],base:[300,560],labels:['ガオ','グルル','ニャー']},
+  adaptations:['縞模様で草むらに溶け込み、音もなく獲物に近づく','しなやかな体で跳び、水辺も泳いで渡る','鋭い爪と牙を持ち、縄張りを匂いで知らせる'],
+  traits:['縞の模様が個体ごとに違う','日向で丸くなって眠る','水浴びが大好き']},
+ monkey:{name:'猿型',group:'beast',habitatAffinity:'forest',motions:['hop','walk','hop'],foods:['fruit','fruit','bug'],
+  personalities:['好奇心旺盛','人懐こい','食いしん坊','甘えん坊'],sizes:['小さい','中くらい','中くらい'],
+  eyes:['big','dot','star'],patterns:['belly','spots','speckle','none'],
+  colors:['#c98f5c','#b87a4a','#d8a878','#a8734a','#e0b890','#9a7a5c'],
+  voice:{waves:['square','triangle'],base:[700,1300],labels:['ウキキ','キャッ','ホホ']},
+  adaptations:['器用な手と長い尾で枝を渡り、木の実を集める','群れで暮らし、毛づくろいで絆を深める','表情と声で仲間と細かく意思を通わせる'],
+  traits:['尾で枝にぶら下がって休む','集めた木の実を頬にためる','真似っこが上手い']},
+ lion:{name:'ライオン型',group:'beast',habitatAffinity:'desert',motions:['walk','sleepy','walk'],foods:['fish','bug','fruit'],
+  personalities:['マイペース','のんびり','警戒心が強い','甘えん坊'],sizes:['大きい','大きい','中くらい'],
+  eyes:['dot','sleepy','big'],patterns:['belly','speckle','none','spots'],
+  colors:['#e8c47a','#dcb26a','#f0d094','#d4a85c','#e8bc88','#cfa15e'],
+  voice:{waves:['sawtooth','triangle'],base:[260,480],labels:['ガオー','グルル','モフ']},
+  adaptations:['立派なたてがみで威厳を示し、群れで暮らす','昼は木陰で眠り、夕方に活動を始める','大きな声が遠くまで響き、縄張りを知らせる'],
+  traits:['たてがみの色が個性になる','あくびがとても大きい','仲間と身を寄せて眠る']},
+ giraffe:{name:'キリン型',group:'beast',habitatAffinity:'desert',motions:['walk','walk','sleepy'],foods:['fruit','nectar','fruit'],
+  personalities:['のんびり','臆病','マイペース','好奇心旺盛'],sizes:['とても大きい','大きい','大きい'],
+  eyes:['big','dot','sleepy'],patterns:['spots','spots','speckle','none'],
+  colors:['#f4d35e','#eec95c','#f7dc7a','#e8c47a','#f2c14e','#ecd28a'],
+  voice:{waves:['sine','triangle'],base:[500,900],labels:['モォ','フーン','ポロン']},
+  adaptations:['長い首で高い木の葉を食べ、遠くの敵も見渡す','体の斑点模様で木漏れ日に溶け込む','長い脚でゆったり歩き、走ると速い'],
+  traits:['斑点の形が個体ごとに違う','首を曲げて眠る姿勢が決まっている','舌が長くて器用']},
+ hippo:{name:'カバ型',group:'beast',habitatAffinity:'water',motions:['walk','swim','sleepy'],foods:['fruit','nectar','fruit'],
+  personalities:['のんびり','食いしん坊','マイペース','甘えん坊'],sizes:['大きい','とても大きい','中くらい'],
+  eyes:['dot','big','sleepy'],patterns:['speckle','belly','spots','none'],
+  colors:['#a89cc8','#9a8fc0','#b8a8cc','#8f9bb8','#c0a8b8','#a398b8'],
+  voice:{waves:['triangle','sine'],base:[240,460],labels:['モォー','ブフォ','ガバ']},
+  adaptations:['昼は水に浸かって体を冷やし、夜に草を食べる','大きな口を開けて威嚇し、仲間と挨拶する','目と耳と鼻が頭の上にあるため、水面から顔だけ出せる'],
+  traits:['水中で耳をぱたぱた動かす','あくびのような口開けが挨拶','泥浴びが大好き']},
+ bear:{name:'熊型',group:'beast',habitatAffinity:'forest',motions:['walk','sleepy','walk'],foods:['fish','fruit','nectar'],
+  personalities:['のんびり','食いしん坊','マイペース','甘えん坊'],sizes:['大きい','大きい','中くらい'],
+  eyes:['dot','big','sleepy'],patterns:['belly','speckle','spots','none'],
+  colors:['#a8734a','#96603c','#b8845c','#8a5a34','#c49a72','#7d6a58'],
+  voice:{waves:['triangle','sawtooth'],base:[280,520],labels:['モフ','グルル','クゥン']},
+  adaptations:['大きな体と鋭い爪で木に登り、木の実や魚を捕る','冬は巣穴で眠り、蓄えた脂肪で過ごす','優れた嗅覚で遠くの食べ物の匂いを嗅ぎ分ける'],
+  traits:['蜂蜜の場所をよく覚えている','背中を木にこすりつける','眠ると小さく鼻を鳴らす']},
+ rabbit:{name:'ウサギ型',group:'beast',habitatAffinity:'forest',motions:['hop','hop','walk'],foods:['fruit','nectar','fruit'],
+  personalities:['臆病','好奇心旺盛','甘えん坊','人懐こい'],sizes:['小さい','小さい','中くらい'],
+  eyes:['big','dot','star'],patterns:['belly','spots','speckle','none'],
+  colors:['#f4f1de','#e8e4f4','#d8d8e8','#f7e8ee','#c9d6e8','#e8d8c8'],
+  voice:{waves:['sine','triangle'],base:[800,1400],labels:['キュッ','プキュ','モグモグ']},
+  adaptations:['長い耳で遠くの音を聞き、発達した後脚で跳ねて逃げる','地中に巣穴を掘り、群れで暮らす','前歯で草や木の実をかじり、絶えず伸びる歯をすり減らす'],
+  traits:['嬉しいと高く跳ねる','耳の内側の色が個性になる','鼻をひくひく動かして匂いを嗅ぐ']}
 };
-const BASE_BODY_PLAN_IDS=Object.keys(BODY_PLANS);
-Object.entries(BODY_SUBTYPES).forEach(([baseId,subs])=>{
- const base=BODY_PLANS[baseId];
- base.basePlan=baseId;base.variant=0;base.trait=null;base.habitatAffinity=null;
- subs.forEach((sub,i)=>{
-  const id=sub[0];
-  BODY_PLANS[id]=Object.assign({},base,{
-   name:sub[1],basePlan:baseId,variant:i+1,trait:sub[3],habitatAffinity:sub[2],
-   colors:base.colors.map(c=>shiftHue(c,(i+1)*42,1,0)),
-   patterns:base.patterns.slice(i+1).concat(base.patterns.slice(0,i+1)),
-   eyes:base.eyes.slice(i+1).concat(base.eyes.slice(0,i+1)),
-   sizes:base.sizes.slice(i+1).concat(base.sizes.slice(0,i+1)),
-   personalities:base.personalities.slice(i+1).concat(base.personalities.slice(0,i+1)),
-   voice:Object.assign({},base.voice,{base:base.voice.base.map(v=>Math.round(v*(1+(i-1)*.14)))}),
-   adaptations:[sub[4]].concat(base.adaptations),
-   traits:[sub[4]+'姿が特徴的'].concat(base.traits)
-  });
+Object.entries(BODY_PLANS).forEach(([id,def])=>{def.group=id;def.habitatAffinity=null});
+EXTRA_PLANS.forEach(([id,name,group,affinity,text,hue])=>{
+ const base=BODY_PLANS[group];
+ BODY_PLANS[id]=Object.assign({},base,{
+  name,group,habitatAffinity:affinity,
+  colors:base.colors.map(c=>shiftHue(c,hue,1,0)),
+  patterns:base.patterns.slice(1).concat(base.patterns.slice(0,1)),
+  eyes:base.eyes.slice(1).concat(base.eyes.slice(0,1)),
+  sizes:base.sizes.slice(1).concat(base.sizes.slice(0,1)),
+  personalities:base.personalities.slice(1).concat(base.personalities.slice(0,1)),
+  voice:Object.assign({},base.voice,{base:base.voice.base.map(v=>Math.round(v*1.08))}),
+  adaptations:[text].concat(base.adaptations),
+  traits:[text+'姿が特徴的'].concat(base.traits)
  });
 });
-function bodyBase(id){const d=BODY_PLANS[id];return d&&d.basePlan?d.basePlan:(id||'beast')}
+Object.entries(MAMMAL_PLANS).forEach(([id,def])=>{BODY_PLANS[id]=def});
 
-/* 色・模様・目・大きさの幅を広げ、同じ体型でも姿が大きく変わるようにする */
+/* 色・模様・目・大きさの幅を広げ、同じ型でも姿が大きく変わるようにする */
 Object.values(BODY_PLANS).forEach(def=>{
  def.colors=[...new Set(def.colors.concat(['#ff6b6b','#4ecdc4','#ffe66d','#a78bfa']))];
  def.patterns=[...new Set(def.patterns.concat(['rings','checker','zigzag','heart']))];
  def.eyes=[...new Set(def.eyes.concat(['wink','triple']))];
  def.sizes=def.sizes.concat(['とても小さい','とても大きい']);
 });
-const BODY_PLAN_IDS=Object.keys(BODY_PLANS);
+const BODY_PLAN_IDS=PLAN_ORDER.slice();
+const BASE_BODY_PLAN_IDS=PLAN_ORDER.slice();
 const bodyPlanById=id=>BODY_PLANS[id]||BODY_PLANS.beast;
-/* 旧セーブの機械型・幽霊型は有機的な体型へ読み替える */
-const LEGACY_BODY_PLANS={mech:'tentacle',ghost:'manta'};
+/* 系統（出現傾向・高さ・パーツ候補の共有用）。型そのものは50種すべて基本型 */
+function bodyBase(id){const d=BODY_PLANS[id];return d&&d.group?d.group:(id||'beast')}
+/* 系統の出現重みを各型へ配分する割合。環境が合う型は出やすく、合わない型も最低限出る */
+const PLAN_SHARES={
+ fish:[.62],deepfish:[.38,'water'],insect:[.4],beetle:[.3,'forest'],dragonfly:[.3,'water'],
+ bird:[.45],owl:[.3,'forest'],penguin:[.25,'snow'],
+ beast:[.45],unicornbeast:[.3,'forest'],longear:[.25,'desert'],
+ reptile:[.34],lizard:[.24,'desert'],crocodile:[.2,'water'],chameleon:[.22,'forest'],
+ jelly:[1],crustacean:[.4],shrimp:[.32,'water'],hermit:[.28,'water'],
+ plant:[.42],flowercrown:[.3,'forest'],pitcher:[.28,'forest'],
+ amphibian:[.5],frog:[.5,'water'],mollusk:[.36],snail:[.32,'forest'],squid:[.32,'water'],
+ crystal:[.55],gem:[.45,'rock'],serpent:[.6],tsuchinoko:[.4,'forest'],
+ turtle:[.55],seaturtle:[.45,'water'],bat:[1],octopus:[1],seahorse:[1],spider:[1],
+ butterfly:[1],fungus:[1],tentacle:[1],manta:[1],crab:[1],
+ elephant:[.17,'forest'],tiger:[.15,'forest'],monkey:[.17,'forest'],lion:[.13,'desert'],
+ giraffe:[.13,'desert'],hippo:[.13,'water'],bear:[.17,'forest'],rabbit:[.19,'forest']
+};
+/* 旧セーブの型の移行先。機械型・幽霊型と、廃止した旧亜型は最も近い基本型へ移す。
+   名前・色・ゲノム・部屋・図鑑登録・色違いはそのまま残す */
+const LEGACY_BODY_PLANS={
+ mech:'tentacle',ghost:'manta',
+ flyingfish:'fish',riverfish:'fish',cicada:'insect',hummingbird:'bird',roundbeast:'beast',
+ moonjelly:'jelly',sailjelly:'jelly',starjelly:'jelly',barnacle:'crustacean',vine:'plant',
+ salamander:'amphibian',newt:'amphibian',slug:'mollusk',quartz:'crystal',icecrystal:'crystal',
+ seaserpent:'serpent',hornserpent:'serpent',landturtle:'turtle',rockturtle:'turtle',
+ nightwing:'bat',cavebat:'bat',fruitbat:'bat',earedopus:'octopus',stripedopus:'octopus',
+ glowopus:'octopus',crownseahorse:'seahorse',leafseahorse:'seahorse',stripeseahorse:'seahorse',
+ webspider:'spider',jumpingspider:'spider',crabspider:'spider',moth:'butterfly',
+ swallowtail:'butterfly',whitebutterfly:'butterfly',capfungus:'fungus',sporefungus:'fungus',
+ glowfungus:'fungus',eyestalk:'tentacle',sucker:'tentacle',glowtentacle:'tentacle',
+ ray:'manta',sailwing:'manta',starmembrane:'manta',bigclaw:'crab',smallcrab:'crab',rockcrab:'crab'
+};
+const LEGACY_PLAN_NAMES={
+ mech:'機械型',ghost:'幽霊型',flyingfish:'飛魚型',riverfish:'川魚型',cicada:'蝉型',
+ hummingbird:'ハチドリ型',roundbeast:'丸獣型',moonjelly:'月クラゲ型',sailjelly:'帆クラゲ型',
+ starjelly:'星クラゲ型',barnacle:'フジツボ型',vine:'蔦巻型',salamander:'サンショウウオ型',
+ newt:'イモリ型',slug:'ナメクジ型',quartz:'水晶型',icecrystal:'氷晶型',seaserpent:'ウミヘビ型',
+ hornserpent:'角蛇型',landturtle:'陸亀型',rockturtle:'岩亀型',nightwing:'夜翼型',
+ cavebat:'洞窟コウモリ型',fruitbat:'果実コウモリ型',earedopus:'耳タコ型',stripedopus:'縞タコ型',
+ glowopus:'発光タコ型',crownseahorse:'冠海馬型',leafseahorse:'葉海馬型',stripeseahorse:'縞海馬型',
+ webspider:'網張り型',jumpingspider:'跳蛛型',crabspider:'蟹蛛型',moth:'蛾型',swallowtail:'揚羽型',
+ whitebutterfly:'紋白型',capfungus:'傘茸型',sporefungus:'胞子茸型',glowfungus:'発光茸型',
+ eyestalk:'眼柄型',sucker:'吸盤型',glowtentacle:'発光触手型',ray:'エイ型',sailwing:'帆翼型',
+ starmembrane:'星膜型',bigclaw:'大鋏型',smallcrab:'小蟹型',rockcrab:'岩蟹型'
+};
+
 function bodyPlanWeights(env){
  env=env||{};
  const type=env.typeId?PLANET_TYPES.find(t=>t.id===env.typeId):null;
@@ -673,24 +738,27 @@ function bodyPlanWeights(env){
  if(/廃墟|磁|鉄|塔/.test(area)){add('spider',10);add('crystal',8);add('tentacle',6)}
  if(/月|夜|星|影|霧/.test(area)){add('bat',10);add('manta',12);add('spider',6)}
  if(/砂|岩|石|谷/.test(area)){add('serpent',10);add('spider',6)}
- if(Array.isArray(env.focus))env.focus.forEach((id,i)=>add(LEGACY_BODY_PLANS[id]||id,34-i*7));
- /* 基本22種の重みを亜型へ配分する。環境に合う亜型は出やすく、
-    合わない亜型も最低限の重みで出現しうる */
+ if(Array.isArray(env.focus))env.focus.forEach((id,i)=>add(bodyBase(LEGACY_BODY_PLANS[id]||id),34-i*7));
+ /* 系統の重みを基本型50種へ配分する。環境が合う型は出やすく、
+    合わない型も最低限の重みで出現しうる */
  const expanded={};
- BASE_BODY_PLAN_IDS.forEach(baseId=>{
-  const bw=Math.max(.4,w[baseId]||.4);
-  expanded[baseId]=bw*.34;
-  (BODY_SUBTYPES[baseId]||[]).forEach(sub=>{
-   const affinity=sub[2]===habitat?1.7:.55;
-   expanded[sub[0]]=Math.max(.4,bw*.22*affinity);
-  });
+ BODY_PLAN_IDS.forEach(id=>{
+  const share=PLAN_SHARES[id]||[1];
+  const bw=Math.max(.4,w[bodyBase(id)]||.4);
+  const affinity=share[1]?(share[1]===habitat?1.6:.55):1;
+  expanded[id]=Math.max(.4,bw*share[0]*affinity);
  });
+ if(habitat==='water')expanded.hippo+=8;
+ if(habitat==='snow'){expanded.bear+=6;expanded.rabbit+=6}
  return expanded;
 }
 function addPlanWeight(weights,id,n){
- const base=bodyBase(LEGACY_BODY_PLANS[id]||id);
- weights[base]=(weights[base]||0)+n*.34;
- (BODY_SUBTYPES[base]||[]).forEach(sub=>{weights[sub[0]]=(weights[sub[0]]||0)+n*.22});
+ const group=bodyBase(LEGACY_BODY_PLANS[id]||id);
+ const members=BODY_PLAN_IDS.filter(pid=>bodyBase(pid)===group);
+ const denom=members.reduce((sum,pid)=>sum+(PLAN_SHARES[pid]||[1])[0],0)||1;
+ members.forEach(pid=>{
+  weights[pid]=(weights[pid]||0)+n*(PLAN_SHARES[pid]||[1])[0]/denom;
+ });
 }
 function pickBodyPlan(weights,g,slot){
  /* 先頭スロットは環境の主役が出やすく、それ以外は加重抽選で混ざる */
@@ -708,12 +776,12 @@ function pickBodyPlan(weights,g,slot){
  return BODY_PLAN_IDS[BODY_PLAN_IDS.length-1];
 }
 function planParts(plan,pg){
- plan=bodyBase(plan);
+ const planId=plan;plan=bodyBase(plan);
  const options={
-  fish:{head:['stream','round','flat'],ears:['gills','fin','crest'],limbs:['fin'],tail:['fin','fin','long','curl']},
+  fish:{head:['stream','round','flat'],ears:['gills','fin','crest','none'],limbs:['fin'],tail:['fin','fin','long','curl','fan']},
   insect:{head:['round','pointy'],ears:['antenna','antenna','horn','none'],limbs:['sixlegs','wings','shellwings'],tail:['none','sting','leaf']},
-  bird:{head:['round','crested','longbeak'],ears:['crest','none','crest'],limbs:['wings'],tail:['feathers','long','fan']},
-  beast:{head:['round','long','flat'],ears:['round','pointy','horn','none'],limbs:['legs'],tail:['fluffy','long','curl','none']},
+  bird:{head:['round','crested','longbeak'],ears:['crest','none','tuft','crest'],limbs:['wings'],tail:['feathers','long','fan','short']},
+  beast:{head:['round','long','flat'],ears:['round','pointy','horn','big','none'],limbs:['legs'],tail:['fluffy','long','curl','tuft','short','none']},
   reptile:{head:['wedge','round','frill'],ears:['horn','crest','none'],limbs:['shortlegs'],tail:['long','long','curl']},
   jelly:{head:['dome','bell'],ears:['none','crest'],limbs:['tentacles'],tail:['oral']},
   crustacean:{head:['shell','round'],ears:['antenna','eyestalk'],limbs:['claws'],tail:['fan','segment']},
@@ -734,15 +802,15 @@ function planParts(plan,pg){
   crab:{head:['wide','round'],ears:['eyestalk','antenna'],limbs:['bigclaws'],tail:['none']}
  }[plan]||{};
  const decorOptions={
-  fish:['none','fin','crest','star'],insect:['none','horn','antenna','spikes'],bird:['none','crest','tuft','leaf'],
-  beast:['none','horn','tuft','leaf','star'],reptile:['none','spikes','crest','horn'],jelly:['none','star','ring','crest'],
-  crustacean:['none','spikes','antenna','star'],plant:['none','leaf','star','ring'],amphibian:['none','leaf','tuft','star'],
-  mollusk:['none','leaf','star','ring'],crystal:['none','star','ring','spikes'],serpent:['none','crest','horn','spikes'],
-  turtle:['none','leaf','star','spikes'],bat:['none','tuft','horn','star'],octopus:['none','star','ring','leaf'],
-  seahorse:['none','crest','star','fin'],spider:['none','spikes','tuft','star'],butterfly:['none','antenna','star','leaf'],
-  fungus:['none','leaf','star','spikes'],tentacle:['none','star','ring','crest'],manta:['none','star','ring','leaf'],
-  crab:['none','spikes','star','antenna']}[plan]||['none','star','leaf'];
- return {body:plan,head:pg.pick(options.head||['round']),ears:pg.pick(options.ears||['none']),
+  fish:['none','fin','crest','star','ring'],insect:['none','horn','antenna','spikes','star'],bird:['none','crest','tuft','leaf','star'],
+  beast:['none','horn','tuft','leaf','star','ring'],reptile:['none','spikes','crest','horn','star'],jelly:['none','star','ring','crest','leaf'],
+  crustacean:['none','spikes','antenna','star','crest'],plant:['none','leaf','star','ring','tuft'],amphibian:['none','leaf','tuft','star','ring'],
+  mollusk:['none','leaf','star','ring','crest'],crystal:['none','star','ring','spikes','crest'],serpent:['none','crest','horn','spikes','star'],
+  turtle:['none','leaf','star','spikes','ring'],bat:['none','tuft','horn','star','ring'],octopus:['none','star','ring','leaf','crest'],
+  seahorse:['none','crest','star','fin','ring'],spider:['none','spikes','tuft','star','horn'],butterfly:['none','antenna','star','leaf','ring'],
+  fungus:['none','leaf','star','spikes','ring'],tentacle:['none','star','ring','crest','leaf'],manta:['none','star','ring','leaf','crest'],
+  crab:['none','spikes','star','antenna','crest']}[plan]||['none','star','leaf'];
+ return {body:planId,head:pg.pick(options.head||['round']),ears:pg.pick(options.ears||['none']),
   limbs:pg.pick(options.limbs||['legs']),tail:pg.pick(options.tail||['none']),decor:pg.pick(decorOptions)};
 }
 function planVoice(plan,pg){
@@ -755,14 +823,21 @@ function ensureBodyPlan(entity){
  if(!entity||typeof entity!=='object')return entity;
  let current=entity.bodyPlan||(entity.parts&&entity.parts.body);
  if(LEGACY_BODY_PLANS[current]){
-  /* 機械型・幽霊型の旧データは触手型・膜翼型へ移し、姿と説明を作り直す */
+  /* 機械型・幽霊型と廃止した旧亜型は最も近い基本型へ移す。
+     名前・色・ゲノム・部屋・図鑑登録・色違いはそのまま残し、型と説明だけ新しい型に合わせる */
+  const oldId=current,oldName=LEGACY_PLAN_NAMES[oldId]||'';
   current=LEGACY_BODY_PLANS[current];
   const def=bodyPlanById(current),pg=rngFrom('legacy-plan:'+(entity.speciesId||entity.id||entity.name||'creature')+':'+current);
+  const oldParts=entity.parts||{};
   entity.bodyPlan=current;entity.bodyPlanName=def.name;
-  entity.adaptation=pg.pick(def.adaptations);entity.motion=pg.pick(def.motions);
-  entity.parts=Object.assign({},entity.parts,planParts(current,pg));
-  entity.voice=planVoice(current,pg);
-  if(entity.ecology)entity.ecology=entity.ecology.replace(/機械型|幽霊型/g,def.name);
+  entity.adaptation=def.adaptations[0];
+  if(!def.motions.includes(entity.motion))entity.motion=def.motions[0];
+  entity.parts=Object.assign(planParts(current,pg),{
+   pattern:oldParts.pattern||pg.pick(def.patterns),
+   eyes:oldParts.eyes||pg.pick(def.eyes),
+   decor:oldParts.decor||'none'});
+  if(!entity.voice)entity.voice=planVoice(current,pg);
+  if(entity.ecology&&oldName)entity.ecology=entity.ecology.split(oldName).join(def.name);
  }
  if(BODY_PLANS[current]){
   entity.bodyPlan=current;entity.bodyPlanName=bodyPlanById(current).name;
@@ -1088,7 +1163,7 @@ function attemptTrap(state,planet,sp,baitId,trapId){
 }
 const COLORS=['#7dff8a','#3fd8ff','#ffb347','#ff8ab0','#c792ff','#ffe28a','#2fe8c8','#ff7a3d','#a8e063','#8ef6ff','#f4f1de','#e07a5f'];
 
-/* 生物の姿は88体型を土台に、シード由来のゲノムで無限に変える。
+/* 生物の姿は基本型50種を土台に、シード由来のゲノムで無限に変える。
    ゲノムは捕まえた生物と、その種の図鑑記録にだけ保存する。 */
 function hexToHsl(hex){
  const n=parseInt(hex.slice(1),16),r=((n>>16)&255)/255,g=((n>>8)&255)/255,b=(n&255)/255;
@@ -1119,11 +1194,14 @@ function creatureGenome(g,def){
   pattern:Math.round(g.rf(.55,1.8)*1000)/1000,
   pattern2:g.chance(.42)?g.pick(def.patterns.concat(['rings','checker','zigzag','heart','stars','speckle'])):null,
   decor2:g.chance(.38)?g.pick(decorPool):null,
-  hue:Math.round(g.rf(-58,58)*10)/10,
-  accentHue:Math.round(g.rf(-90,90)*10)/10,
-  saturation:Math.round(g.rf(.72,1.3)*1000)/1000,
-  lightness:Math.round(g.rf(-.09,.09)*1000)/1000,
-  scale:Math.round(g.rf(.72,1.3)*1000)/1000
+  hue:Math.round(g.rf(-72,72)*10)/10,
+  accentHue:Math.round(g.rf(-130,130)*10)/10,
+  saturation:Math.round(g.rf(.65,1.4)*1000)/1000,
+  lightness:Math.round(g.rf(-.11,.11)*1000)/1000,
+  scale:Math.round(g.rf(.72,1.3)*1000)/1000,
+  cheek:g.ri(0,2),
+  belly:g.ri(0,2),
+  pose:g.ri(0,2)
  };
 }
 function genSpecies(planet,areaIndex,daypart,slot,event,playerLevel){
@@ -1327,8 +1405,12 @@ function badgeConditionFor(def){
 function ensureBadgeState(state){
  if(!Array.isArray(state.badges))state.badges=[];
  const valid=new Set(BADGE_DEFS.map(b=>b.id));
- /* 旧仕様の体型バッジLv2・Lv3（-2/-3）は廃止。Lv1（15種）はそのまま引き継ぐ */
- state.badges=[...new Set(state.badges.filter(id=>valid.has(id)))];
+ /* 旧仕様の体型バッジLv2・Lv3（-2/-3）は廃止。Lv1（15種）はそのまま引き継ぐ。
+    廃止した型のバッジは移行先の型のバッジへ読み替え、条件は記録から再計算する */
+ state.badges=[...new Set(state.badges.map(id=>{
+  const m=/^plan-(.+)-1$/.exec(id);
+  return m&&LEGACY_BODY_PLANS[m[1]]?'plan-'+LEGACY_BODY_PLANS[m[1]]+'-1':id;
+ }).filter(id=>valid.has(id)))];
  if(!Array.isArray(state.visitedSystems))state.visitedSystems=[];
  state.visitedSystems=[...new Set(state.visitedSystems.filter(x=>typeof x==='string'&&x))];
  visitedSystemNames(state).forEach(name=>{
@@ -1435,7 +1517,8 @@ function normalizeState(s){
  /* 未解放の部屋にいる生物は、解放済みの部屋へ移す */
  out.creatures.forEach(c=>assignUnlockedRoom(c,out.level));
  if(!roomUnlocked(out.room,out.level))out.room='forest';
- if(out.dexPlanFilter!=='all'&&!BODY_PLAN_IDS.includes(out.dexPlanFilter))out.dexPlanFilter='all';
+ if(out.dexPlanFilter!=='all'&&!BODY_PLAN_IDS.includes(out.dexPlanFilter))
+  out.dexPlanFilter=LEGACY_BODY_PLANS[out.dexPlanFilter]||'all';
  /* 既存データでも、訪れた惑星・生物・色違い・星系の記録からバッジを判定する */
  syncBadges(out);
  return out;
@@ -1857,42 +1940,54 @@ function paintMaterialIcons(root){
  });
 }
 
-/* 生物は16bitピクセルアートとして、最初から44×44ドットの格子で描く。
-   高解像度の絵を縮小するのではなく、輪郭・陰影・模様・顔・手足・翼・触手などの
-   パーツをすべてドット単位で組み合わせる。基本形は参考画像のような正面寄りで、
-   大きな頭と小さな体、はっきりした輪郭、シンプルな目、限られた色数にする。
-   88体型は体型ごとの骨格に、亜型の特徴、個体の頭・耳・手足・尾・装飾、
-   模様と色を組み合わせて描き分ける。機械型・幽霊型のような形は入れない。 */
-const CREATURE_SPRITE_SIZE=44;
+/* 生物は8bitピクセルアートとして、最初から24×24ドットの格子で描く。
+   高解像度の絵を低解像度化するのではなく、輪郭・顔・手足・翼・触手などの
+   パーツをすべてドット単位で組み合わせる。陰影は左上の明部と右下の暗部だけに絞り、
+   ディザリングや滑らかなグラデーションは使わない。色数は限る。
+   基本型50種はそれぞれ独立した姿で描き分ける。四足歩行・横長シルエットが自然な型は
+   横向き（頭は右、尾は左、遠い側の脚は暗く）、正面が自然な型は正面寄りで、
+   大きな頭と小さな体、はっきりした輪郭、シンプルな目にする。
+   個体差（色・模様・目・耳・尾・装飾・ゲノム・色違い）はパーツの組み合わせで出す。
+   機械型・幽霊型のような形は入れない。 */
+const CREATURE_SPRITE_SIZE=24;
 function creaturePalette(hex){
- return {base:hex,light:shade(hex,1.22),pale:shade(hex,1.45),dark:shade(hex,.72),deep:shade(hex,.52)};
+ return {base:hex,light:shade(hex,1.28),dark:shade(hex,.68)};
 }
 function buildCreatureSpriteUncached(sp,frame){
  ensureBodyPlan(sp);
- const parts=sp.parts||{},planId=sp.bodyPlan||'beast',def=bodyPlanById(planId),base=bodyBase(planId);
- const variant=def.variant||0,trait=def.trait||'',genome=sp.genome||{},fr=frame||0;
- const motion=sp.motion||def.motions[0];
+ const parts=sp.parts||{},planId=sp.bodyPlan||'beast',genome=sp.genome||{};
+ const fr=(frame||0)+(genome.pose||0)*6;
+ const def=bodyPlanById(planId),motion=sp.motion||def.motions[0];
  const C=creaturePalette(sp.color||'#7dff8a'),A=creaturePalette(sp.accent||'#ffe28a');
  const ink='#14202b',cream='#fff3d6',white='#ffffff',pink='#ff9db8',gold='#ffe28a';
  const green=creaturePalette('#43a85c'),brown=creaturePalette('#8a5a34');
- const cells=new Map(),key=(x,y)=>(y+8)*64+(x+8);
+ const bellyCol=genome.belly===1?A.light:genome.belly===2?C.light:cream;
+ /* 内部座標は余白つきで持ち、最終スプライトは y*24+x のキーで返す */
+ const cells=new Map(),K=(x,y)=>(y+8)*40+(x+8),kx=k=>k%40-8,ky=k=>Math.floor(k/40)-8;
  const set=(x,y,col)=>{x=Math.round(x);y=Math.round(y);
-  if(x>=0&&y>=0&&x<CREATURE_SPRITE_SIZE&&y<CREATURE_SPRITE_SIZE&&col)cells.set(key(x,y),col)};
- const get=(x,y)=>cells.get(key(Math.round(x),Math.round(y)));
- const maskEllipse=(cx,cy,rx,ry)=>{
+  if(x>=-6&&x<30&&y>=-6&&y<30&&col)cells.set(K(x,y),col)};
+ const get=(x,y)=>cells.get(K(Math.round(x),Math.round(y)));
+ const mEllipse=(cx,cy,rx,ry)=>{
   const m=new Set();
   for(let y=Math.floor(cy-ry);y<=Math.ceil(cy+ry);y++)for(let x=Math.floor(cx-rx);x<=Math.ceil(cx+rx);x++){
-   const nx=(x-cx)/Math.max(1,rx),ny=(y-cy)/Math.max(1,ry);
-   if(nx*nx+ny*ny<=1.02)m.add(key(x,y));
+   const nx=(x-cx)/(rx+.45),ny=(y-cy)/(ry+.45);
+   if(nx*nx+ny*ny<=1)m.add(K(x,y));
   }
   return m;
  };
- const maskRect=(x,y,w,h)=>{
+ const mRect=(x,y,w,h)=>{
   const m=new Set();
-  for(let yy=Math.round(y);yy<Math.round(y+h);yy++)for(let xx=Math.round(x);xx<Math.round(x+w);xx++)m.add(key(xx,yy));
+  for(let yy=Math.round(y);yy<Math.round(y+h);yy++)for(let xx=Math.round(x);xx<Math.round(x+w);xx++)m.add(K(xx,yy));
   return m;
  };
- const maskPoly=pts=>{
+ const mRound=(x,y,w,h,r)=>{
+  const m=mRect(x,y,w,h);
+  [[x,y,1,1],[x+w-1,y,-1,1],[x,y+h-1,1,-1],[x+w-1,y+h-1,-1,-1]].forEach(([cx,cy,dx,dy])=>{
+   for(let j=0;j<r;j++)for(let i=0;i<r-j;i++)m.delete(K(cx+dx*i,cy+dy*j));
+  });
+  return m;
+ };
+ const mPoly=pts=>{
   const m=new Set(),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
   const inside=(x,y)=>{
    let hit=false;
@@ -1904,811 +1999,939 @@ function buildCreatureSpriteUncached(sp,frame){
   };
   for(let y=Math.floor(Math.min(...ys));y<=Math.ceil(Math.max(...ys));y++)
    for(let x=Math.floor(Math.min(...xs));x<=Math.ceil(Math.max(...xs));x++)
-    if(inside(x,y))m.add(key(x,y));
-  pts.forEach(p=>m.add(key(Math.round(p[0]),Math.round(p[1]))));
+    if(inside(x,y))m.add(K(x,y));
+  pts.forEach(p=>m.add(K(Math.round(p[0]),Math.round(p[1]))));
+  return m;
+ };
+ const mLine=(pts,width)=>{
+  const m=new Set(),w=width||1,o=Math.floor(w/2);
+  for(let i=1;i<pts.length;i++){
+   const [x0,y0]=pts[i-1],[x1,y1]=pts[i],steps=Math.max(2,Math.ceil(Math.hypot(x1-x0,y1-y0)*2));
+   for(let j=0;j<=steps;j++){
+    const x=Math.round(x0+(x1-x0)*j/steps),y=Math.round(y0+(y1-y0)*j/steps);
+    for(let yy=0;yy<w;yy++)for(let xx=0;xx<w;xx++)m.add(K(x-o+xx,y-o+yy));
+   }
+  }
   return m;
  };
  const boundsOf=mask=>{
   let x0=99,y0=99,x1=-1,y1=-1;
-  mask.forEach(k=>{const x=k%64-8,y=Math.floor(k/64)-8;
+  mask.forEach(k=>{const x=kx(k),y=ky(k);
    x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)});
-  return {x0,y0,x1,y1,w:Math.max(1,x1-x0),h:Math.max(1,y1-y0)};
+  return {x0,y0,x1,y1,w:Math.max(1,x1-x0+1),h:Math.max(1,y1-y0+1)};
  };
- const paintMask=(mask,col,opts)=>{
+ const paint=(mask,col,opts)=>{
   opts=opts||{};
   if(opts.outline!==false){
    const edge=new Set();
-   mask.forEach(k=>{const x=k%64-8,y=Math.floor(k/64)-8;
+   mask.forEach(k=>{const x=kx(k),y=ky(k);
     [[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>{
-     if(!mask.has(key(x+d[0],y+d[1])))edge.add(key(x+d[0],y+d[1]));
+     if(!mask.has(K(x+d[0],y+d[1])))edge.add(K(x+d[0],y+d[1]));
     })});
-   edge.forEach(k=>{const x=k%64-8,y=Math.floor(k/64)-8;set(x,y,ink)});
+   edge.forEach(k=>set(kx(k),ky(k),ink));
   }
-  const b=opts.bounds||boundsOf(mask),pal=typeof col==='object'?col:null;
+  const b=boundsOf(mask),pal=typeof col==='object'?col:null;
   mask.forEach(k=>{
-   const x=k%64-8,y=Math.floor(k/64)-8;let c=pal?pal.base:col;
-   if(pal&&opts.shade!==false){
-    const nx=(x-b.x0)/b.w*2-1,ny=(y-b.y0)/b.h*2-1,v=nx*.72+ny*.55;
-    if(v<-.78)c=pal.pale;
-    else if(v<-.38)c=(x+y)%2?pal.light:pal.base;
-    else if(v>.82)c=pal.deep;
-    else if(v>.42)c=(x+y)%2?pal.dark:pal.base;
+   const x=kx(k),y=ky(k);let c=pal?pal.base:col;
+   if(pal&&opts.shade!==false&&b.w>=5&&b.h>=5){
+    if(x-b.x0<=2&&y-b.y0<=2&&(x-b.x0)+(y-b.y0)<=3)c=pal.light;
+    else if(b.x1-x<=2&&b.y1-y<=2&&(b.x1-x)+(b.y1-y)<=3)c=pal.dark;
    }
    set(x,y,c);
   });
   return mask;
  };
- const ellipse=(cx,cy,rx,ry,col,opts)=>{
-  opts=Object.assign({},opts,{bounds:{x0:Math.floor(cx-rx),y0:Math.floor(cy-ry),
-   x1:Math.ceil(cx+rx),y1:Math.ceil(cy+ry),w:Math.max(1,rx*2),h:Math.max(1,ry*2)}});
-  return paintMask(maskEllipse(cx,cy,rx,ry),col,opts)};
- const rect=(x,y,w,h,col,opts)=>{
-  opts=Object.assign({},opts,{bounds:{x0:Math.round(x),y0:Math.round(y),
-   x1:Math.round(x+w),y1:Math.round(y+h),w:Math.max(1,w),h:Math.max(1,h)}});
-  return paintMask(maskRect(x,y,w,h),col,opts)};
- const poly=(pts,col,opts)=>{
-  const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);
-  opts=Object.assign({},opts,{bounds:{x0:Math.floor(Math.min(...xs)),y0:Math.floor(Math.min(...ys)),
-   x1:Math.ceil(Math.max(...xs)),y1:Math.ceil(Math.max(...ys)),
-   w:Math.max(1,Math.max(...xs)-Math.min(...xs)),h:Math.max(1,Math.max(...ys)-Math.min(...ys))}});
-  return paintMask(maskPoly(pts),col,opts)};
+ const ellipse=(cx,cy,rx,ry,col,opts)=>paint(mEllipse(cx,cy,rx,ry),col,opts);
+ const rect=(x,y,w,h,col,opts)=>paint(mRect(x,y,w,h),col,opts);
+ const round=(x,y,w,h,r,col,opts)=>paint(mRound(x,y,w,h,r),col,opts);
+ const poly=(pts,col,opts)=>paint(mPoly(pts),col,opts);
  const tri=(x,y,w,h,col,dir,opts)=>{
-  const pts=dir==='down'?[[x,y],[x+w,y],[x+w/2,y+h]]:
-   dir==='left'?[[x+w,y],[x+w,y+h],[x,y+h/2]]:
-   dir==='right'?[[x,y],[x,y+h],[x+w,y+h/2]]:
-   [[x,y+h],[x+w,y+h],[x+w/2,y]];
+  const pts=dir==='down'?[[x,y],[x+w-1,y],[x+(w-1)/2,y+h-1]]:
+   dir==='left'?[[x+w-1,y],[x+w-1,y+h-1],[x,y+(h-1)/2]]:
+   dir==='right'?[[x,y],[x,y+h-1],[x+w-1,y+(h-1)/2]]:
+   [[x,y+h-1],[x+w-1,y+h-1],[x+(w-1)/2,y]];
   return poly(pts,col,opts);
  };
- const line=(pts,width,col,opts)=>{
-  opts=opts||{};const m=new Set(),r=Math.max(.5,(width||2)/2);
-  for(let i=1;i<pts.length;i++){
-   const [x0,y0]=pts[i-1],[x1,y1]=pts[i],steps=Math.max(2,Math.ceil(Math.hypot(x1-x0,y1-y0)*2));
-   for(let j=0;j<=steps;j++){
-    const x=x0+(x1-x0)*j/steps,y=y0+(y1-y0)*j/steps;
-    maskEllipse(x,y,r,r).forEach(k=>m.add(k));
-   }
-  }
-  const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);
-  opts.bounds={x0:Math.floor(Math.min(...xs)-r),y0:Math.floor(Math.min(...ys)-r),
-   x1:Math.ceil(Math.max(...xs)+r),y1:Math.ceil(Math.max(...ys)+r),
-   w:Math.max(1,Math.max(...xs)-Math.min(...xs)),h:Math.max(1,Math.max(...ys)-Math.min(...ys))};
-  return paintMask(m,col,opts);
- };
+ const line=(pts,width,col,opts)=>paint(mLine(pts,width),col,opts);
  const dot=(x,y,col,w,h)=>rect(x,y,w||1,h||1,col,{outline:false,shade:false});
- const sparkle=(x,y,col)=>{
-  dot(x,y-2,col,1,5);dot(x-2,y,col,5,1);dot(x,y,white,1,1);
- };
- const glow=(x,y,r,col)=>{
-  ellipse(x,y,r,r,col,{outline:false,shade:false});
-  ellipse(x,y,Math.max(1,r-1),Math.max(1,r-1),A.pale,{outline:false,shade:false});
-  dot(x,y,white,1,1);
- };
- const star=(x,y,r,col)=>{
-  poly([[x,y-r],[x+1,y-1],[x+r,y],[x+1,y+1],[x,y+r],[x-1,y+1],[x-r,y],[x-1,y-1]],col,{outline:false,shade:false});
- };
- const pattern=(mask,kind)=>{
+ const sparkle=(x,y,col)=>{dot(x,y-1,col);dot(x,y+1,col);dot(x-1,y,col);dot(x+1,y,col);dot(x,y,white)};
+ const glow=(x,y,col)=>{ellipse(x,y,2,2,col);dot(x,y,white);dot(x-1,y-1,white)};
+ const star=(x,y,col)=>{dot(x,y-1,col);dot(x-1,y,col,3,1);dot(x,y+1,col);dot(x,y,white)};
+ const pattern=(mask,kind,again)=>{
   if(!mask||!kind||kind==='none')return;
-  const b=boundsOf(mask),g=rngFrom('sprite-pattern:'+(sp.id||sp.name||planId)+':'+kind);
+  const b=boundsOf(mask),g=rngFrom('sprite8-pattern:'+(sp.id||sp.name||planId)+':'+kind);
   const density=clamp(genome.pattern||1,.6,1.5);
-  const put=(x,y,col)=>{if(mask.has(key(x,y)))set(x,y,col)};
+  const put=(x,y,col)=>{if(mask.has(K(x,y)))set(x,y,col)};
   if(kind==='spots'){
-   for(let i=0;i<Math.round(9*density);i++){
-    const x=Math.round(b.x0+g.r()*b.w),y=Math.round(b.y0+g.r()*b.h),r=g.ri(1,2);
-    for(let yy=-r;yy<=r;yy++)for(let xx=-r;xx<=r;xx++)if(xx*xx+yy*yy<=r*r+1)put(x+xx,y+yy,A.base);
+   for(let i=0;i<Math.round(5*density);i++){
+    const x=b.x0+Math.floor(g.r()*b.w),y=b.y0+Math.floor(g.r()*b.h);
+    put(x,y,A.base);put(x+1,y,A.base);put(x,y+1,A.base);put(x+1,y+1,A.base);
    }
   }else if(kind==='stripes'){
-   const n=Math.max(2,Math.round(3*density));
-   for(let i=0;i<n;i++){const x=Math.round(b.x0+(i+.5)*b.w/n);
-    for(let y=b.y0;y<=b.y1;y++){put(x,y,A.dark);put(x+1,y,A.base)}}
+   const gap=density>1.2?3:density<.8?5:4;
+   for(let x=b.x0+1;x<=b.x1;x+=gap)for(let y=b.y0;y<=b.y1;y++)put(x,y,A.dark);
   }else if(kind==='belly'){
-   const m=maskEllipse((b.x0+b.x1)/2,b.y0+b.h*.72,b.w*.3,b.h*.27);
-   m.forEach(k=>{if(mask.has(k)){const x=k%64-8,y=Math.floor(k/64)-8;set(x,y,cream)}});
+   mEllipse((b.x0+b.x1)/2,b.y0+b.h*.74,b.w*.3,b.h*.26).forEach(k=>{
+    if(mask.has(k))set(kx(k),ky(k),cream)});
   }else if(kind==='speckle'){
-   for(let i=0;i<Math.round(30*density);i++)
-    put(Math.round(b.x0+g.r()*b.w),Math.round(b.y0+g.r()*b.h),g.chance(.5)?A.base:A.light);
+   for(let i=0;i<Math.round(14*density);i++)
+    put(b.x0+Math.floor(g.r()*b.w),b.y0+Math.floor(g.r()*b.h),g.chance(.5)?A.base:A.light);
   }else if(kind==='diamond'){
    const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
-   maskPoly([[cx,b.y0+2],[b.x1-2,cy],[cx,b.y1-2],[b.x0+2,cy]]).forEach(k=>{
-    if(mask.has(k)){const x=k%64-8,y=Math.floor(k/64)-8;set(x,y,A.base)}});
+   mPoly([[cx,b.y0+1],[b.x1-1,cy],[cx,b.y1-1],[b.x0+1,cy]]).forEach(k=>{
+    if(mask.has(k))set(kx(k),ky(k),A.base)});
   }else if(kind==='crescent'){
    const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
-   const inner=maskEllipse(cx+b.w*.16,cy,b.w*.28,b.h*.36);
-   maskEllipse(cx,cy,b.w*.28,b.h*.36).forEach(k=>{
-    if(mask.has(k)&&!inner.has(k)){const x=k%64-8,y=Math.floor(k/64)-8;set(x,y,A.light)}});
+   const inner=mEllipse(cx+b.w*.18,cy,b.w*.26,b.h*.34);
+   mEllipse(cx,cy,b.w*.26,b.h*.34).forEach(k=>{
+    if(mask.has(k)&&!inner.has(k))set(kx(k),ky(k),A.light)});
   }else if(kind==='stars'){
-   for(let i=0;i<4;i++)star(Math.round(b.x0+(.2+.2*i)*b.w),Math.round(b.y0+(i%2?.68:.32)*b.h),2,A.light);
+   for(let i=0;i<3;i++){
+    const x=Math.round(b.x0+(.25+.25*i)*b.w),y=Math.round(b.y0+(i%2?.66:.34)*b.h);
+    if(mask.has(K(x,y)))star(x,y,A.light);
+   }
   }else if(kind==='rings'){
    const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
    mask.forEach(k=>{
-    const x=k%64-8,y=Math.floor(k/64)-8;
+    const x=kx(k),y=ky(k);
     const d=Math.hypot((x-cx)/Math.max(1,b.w/2),(y-cy)/Math.max(1,b.h/2));
-    if(d<.92&&Math.floor(d*7)%2===0)set(x,y,A.base);
+    if(d<.9&&Math.floor(d*5)%2===0)set(x,y,A.base);
    });
   }else if(kind==='checker'){
    for(let y=b.y0;y<=b.y1;y++)for(let x=b.x0;x<=b.x1;x++)
-    if(mask.has(key(x,y))&&((Math.floor((x-b.x0)/3)+Math.floor((y-b.y0)/3))%2))set(x,y,A.base);
+    if(mask.has(K(x,y))&&((Math.floor((x-b.x0)/2)+Math.floor((y-b.y0)/2))%2))set(x,y,A.base);
   }else if(kind==='zigzag'){
    for(let x=b.x0;x<=b.x1;x++){
-    const y=Math.round((b.y0+b.y1)/2+((Math.floor((x-b.x0)/3)%2)?-3:3));
+    const y=Math.round((b.y0+b.y1)/2+((Math.floor((x-b.x0)/2)%2)?-1:1));
     put(x,y,A.base);put(x,y+1,A.dark);
    }
   }else if(kind==='heart'){
-   const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
-   ellipse(cx-3,cy-2,3,3,A,{outline:false});ellipse(cx+3,cy-2,3,3,A,{outline:false});
-   tri(cx-5,cy,11,7,A,'down',{outline:false});
+   const cx=Math.round((b.x0+b.x1)/2),cy=Math.round((b.y0+b.y1)/2);
+   [[-2,-1],[-1,-1],[1,-1],[2,-1],[-2,0],[-1,0],[0,0],[1,0],[2,0],[-1,1],[0,1],[1,1],[0,2]]
+    .forEach(([dx,dy])=>put(cx+dx,cy+dy,A.base));
   }
-  if(genome.pattern2&&genome.pattern2!==kind&&kind!=='belly')
-   pattern(mask,genome.pattern2);
+  if(!again&&genome.pattern2&&genome.pattern2!==kind&&kind!=='belly')
+   pattern(mask,genome.pattern2,true);
  };
+ const bodyPattern=parts.pattern||'none';
  const blink=(fr%96)>90;
- const eye=(x,y,scale)=>{
-  const k=clamp((scale||1)*(genome.eye||1),.75,1.35),type=parts.eyes||'dot';
-  if(blink||type==='sleepy'){dot(x-2,y,ink,4,1);return}
-  if(type==='big'){
-   ellipse(x,y,2.4*k,3.2*k,white,{outline:true,shade:false});
-   ellipse(x,y+.5,1.5*k,2.2*k,ink,{outline:false,shade:false});dot(x-1,y-1,white,1,1);
-  }else if(type==='star'){
-   dot(x-2,y,ink,5,1);dot(x,y-2,ink,1,5);dot(x,y,white,1,1);
-  }else if(type==='wink'){dot(x-2,y,ink,4,1);dot(x-1,y+1,ink,2,1)}
+ const eye=(cx,cy,scale)=>{
+  const type=parts.eyes||'dot',big=(genome.eye||1)*(scale||1)>=1.18,small=(genome.eye||1)*(scale||1)<=.8;
+  if(blink||type==='sleepy'){dot(cx-1,cy,ink,3,1);return}
+  if(type==='big'||big){
+   ellipse(cx,cy,2,2,white);rect(cx-1,cy-1,2,3,ink,{outline:false,shade:false});dot(cx,cy-1,white);
+  }else if(type==='star'){star(cx,cy,ink)}
+  else if(type==='wink'){dot(cx-1,cy,ink,3,1);dot(cx,cy+1,ink)}
   else if(type==='triple'){
-   ellipse(x,y+1,1.7*k,2.4*k,ink,{outline:false,shade:false});dot(x-1,y,white,1,1);
-   dot(x,y-4,ink,1,1);
-  }else{
-   ellipse(x,y,1.7*k,2.6*k,ink,{outline:false,shade:false});dot(x-1,y-1,white,1,1);
-  }
+   rect(cx-1,cy-1,2,3,ink,{outline:false,shade:false});dot(cx,cy-1,white);dot(cx,cy-3,ink);
+  }else if(small){rect(cx-1,cy-1,2,2,ink,{outline:false,shade:false});dot(cx,cy-1,white)}
+  else{rect(cx-1,cy-1,2,3,ink,{outline:false,shade:false});dot(cx,cy-1,white)}
  };
  const eyes=(cx,y,gap,scale)=>{eye(cx-gap,y,scale);eye(cx+gap,y,scale)};
- const cheek=(x,y)=>{dot(x-1,y,pink,3,1);dot(x,y+1,pink,2,1)};
- const cheeks=(cx,y,gap)=>{cheek(cx-gap,y);cheek(cx+gap,y)};
+ const cheek=(x,y)=>{if(genome.cheek===2)dot(x,y,A.base,2,1);
+  else if(genome.cheek===1)dot(x,y-1,pink,2,2);
+  else dot(x,y,pink,2,1)};
+ const cheeks=(cx,y,gap)=>{cheek(cx-gap-1,y);cheek(cx+gap-1,y)};
  const mouth=(cx,y,type,w)=>{
-  w=w||5;
-  if(type==='o'){ellipse(cx,y,2,2.4,ink,{outline:false,shade:false});dot(cx-1,y-1,pink,1,1)}
+  w=w||3;
+  if(type==='o'){rect(cx-1,y,2,2,ink,{outline:false,shade:false});dot(cx-1,y,pink)}
   else if(type==='line'){dot(cx-Math.floor(w/2),y,ink,w,1)}
   else if(type==='fang'){
-   line([[cx-4,y],[cx,y+2],[cx+4,y]],1,ink,{outline:false});
-   tri(cx-3,y+1,2,3,cream,'down',{outline:false,shade:false});
-   tri(cx+2,y+1,2,3,cream,'down',{outline:false,shade:false});
+   dot(cx-2,y,ink,5,1);tri(cx-2,y+1,2,2,white,'down',{outline:false,shade:false});
+   tri(cx+1,y+1,2,2,white,'down',{outline:false,shade:false});
   }else if(type==='cat'){
-   line([[cx-4,y],[cx-1,y+2],[cx,y]],1,ink,{outline:false});
-   line([[cx,y],[cx+1,y+2],[cx+4,y]],1,ink,{outline:false});
+   dot(cx-2,y,ink);dot(cx-1,y+1,ink);dot(cx,y,ink);dot(cx+1,y+1,ink);dot(cx+2,y,ink);
   }else{
-   line([[cx-Math.floor(w/2),y],[cx-1,y+2],[cx+1,y+2],[cx+Math.floor(w/2),y]],1,ink,{outline:false});
+   dot(cx-Math.floor(w/2),y,ink);dot(cx+Math.floor(w/2),y,ink);
+   dot(cx-Math.floor(w/2)+1,y+1,ink,Math.max(1,w-2),1);
   }
  };
  const face=(cx,eyeY,gap,mouthY,type,scale)=>{
-  eyes(cx,eyeY,gap,scale);mouth(cx,mouthY,type||'smile');cheeks(cx,mouthY-1,gap+4);
+  eyes(cx,eyeY,gap,scale);mouth(cx,mouthY,type||'smile');cheeks(cx,mouthY-1,gap+3);
  };
- const antenna=(x,y,dx,dy,col,club)=>{
-  line([[x,y],[x+dx*.55,y+dy*.65],[x+dx,y+dy]],2,col||ink);
-  ellipse(x+dx,y+dy,club?2.4:1.7,club?2.4:1.7,A);
+ const antenna=(x,y,dx,dy,club)=>{
+  line([[x,y],[x+dx,y+dy]],1,'#8a6a4a');
+  ellipse(x+dx,y+dy,club?2:1,club?2:1,A);
  };
- const stalkEye=(x,y,dx,dy,col,scale)=>{
-  line([[x,y],[x+dx*.5,y+dy*.7],[x+dx,y+dy]],3,col||C);
-  ellipse(x+dx,y+dy,2.6,2.6,white);eye(x+dx,y+dy,scale||.85);
+ const stalkEye=(x,y,dx,dy,scale)=>{
+  line([[x,y],[x+dx,y+dy]],2,C);
+  ellipse(x+dx,y+dy,2,2,white);eye(x+dx,y+dy,scale||.85);
  };
  const tentacle=(pts,col,width,suckers)=>{
-  line(pts,width||3,col);
-  if(suckers){
-   for(let i=1;i<pts.length;i++){
-    const [x0,y0]=pts[i-1],[x1,y1]=pts[i];
-    for(let j=1;j<=2;j++)dot(Math.round(x0+(x1-x0)*j/3),Math.round(y0+(y1-y0)*j/3),cream,1,1);
-   }
+  line(pts,width||2,col);
+  if(suckers)for(let i=1;i<pts.length;i++){
+   const [x0,y0]=pts[i-1],[x1,y1]=pts[i];
+   dot(Math.round((x0+x1)/2),Math.round((y0+y1)/2),cream);
   }
- };
- const leg=(x,y,dx,dy,col)=>{
-  line([[x,y],[x+dx*.55,y+dy*.55],[x+dx,y+dy]],3,col||C);
-  ellipse(x+dx,y+dy+1,3,1.6,col||C);
  };
  const claw=(x,y,side,size,col)=>{
   const s=size||1;
-  ellipse(x,y,5*s,6*s,col||A);
-  poly([[x+side*2*s,y-5*s],[x+side*7*s,y-8*s],[x+side*6*s,y-1*s],[x+side*3*s,y]],col||A);
-  poly([[x+side*3*s,y+2*s],[x+side*7*s,y+5*s],[x+side*3*s,y+6*s]],col?creaturePalette(col.base||col).dark:A.dark);
- };
- const wing=(side,y,size,col,scallop)=>{
-  const s=size||1,rootX=22+side*5,tipX=22+side*(17*s),topY=y-8*s,botY=y+9*s;
-  const pts=[[rootX,y-4],[22+side*11*s,topY],[tipX,topY+3*s],[tipX-side*2,botY-3*s]];
-  if(scallop){
-   pts.push([22+side*13*s,botY-6*s],[22+side*12*s,botY],[22+side*8*s,botY-5*s],
-    [22+side*7*s,botY-1],[rootX,botY-5*s]);
-  }else pts.push([22+side*10*s,botY],[rootX,botY-4*s]);
-  const m=poly(pts,col||A);
-  line([[rootX,y-2],[tipX-side*2,topY+5*s]],1,ink,{outline:false});
-  line([[rootX,y+1],[22+side*12*s,botY-3*s]],1,ink,{outline:false});
-  return m;
+  ellipse(x,y,Math.round(3*s),Math.round(3*s),col||A);
+  poly([[x+side*1,y-3*s],[x+side*3*s,y-5*s],[x+side*3*s,y-1],[x+side*1,y]],col||A);
+  poly([[x+side*2,y+1],[x+side*3*s,y+3*s],[x+side*1,y+3*s]],(col||A).dark);
  };
  const fin=(x,y,side,size,col)=>{
   const s=size||1;
-  return poly([[x,y],[x+side*8*s,y-6*s],[x+side*6*s,y],[x+side*8*s,y+6*s]],col||A);
+  return poly([[x,y],[x+side*5*s,y-3*s],[x+side*4*s,y],[x+side*5*s,y+3*s]],col||A);
  };
  const leaf=(x,y,side,size,col)=>{
   const s=size||1;
-  const m=poly([[x,y],[x+side*4*s,y-5*s],[x+side*9*s,y-3*s],[x+side*7*s,y+3*s],[x+side*2*s,y+3*s]],col||green);
-  line([[x,y],[x+side*8*s,y-2*s]],1,green.dark,{outline:false});
+  const m=poly([[x,y],[x+side*3*s,y-3*s],[x+side*6*s,y-2*s],[x+side*5*s,y+2*s],[x+side*1,y+2*s]],col||green);
+  line([[x,y],[x+side*5*s,y-1]],1,(col||green).dark,{outline:false});
   return m;
  };
  const petal=(cx,cy,ang,len,wid,col)=>{
   const dx=Math.cos(ang),dy=Math.sin(ang),nx=-dy,ny=dx;
-  return poly([[cx+dx*3,cy+dy*3],[cx+dx*len*.55+nx*wid,cy+dy*len*.55+ny*wid],
+  return poly([[cx+dx*2,cy+dy*2],[cx+dx*len*.55+nx*wid,cy+dy*len*.55+ny*wid],
    [cx+dx*len,cy+dy*len],[cx+dx*len*.55-nx*wid,cy+dy*len*.55-ny*wid]],col);
  };
- const crystalShard=(x,y,w,h,col,lean)=>{
+ const shard=(x,y,w,h,col,lean)=>{
   const l=lean||0;
-  const m=poly([[x+l,y-h/2],[x+w/2,y-h*.08],[x+w*.28,y+h/2],[x-w*.28,y+h/2],[x-w/2,y-h*.08]],col);
-  poly([[x+l,y-h/2],[x+w/2,y-h*.08],[x,y]],creaturePalette(col.base||col).pale,{outline:false,shade:false});
-  line([[x+l,y-h/2],[x,y+h/2]],1,white,{outline:false});
+  const m=poly([[x+l,y-h/2],[x+w/2,y],[x+w*.3,y+h/2],[x-w*.3,y+h/2],[x-w/2,y]],col);
+  poly([[x+l,y-h/2],[x+w/2,y],[x,y]],col.light,{outline:false,shade:false});
   return m;
  };
- const spiralShell=(cx,cy,r,col)=>{
-  ellipse(cx,cy,r,r*.92,col);
-  ellipse(cx+1,cy,r*.74,r*.68,creaturePalette(col.base||col).dark);
-  ellipse(cx+1,cy,r*.52,r*.47,col);
-  ellipse(cx+1,cy,r*.3,r*.27,creaturePalette(col.base||col).dark);
-  ellipse(cx+1,cy,r*.15,r*.14,cream,{shade:false});
+ const spiral=(cx,cy,r,col)=>{
+  ellipse(cx,cy,r,r,col);
+  ellipse(cx,cy,Math.max(1,r-2),Math.max(1,r-2),col.dark);
+  ellipse(cx,cy,Math.max(1,r-3),Math.max(1,r-3),col);
+  dot(cx,cy,cream);
  };
- const spikes=(cx,y,n,span,h,col,down)=>{
+ const spikesRow=(cx,y,n,span,h,col)=>{
   for(let i=0;i<n;i++){
    const x=cx-span/2+(n===1?span/2:i*span/(n-1));
-   tri(x-2,down?y:y-h,5,h,col,down?'down':'up');
+   tri(x-1,y-h,3,h,col,'up');
   }
  };
- const crest=(cx,y,n,col)=>{
+ const crestRow=(cx,y,n,col)=>{
   for(let i=0;i<n;i++){
-   const x=cx-(n-1)*2.5+i*5,h=5+Math.sin(i/Math.max(1,n-1)*Math.PI)*2;
-   tri(x-2,y-h,5,h,col,'up');
+   const x=cx-(n-1)*1.5+i*3,h=2+(i%2);
+   tri(x-1,y-h,3,h,col,'up');
   }
  };
  const earPair=(type,cx,y,rx)=>{
-  const lx=cx-rx*.72,rxp=cx+rx*.72;
+  const lx=cx-rx,rxp=cx+rx;
   if(type==='round'||type==='big'){
-   const r=type==='big'?5:4;
+   const r=type==='big'?3:2;
    ellipse(lx,y,r,r,C);ellipse(rxp,y,r,r,C);
-   ellipse(lx,y,r*.5,r*.5,A,{outline:false});ellipse(rxp,y,r*.5,r*.5,A,{outline:false});
+   ellipse(lx,y,1,1,A,{outline:false});ellipse(rxp,y,1,1,A,{outline:false});
   }else if(type==='pointy'||type==='tuft'){
-   tri(lx-4,y-7,8,9,C,'up');tri(rxp-4,y-7,8,9,C,'up');
-   tri(lx-2,y-4,4,5,A,'up',{outline:false});tri(rxp-2,y-4,4,5,A,'up',{outline:false});
+   tri(lx-2,y-3,5,4,C,'up');tri(rxp-2,y-3,5,4,C,'up');
+   tri(lx-1,y-1,3,3,A,'up',{outline:false});tri(rxp-1,y-1,3,3,A,'up',{outline:false});
   }else if(type==='long'){
-   ellipse(lx,y-2,3.2,5,C);ellipse(rxp,y-2,3.2,5,C);
-   ellipse(lx,y-2,1.5,3.5,pink,{outline:false,shade:false});
-   ellipse(rxp,y-2,1.5,3.5,pink,{outline:false,shade:false});
+   ellipse(lx,y,2,3,C);ellipse(rxp,y,2,3,C);
+   ellipse(lx,y,1,2,pink,{outline:false,shade:false});
+   ellipse(rxp,y,1,2,pink,{outline:false,shade:false});
   }else if(type==='horn'){
-   tri(lx-3,y-7,6,8,cream,'up');tri(rxp-3,y-7,6,8,cream,'up');
+   tri(lx-1,y-4,3,5,cream,'up');tri(rxp-1,y-4,3,5,cream,'up');
   }else if(type==='antenna'||type==='club'){
-   antenna(lx+2,y+2,-6,-7,ink,type==='club');antenna(rxp-2,y+2,6,-7,ink,type==='club');
+   antenna(lx+1,y+1,-3,-3,parts.ears==='club');antenna(rxp-1,y+1,3,-3,parts.ears==='club');
   }else if(type==='eyestalk'){
-   stalkEye(lx+2,y+3,-4,-7,C);stalkEye(rxp-2,y+3,4,-7,C);
+   stalkEye(lx+1,y+1,-2,-3);stalkEye(rxp-1,y+1,2,-3);
   }else if(type==='fin'||type==='gills'){
-   fin(cx-rx+1,y+5,-1,.75,A);fin(cx+rx-1,y+5,1,.75,A);
-  }else if(type==='crest'){crest(cx,y+1,4,A)}
-  else if(type==='leaf'){leaf(lx,y,-1,.8,green);leaf(rxp,y,1,.8,green)}
+   fin(cx-rx,y+3,-1,.7,A);fin(cx+rx,y+3,1,.7,A);
+  }else if(type==='crest'){crestRow(cx,y+1,3,A)}
+  else if(type==='leaf'){leaf(lx,y,-1,.7,green);leaf(rxp,y,1,.7,green)}
   else if(type==='petal'){
-   petal(lx,y,Math.PI*.82,9,3,A);petal(rxp,y,Math.PI*.18,9,3,A);
+   petal(lx,y,Math.PI*.82,6,2,A);petal(rxp,y,Math.PI*.18,6,2,A);
   }else if(type==='crystal'){
-   crystalShard(lx,y-2,6,10,A,-2);crystalShard(rxp,y-2,6,10,A,2);
+   shard(lx,y-1,4,7,A,-1);shard(rxp,y-1,4,7,A,1);
   }
  };
  const decor=(type,cx,y)=>{
   if(!type||type==='none')return;
-  if(type==='horn')tri(cx-3,y-7,7,8,cream,'up');
-  else if(type==='antenna'){antenna(cx-4,y,-5,-5,ink);antenna(cx+4,y,5,-5,ink)}
-  else if(type==='crest')crest(cx,y+2,5,A);
-  else if(type==='fin')fin(cx,y-2,1,.8,A);
-  else if(type==='leaf')leaf(cx,y,-1,.85,green);
-  else if(type==='star')star(cx,y-4,3,gold);
-  else if(type==='spikes')spikes(cx,y+1,5,18,6,A);
+  if(type==='horn')tri(cx-1,y-2,3,3,cream,'up');
+  else if(type==='antenna'){antenna(cx-1,y,-2,-1);antenna(cx+1,y,2,-1)}
+  else if(type==='crest')crestRow(cx,y+1,3,A);
+  else if(type==='fin')fin(cx,y-1,1,.7,A);
+  else if(type==='leaf')leaf(cx,y,-1,.7,green);
+  else if(type==='star')star(cx,y-2,gold);
+  else if(type==='spikes')spikesRow(cx,y+1,3,6,3,A);
   else if(type==='tuft'){
-   tri(cx-7,y-5,6,7,C,'up');tri(cx-2,y-7,6,9,C,'up');tri(cx+3,y-5,6,7,C,'up');
+   tri(cx-4,y-1,3,3,C,'up');tri(cx-1,y-2,3,4,C,'up');tri(cx+2,y-1,3,3,C,'up');
   }else if(type==='ring'){
-   ellipse(cx,y-4,6,3,gold,{outline:false,shade:false});
-   ellipse(cx,y-4,4,1.6,'rgba(0,0,0,0)',{outline:false,shade:false});
-   for(let x=cx-4;x<=cx+4;x++){if(get(x,y-4)==='rgba(0,0,0,0)')cells.delete(key(x,y-4))}
+   for(let i=0;i<8;i++){const t=i/8*Math.PI*2;
+    dot(Math.round(cx+Math.cos(t)*4),Math.round(y-1+Math.sin(t)*2),gold)}
   }
  };
- const tail=(type)=>{
-  if(!type||type==='none')return;
-  if(type==='fluffy'){ellipse(8,31,5,7,A);ellipse(8,27,4,4,A.light,{outline:false})}
-  else if(type==='long'||type==='point')line([[14,33],[6,35],[4,28]],4,C);
-  else if(type==='curl'){
-   line([[14,34],[7,36],[5,31],[8,28],[11,31]],3,C);
-  }else if(type==='fin')fin(13,31,-1,1,A);
-  else if(type==='leaf')leaf(13,32,-1,1,green);
-  else if(type==='feathers'||type==='fan'){
-   for(let i=0;i<5;i++)poly([[17+i*2.5,34],[13+i*4,40],[18+i*3,40]],i%2?A:C);
-  }else if(type==='rattle'){
-   ellipse(7,34,3,3,A);ellipse(9,31,2.5,2.5,A);ellipse(11,29,2,2,A);
-  }else if(type==='root'){
-   line([[18,36],[13,40]],3,brown);line([[26,36],[31,40]],3,brown);
-  }else if(type==='shard')crystalShard(8,32,7,14,A,-2);
-  else if(type==='oral')tentacle([[22,30],[19,35],[22,39]],A,4,true);
-  else if(type==='abdomen')ellipse(22,34,10,7,C);
-  else if(type==='shell'||type==='spiral')spiralShell(11,27,9,A);
-  else if(type==='segment'){
-   for(let i=0;i<4;i++)ellipse(13-i*2,31+i*2,5-i*.6,4-i*.4,i%2?A:C);
-  }else if(type==='sting')tri(5,29,7,8,ink,'left');
-  else if(type==='swallow'){
-   poly([[18,34],[12,41],[19,38]],A);poly([[26,34],[32,41],[25,38]],A);
-  }else if(type==='short')ellipse(9,33,4,3,C);
- };
- const bodyPattern=parts.pattern||'none';
  const step=(Math.floor(fr/6)%2)?1:-1;
  const flap=(Math.floor(fr/5)%3)-1;
  const sway=Math.round(Math.sin(fr/11));
  const bob=motion==='hop'?-Math.abs(Math.round(Math.sin(fr/7)*2)):
   motion==='fly'||motion==='drift'||motion==='hover'?Math.round(Math.sin(fr/9)):
-  motion==='swim'?Math.round(Math.sin(fr/11)):0;
- const gw=clamp(Math.round((genome.body||1)*4)-4,-2,2);
- const gh=clamp(Math.round((genome.height||1)*4)-4,-2,2);
- const variantAdj=[
-  [0,0,0,0],
-  [-1,2,-1,1],
-  [2,-1,2,0],
-  [1,1,1,1]
- ][variant]||[0,0,0,0];
+  motion==='swim'?Math.round(Math.sin(fr/11)):
+  motion==='walk'||motion==='scuttle'||motion==='crawl'?(Math.floor(fr/6)%2?-1:0):0;
+ const gw=clamp(Math.round((genome.body||1)*4)-4,-1,1);
+ const gh=clamp(Math.round((genome.height||1)*4)-4,-1,1);
  const headShape=parts.head||'round';
  const shapeAdj={
-  flat:[3,-3],long:[0,3],pointy:[-2,2],wedge:[3,-2],dome:[1,1],bell:[2,0],
-  flower:[2,1],bulb:[0,2],mushroom:[4,-2],cap:[4,-2],flatcap:[5,-3],
-  mantle:[0,3],snout:[1,1],coronet:[0,2],small:[-3,-2],wide:[4,-2],
-  shell:[2,-1],soft:[1,1],shard:[-2,3],core:[0,0],stream:[2,-1],
-  crested:[0,1],longbeak:[0,1],frill:[4,0],hood:[3,1],round:[0,0]
+  flat:[1,-1],long:[0,1],pointy:[-1,1],wedge:[1,-1],dome:[0,1],bell:[1,0],
+  flower:[1,0],bulb:[0,1],mushroom:[1,-1],cap:[1,-1],flatcap:[2,-1],
+  mantle:[0,1],snout:[0,0],coronet:[0,1],small:[-1,-1],wide:[1,-1],
+  shell:[1,0],soft:[0,0],shard:[-1,1],core:[0,0],stream:[1,-1],
+  crested:[0,0],longbeak:[0,0],frill:[1,0],hood:[1,0],round:[0,0]
  }[headShape]||[0,0];
- const H=(rx,ry)=>[Math.max(5,rx+clamp(gw+variantAdj[0]+shapeAdj[0],-3,2)),
-  Math.max(5,ry+clamp(gh+variantAdj[1]+shapeAdj[1],-3,3))];
- const B=(rx,ry)=>[Math.max(4,rx+clamp(gw+variantAdj[2],-2,2)),
-  Math.max(3,ry+clamp(gh+variantAdj[3],-2,2))];
- const traitOverlay=(cx,y)=>{
-  if(trait==='glow')glow(cx,y,3,A.light);
-  else if(trait==='star')star(cx,y,4,gold);
-  else if(trait==='leaf')leaf(cx,y,-1,.8,green);
-  else if(trait==='crest')crest(cx,y+3,4,A);
-  else if(trait==='horn')tri(cx-3,y-8,7,9,cream,'up');
-  else if(trait==='eyestalk'){stalkEye(cx-6,y+4,-3,-7,C);stalkEye(cx+6,y+4,3,-7,C)}
-  else if(trait==='spikes')spikes(cx,y+3,5,18,6,A);
-  else if(trait==='ring'){
-   for(let i=0;i<12;i++){const t=i/12*Math.PI*2;dot(Math.round(cx+Math.cos(t)*9),Math.round(y+Math.sin(t)*5),A.light,1,1)}
+ const H=(rx,ry)=>[Math.max(3,rx+clamp(gw+shapeAdj[0],-1,1)),
+  Math.max(3,ry+clamp(gh+shapeAdj[1],-1,1))];
+ /* 横向き四足の骨格。頭は右、尾は左、遠い側の脚は暗くする */
+ const quad=(o)=>{
+  o=Object.assign({bodyX:5,bodyY:10,bodyW:12,bodyH:6,headCx:17,headCy:8,headRx:4,headRy:4,
+   belly:true,tail:'long',muzzle:true,eyeX:17,eyeY:7},o||{});
+  const legBottom=21,bodyBottom=o.bodyY+o.bodyH;
+  const leg=(x,col,phase)=>{
+   const lift=phase>0?1:0,dx=phase;
+   rect(x+dx,bodyBottom-1,2,legBottom-lift-(bodyBottom-1)+1,col);
+   rect(x+dx-1,legBottom-lift,3,1,col);
+  };
+  leg(o.bodyX+3,C.dark,-step);leg(o.bodyX+o.bodyW-5,C.dark,step);
+  if(o.tail==='long')line([[o.bodyX+1,o.bodyY+2],[4+sway,o.bodyY-1],[4+sway,o.bodyY-5]],2,C);
+  else if(o.tail==='fluffy'){ellipse(5+sway,o.bodyY-2,2,4,A)}
+  else if(o.tail==='curl')line([[o.bodyX+1,o.bodyY+3],[3,o.bodyY+1],[4+sway,o.bodyY-3],[6,o.bodyY-2]],2,C);
+  else if(o.tail==='tuft'){
+   line([[o.bodyX+1,o.bodyY+2],[3,o.bodyY+4],[3,o.bodyY+6]],2,C);
+   ellipse(4,Math.min(o.bodyY+8,19),2,2,A);
+  }else if(o.tail==='short')ellipse(o.bodyX,o.bodyY+2,2,2,C);
+  else if(o.tail==='point')tri(2,o.bodyY+1,5,3,C,'left');
+  if(o.beforeBody)o.beforeBody();
+  const body=round(o.bodyX,o.bodyY,o.bodyW,o.bodyH,2,C);
+  pattern(body,bodyPattern);
+  if(o.belly)rect(o.bodyX+2,bodyBottom-2,o.bodyW-4,2,bellyCol,{outline:false,shade:false});
+  if(o.afterBody)o.afterBody(body);
+  leg(o.bodyX+1,C,step);leg(o.bodyX+o.bodyW-3,C,-step);
+  if(o.beforeHead)o.beforeHead();
+  const head=ellipse(o.headCx,o.headCy,o.headRx,o.headRy,C);
+  if(o.headPattern)pattern(head,bodyPattern==='stripes'||bodyPattern==='spots'?bodyPattern:'none');
+  if(o.ear)o.ear();
+  if(o.muzzle)round(o.headCx+1,o.headCy+1,o.muzzleW||3,3,1,cream);
+  eye(o.eyeX,o.eyeY,o.eyeScale);
+  cheek(o.eyeX-2,o.eyeY+3);
+  if(o.afterHead)o.afterHead(head);
+  return {body,head};
+ };
+ /* 正面寄りの骨格。大きな頭と小さな体 */
+ const front=(o)=>{
+  o=Object.assign({headRx:7,headRy:6,headCy:9,bodyRx:5,bodyRy:4,bodyCy:17,
+   belly:true,arms:true,feet:true,eyeGap:3,eyeY:9,mouthY:13,mouth:'smile'},o||{});
+  if(o.beforeBody)o.beforeBody();
+  const body=ellipse(12,o.bodyCy,o.bodyRx,o.bodyRy,C);
+  pattern(body,bodyPattern);
+  if(o.belly)ellipse(12,o.bodyCy+1,Math.max(2,o.bodyRx-2),Math.max(2,o.bodyRy-1),bellyCol,{outline:false});
+  if(o.afterBody)o.afterBody(body);
+  if(o.arms){
+   line([[12-o.bodyRx,o.bodyCy-1],[12-o.bodyRx-3,Math.min(20,o.bodyCy+2+step)]],2,C);
+   line([[12+o.bodyRx,o.bodyCy-1],[12+o.bodyRx+3,Math.min(20,o.bodyCy+2-step)]],2,C);
   }
+  if(o.feet){ellipse(8,20,3,1,C);ellipse(16,20,3,1,C)}
+  if(o.beforeHead)o.beforeHead();
+  const head=ellipse(12,o.headCy,o.headRx,o.headRy,C);
+  if(o.headPattern!==false)pattern(head,bodyPattern==='stripes'||bodyPattern==='spots'?bodyPattern:'none');
+  if(o.afterHead)o.afterHead(head);
+  face(12,o.eyeY,o.eyeGap,o.mouthY,o.mouth,o.eyeScale);
+  return {body,head};
  };
- const arms=(y,col)=>{
-  line([[15,y],[9,y+4+step]],4,col||C);line([[29,y],[35,y+4-step]],4,col||C);
-  ellipse(8,y+5+step,3,2.4,col||C);ellipse(36,y+5-step,3,2.4,col||C);
- };
- const feet=(y,spread,col)=>{
-  ellipse(22-spread,y,5,2.4,col||C);ellipse(22+spread,y,5,2.4,col||C);
-  dot(22-spread-2,y+1,ink,1,1);dot(22+spread+2,y+1,ink,1,1);
- };
- const legsPair=(y,spread,col)=>{
-  rect(22-spread-3,y,6,7,col||C);rect(22+spread-3,y,6,7,col||C);
-  feet(y+7,spread,col);
- };
-
+ let decorX=12,decorY=4;
  /* 影もドットで置く */
- ellipse(22,39,11,1.6,'rgba(0,0,0,.30)',{outline:false,shade:false});
- ellipse(22,39,7,1,'rgba(0,0,0,.22)',{outline:false,shade:false});
+ rect(7,22,10,1,'rgba(0,0,0,.30)',{outline:false,shade:false});
 
- if(base==='fish'){
-  tail(parts.tail==='curl'?'curl':'fin');
-  fin(11,24,-1,planId==='flyingfish'?1:.9,A);
-  fin(33,24,1,planId==='flyingfish'?1:.9,A);
-  const [rx,ry]=H(11,13);
-  const body=ellipse(22,22,rx,ry,C);
-  pattern(body,planId==='riverfish'?'stripes':bodyPattern);
-  ellipse(22,29,6,6,cream,{outline:false});
-  line([[14,17],[12,23],[14,29]],1,C.dark,{outline:false});
-  line([[30,17],[32,23],[30,29]],1,C.dark,{outline:false});
-  tri(17,8,10,7,A,'up');
+ if(planId==='fish'||planId==='deepfish'){
+  /* 横向き。頭は右、尾ビレは左 */
+  const tailType=parts.tail||'fin';
+  if(tailType==='curl')line([[7,14],[3,16],[3,11],[5,9]],2,A);
+  else if(tailType==='long')line([[7,13],[3,15]],3,A);
+  else if(tailType==='fan')poly([[7,11],[2,6],[4,12],[2,18],[7,15]],A);
+  else poly([[7,12],[2,7],[3,12],[2,17],[7,15]],A);
+  fin(11,17,-1,.8,A);
+  const [rx,ry]=H(7,6);
+  const body=ellipse(13,12,rx,ry,C);
+  pattern(body,bodyPattern);
+  ellipse(14,15,4,3,bellyCol,{outline:false});
+  line([[16,8],[15,12],[16,16]],1,C.dark,{outline:false});
+  tri(10,4,6,4,A,'up');
+  fin(12,14,1,.7,A);
   if(planId==='deepfish'){
-   line([[22,10],[27,4],[32,6]],2,C.dark);glow(33,7,3,A.light);
-   for(let i=0;i<4;i++)tri(17+i*3,27,2,3,white,'down',{outline:false,shade:false});
-  }
-  face(22,19,5,26,'o',1);
-  ellipse(22,26,4,2.6,pink,{outline:false,shade:false});
-  dot(20,26,ink,4,1);
- }else if(base==='insect'){
-  if(planId==='dragonfly'){
-   poly([[19,18],[4,8+flap],[6,18],[19,22]],A.light);
-   poly([[25,18],[40,8-flap],[38,18],[25,22]],A.light);
-   for(let i=0;i<6;i++)ellipse(22,27+i*2.3,4-i*.35,2,i%2?A:C);
-  }else{
-   poly([[18,21],[6,13+flap],[8,27],[18,29]],planId==='cicada'?A.light:A);
-   poly([[26,21],[38,13-flap],[36,27],[26,29]],planId==='cicada'?A.light:A);
-   const [brx,bry]=B(8,8),abdomen=ellipse(22,30,brx,bry,C);
-   pattern(abdomen,bodyPattern);
-   for(let i=0;i<3;i++)line([[15,26+i*4],[29,26+i*4]],1,C.dark,{outline:false});
-   if(planId==='beetle'){
-    ellipse(17,31,6,8,A);ellipse(27,31,6,8,A);
-    line([[22,23],[22,38]],2,ink,{outline:false});
-    tri(19,4,7,10,brown,'up');
-   }
-  }
+   line([[16,6],[17,3],[19,3]],1,C.dark);
+   glow(19,4,A.light);
+   dot(17,14,ink,4,1);
+   tri(17,15,2,2,white,'down',{outline:false,shade:false});
+   tri(20,15,2,2,white,'down',{outline:false,shade:false});
+  }else mouth(18,14,'o');
+  eye(17,10);
+  cheek(15,13);
+  decorX=13;decorY=4;
+ }else if(planId==='insect'){
+  poly([[8,10],[3,5+flap],[4,13],[8,14]],A);
+  poly([[16,10],[21,5-flap],[20,13],[16,14]],A);
   for(let i=0;i<3;i++){
-   const y=25+i*4,o=i%2?step:-step;
-   line([[16,y],[9,y+3+o],[6,y+7+o]],2,ink);
-   line([[28,y],[35,y+3-o],[38,y+7-o]],2,ink);
+   const y=14+i*2,o=i%2?step:-step;
+   line([[8,y],[4,y+2+o]],1,ink);line([[16,y],[20,y+2-o]],1,ink);
   }
-  const [rx,ry]=H(10,9),head=ellipse(22,15,rx,ry,C);
-  pattern(head,bodyPattern==='stripes'?'stripes':'none');
-  earPair(parts.ears==='horn'?'horn':'antenna',22,10,rx);
-  face(22,15,4,20,'smile',planId==='cicada'?1.25:1);
-  line([[17,21],[14,24]],2,ink);line([[27,21],[30,24]],2,ink);
- }else if(base==='bird'){
-  tail(parts.tail||'feathers');
-  const [brx,bry]=B(10,11),body=ellipse(22,27,brx,bry,C);
-  pattern(body,bodyPattern);
-  ellipse(22,30,6,7,cream,{outline:false});
-  if(planId==='penguin'){
-   ellipse(22,28,7,9,white,{outline:false});
-   fin(12,27,-1,.85,C);fin(32,27,1,.85,C);
-  }else{
-   poly([[13,23],[5,18+flap],[8,33],[15,34]],A);
-   poly([[31,23],[39,18-flap],[36,33],[29,34]],A);
-  }
-  const [rx,ry]=H(10,9),head=ellipse(22,15,rx,ry,C);
-  if(planId==='owl'){
-   ellipse(17,15,5,6,cream,{outline:false});ellipse(27,15,5,6,cream,{outline:false});
-   tri(12,4,6,8,C,'up');tri(26,4,6,8,C,'up');
-  }else if(planId==='hummingbird'){
-   line([[22,18],[22,27]],3,gold);
-   poly([[12,24],[3,20+flap],[10,29]],A.light);
-   poly([[32,24],[41,20-flap],[34,29]],A.light);
-  }else if(planId!=='penguin')crest(22,9,4,A);
-  eyes(22,14,4,planId==='owl'?1.2:1);
-  if(planId!=='hummingbird'){
-   poly([[18,18],[26,18],[22,23]],gold);
-   dot(20,19,ink,4,1);
-  }
-  cheeks(22,19,8);
-  feet(39,6,gold);
- }else if(base==='beast'){
-  tail(parts.tail||'fluffy');
-  legsPair(31,6,C);
-  const [brx,bry]=B(planId==='roundbeast'?11:9,8),body=ellipse(22,29,brx,bry,C);
-  pattern(body,bodyPattern);
-  ellipse(22,32,5,5,cream,{outline:false});
-  arms(27,C);
-  const [rx,ry]=H(planId==='roundbeast'?12:11,10);
-  earPair(planId==='longear'?'long':(parts.ears||'round'),22,9,rx);
-  const head=ellipse(22,16,rx,ry,C);
-  pattern(head,bodyPattern==='stripes'||bodyPattern==='spots'?bodyPattern:'none');
-  if(planId==='unicornbeast'){
-   tri(19,2,7,9,cream,'up');
-   for(let i=0;i<5;i++)ellipse(31,9+i*4,3,3,i%2?A:A.light);
-  }
-  ellipse(22,20,6,4,cream,{outline:false});
-  face(22,15,5,21,'cat',1);
-  dot(21,18,pink,3,2);
- }else if(base==='reptile'){
-  if(planId==='chameleon'){
-   line([[13,34],[6,37],[5,31],[9,29],[12,32]],4,C);
-   crest(22,9,5,A);
-  }else line([[13,34],[5,37],[4,30]],5,C);
-  legsPair(32,8,C);
-  const [brx,bry]=B(11,8),body=ellipse(22,30,brx,bry,C);
-  pattern(body,bodyPattern);
-  spikes(22,24,5,18,6,A);
-  const [rx,ry]=H(planId==='crocodile'?12:11,8),head=ellipse(22,17,rx,ry,C);
-  if(planId==='crocodile'){
-   rect(14,19,17,6,C);
-   for(let i=0;i<5;i++)tri(15+i*3,24,2,3,white,'down',{outline:false,shade:false});
-   eyes(22,13,6,1);cheeks(22,18,9);
-  }else if(planId==='chameleon'){
-   ellipse(15,14,4,4,A);ellipse(29,14,4,4,A);eye(15,14,.8);eye(29,14,.8);
-   line([[22,21],[30,25],[35,23]],2,pink);
-   mouth(22,21,'smile');cheeks(22,20,9);
-  }else{
-   face(22,16,5,21,'smile',1);
-   line([[26,22],[31,22]],2,pink);dot(31,21,pink,1,1);dot(31,23,pink,1,1);
-  }
- }else if(base==='jelly'){
-  for(let i=0;i<7;i++){
-   const x=11+i*3.6,s=Math.round(Math.sin(fr/10+i)*1.5);
-   tentacle([[x,25],[x+s,32],[x-s,39]],i%2?A:C,3,i%2===0);
-  }
-  if(planId==='sailjelly'){
-   poly([[22,12],[22,2],[34,10],[27,15]],A.light);
-   line([[22,3],[22,15]],2,C.dark);
-  }
-  const [rx,ry]=H(12,11),dome=poly([[22-rx,27],[22-rx,16],[16,8],[28,8],[22+rx,16],[22+rx,27],
-   [28,24],[24,28],[20,24],[16,28]],C);
-  pattern(dome,planId==='starjelly'?'stars':bodyPattern);
-  ellipse(17,14,4,3,C.pale,{outline:false});
-  if(planId==='moonjelly')pattern(dome,'crescent');
-  face(22,18,5,23,'o',1);
-  glow(13,13,2,A.light);glow(31,13,2,A.light);
- }else if(base==='crustacean'){
-  for(let i=0;i<4;i++){
-   const y=25+i*3,o=i%2?step:-step;
-   line([[14,y],[8,y+3+o],[5,y+7+o]],2,ink);
-   line([[30,y],[36,y+3-o],[39,y+7-o]],2,ink);
-  }
-  if(planId==='hermit')spiralShell(16,23,11,A);
-  else if(planId==='barnacle'){
-   poly([[10,36],[14,13],[22,7],[30,13],[34,36]],C);
-   for(let i=0;i<4;i++)line([[13+i*2,34],[18+i*2,12]],2,C.dark,{outline:false});
-   for(let i=0;i<5;i++)line([[16+i*3,11],[14+i*4,6]],2,A);
-  }else{
-   tail('segment');
-   const [brx,bry]=B(11,10),body=ellipse(22,27,brx,bry,C);
-   pattern(body,bodyPattern);
-   for(let i=0;i<4;i++)line([[14+i*5,19],[14+i*5,35]],1,C.dark,{outline:false});
-  }
-  claw(9,24,-1,.9,A);claw(35,24,1,.9,A);
-  const [rx,ry]=H(9,8),head=ellipse(22,16,rx,ry,C);
-  antenna(17,10,-8,-6,ink);antenna(27,10,8,-6,ink);
-  if(parts.ears==='eyestalk'){stalkEye(17,12,-3,-6,C);stalkEye(27,12,3,-6,C);mouth(22,20,'smile');cheeks(22,19,8)}
-  else face(22,15,4,20,'smile',1);
- }else if(base==='plant'){
-  line([[18,35],[12,40]],3,brown);line([[26,35],[32,40]],3,brown);
-  rect(19,24,7,14,green);
-  leaf(18,30,-1,1.05,green);leaf(26,30,1,1.05,green);
-  if(planId==='vine'){
-   tentacle([[16,27],[7,24],[6,16],[10,13]],green,3);
-   tentacle([[28,27],[37,24],[38,16],[34,13]],green,3);
-   leaf(10,15,-1,.7,green);leaf(34,15,1,.7,green);
-  }
-  if(planId==='pitcher'){
-   poly([[14,36],[16,16],[28,16],[30,36]],C);
-   ellipse(22,16,8,4,A);
-   poly([[15,14],[29,14],[34,8],[20,8]],green);
-   glow(22,29,3,A.light);face(22,23,4,28,'smile',.9);
-  }else{
-   const petals=planId==='flowercrown'?10:8;
-   for(let i=0;i<petals;i++){
-    const t=i/petals*Math.PI*2;
-    petal(22,16,t,13,4,i%2?A:A.light);
-   }
-   const [rx,ry]=H(8,8),head=ellipse(22,16,rx,ry,gold);
-   pattern(head,bodyPattern==='spots'?'spots':'none');
-   face(22,15,4,20,'smile',.95);
-  }
- }else if(base==='amphibian'){
-  ellipse(9,34,6,5,C);ellipse(35,34,6,5,C);
-  feet(39,11,C);
-  const [brx,bry]=B(11,10),body=ellipse(22,28,brx,bry,C);
-  pattern(body,bodyPattern);
-  ellipse(22,31,6,6,cream,{outline:false});
-  arms(28,C);
-  const [rx,ry]=H(12,9),head=ellipse(22,17,rx,ry,C);
-  ellipse(15,10,4,4,C);ellipse(29,10,4,4,C);
-  eye(15,10,1.1);eye(29,10,1.1);
-  if(planId==='salamander'){
-   line([[13,35],[5,38],[4,32]],4,A);
-   pattern(body,'stripes');
-  }else if(planId==='newt'){
-   crest(22,9,5,A);line([[13,35],[6,39],[5,33]],4,A);
-  }
-  mouth(22,20,'smile',11);cheeks(22,19,9);
- }else if(base==='mollusk'){
-  if(planId==='squid'){
-   fin(12,18,-1,1,A);fin(32,18,1,1,A);
-   for(let i=0;i<8;i++){
-    const x=12+i*2.8,s=Math.round(Math.sin(fr/10+i)*1.5);
-    tentacle([[x,29],[x+s,35],[x-s,40]],i%2?A:C,3,true);
-   }
-   const [rx,ry]=H(10,13),body=poly([[22,4],[31,14],[30,30],[14,30],[13,14]],C);
-   pattern(body,bodyPattern);face(22,20,5,25,'o',1);
-  }else{
-   if(planId!=='slug')spiralShell(14,23,11,A);
-   ellipse(24,36,13,4,C);
-   const [rx,ry]=H(9,11),body=ellipse(25,24,rx,ry,C);
-   pattern(body,bodyPattern);
-   stalkEye(21,16,-3,-9,C);stalkEye(29,16,3,-9,C);
-   mouth(25,27,'smile');cheeks(25,26,7);
-   line([[31,29],[37,27]],2,A);line([[31,32],[37,33]],2,A);
-  }
- }else if(base==='crystal'){
-  crystalShard(7,25,8,18,A,-3);crystalShard(37,25,8,18,A,3);
-  crystalShard(11,10,7,15,A,-2);crystalShard(33,10,7,15,A,2);
-  const [rx,ry]=H(11,14);
-  const body=poly([[22,5],[22+rx,16],[29,34],[22,40],[15,34],[22-rx,16]],C);
-  pattern(body,planId==='gem'?'diamond':bodyPattern);
-  poly([[22,5],[22+rx,16],[22,22]],C.pale,{outline:false,shade:false});
-  poly([[22,22],[29,34],[22,40]],C.dark,{outline:false,shade:false});
-  if(planId==='quartz'){crystalShard(22,7,8,18,A.light,0)}
-  else if(planId==='icecrystal'){spikes(22,9,5,18,8,A.light)}
-  else star(22,12,4,gold);
-  glow(22,27,4,A.light);
-  face(22,19,5,24,'smile',1);
- }else if(base==='serpent'){
-  ellipse(22,36,13,5,C);ellipse(22,33,10,5,A);
-  ellipse(22,36,8,3,C);
-  pattern(maskEllipse(22,35,12,5),bodyPattern);
-  line([[22,34],[20,25],[22,17]],9,C);
-  line([[22,34],[20,25],[22,17]],4,cream);
-  if(planId==='tsuchinoko'){
-   ellipse(22,27,11,10,C);pattern(maskEllipse(22,27,11,10),'spots');
-  }
-  if(planId==='seaserpent')fin(13,22,-1,.9,A),fin(31,22,1,.9,A);
-  const [rx,ry]=H(9,8),head=ellipse(22,14,rx,ry,C);
-  if(planId==='hornserpent'){tri(14,3,6,9,cream,'up');tri(24,3,6,9,cream,'up')}
-  else crest(22,9,4,A);
-  face(22,13,4,18,'smile',1);
-  line([[22,20],[22,25]],2,pink);dot(20,26,pink,1,2);dot(24,26,pink,1,2);
- }else if(base==='turtle'){
-  if(planId==='seaturtle'){fin(10,29,-1,.9,C);fin(34,29,1,.9,C)}
-  else legsPair(32,9,C);
-  const [brx,bry]=B(13,10),shell=ellipse(22,28,brx,bry,planId==='rockturtle'?brown:A);
-  pattern(shell,bodyPattern);
-  ellipse(22,28,9,7,C,{outline:false});
-  for(let i=0;i<3;i++)line([[15+i*7,22],[15+i*7,34]],1,C.dark,{outline:false});
-  line([[13,28],[31,28]],1,C.dark,{outline:false});
-  if(planId==='rockturtle'){
-   crystalShard(15,19,6,11,A,-2);crystalShard(29,18,6,12,A.light,2);
-   ellipse(12,24,3,2,green,{outline:false});ellipse(32,25,3,2,green,{outline:false});
-  }
-  const [rx,ry]=H(8,7),head=ellipse(22,15,rx,ry,C);
-  face(22,14,4,19,'smile',.95);
-  feet(39,8,C);
- }else if(base==='bat'){
-  wing(-1,23,planId==='nightwing'?1.05:.92,C,true);
-  wing(1,23,planId==='nightwing'?1.05:.92,C,true);
-  const [brx,bry]=B(8,10),body=ellipse(22,28,brx,bry,C);
-  pattern(body,bodyPattern);
-  ellipse(22,31,5,6,cream,{outline:false});
-  const [rx,ry]=H(10,9);
-  earPair(planId==='fruitbat'?'round':'pointy',22,9,rx);
-  const head=ellipse(22,16,rx,ry,C);
-  if(planId==='cavebat'){ellipse(22,20,6,4,cream,{outline:false})}
-  face(22,15,4,20,'fang',1.05);
-  feet(39,5,ink);
- }else if(base==='octopus'){
-  for(let i=0;i<8;i++){
-   const x=9+i*3.7,s=Math.round(Math.sin(fr/10+i*1.2)*1.6);
-   tentacle([[x,27],[x+s,33],[x-s,39]],i%2?C.dark:C,4,planId==='glowopus');
-  }
-  if(planId==='earedopus'){fin(11,16,-1,.9,A);fin(33,16,1,.9,A)}
-  const [rx,ry]=H(12,12),head=poly([[22-rx,28],[13,14],[17,6],[27,6],[31,14],[22+rx,28],
-   [28,25],[22,29],[16,25]],C);
-  pattern(head,planId==='stripedopus'?'stripes':bodyPattern);
-  ellipse(17,13,4,3,C.pale,{outline:false});
-  face(22,18,5,24,'o',1.05);
- }else if(base==='seahorse'){
-  line([[24,34],[31,37],[27,39],[21,38],[22,35]],4,C);
-  fin(13,24,-1,1,A);
-  const body=poly([[17,35],[15,24],[18,15],[27,15],[30,25],[27,35]],C);
-  pattern(body,planId==='stripeseahorse'?'stripes':bodyPattern);
-  ellipse(23,27,5,8,cream,{outline:false});
-  for(let i=0;i<5;i++)line([[17,19+i*4],[29,19+i*4]],1,C.dark,{outline:false});
-  if(planId==='leafseahorse'){
-   leaf(15,20,-1,.9,green);leaf(29,25,1,.9,green);leaf(16,31,-1,.8,green);
-  }
-  const [rx,ry]=H(8,8),head=ellipse(23,13,rx,ry,C);
-  rect(29,12,9,4,C);dot(37,12,ink,2,4);
-  crest(23,9,4,A);
-  eye(24,12,1);cheek(18,17);
-  fin(29,23,1,.75,A);
- }else if(base==='spider'){
-  if(planId==='webspider'){
-   for(let i=0;i<8;i++){
-    const t=i/8*Math.PI*2;
-    line([[22,22],[22+Math.cos(t)*18,22+Math.sin(t)*17]],1,'rgba(220,240,255,.75)',{outline:false});
-   }
-   for(let r=6;r<=16;r+=5){
-    for(let i=0;i<16;i++){
-     const t=i/16*Math.PI*2;
-     dot(Math.round(22+Math.cos(t)*r),Math.round(22+Math.sin(t)*r*.94),'rgba(220,240,255,.75)',1,1);
-    }
-   }
-  }
-  const [brx,bry]=B(10,8),abdomen=ellipse(22,32,brx,bry,C);
+  const abdomen=ellipse(12,17,4,4,C);
   pattern(abdomen,bodyPattern);
-  for(let i=0;i<4;i++){
-   const y=19+i*4,o=i%2?step:-step;
-   line([[15,y],[8,y-4+o],[5,y+4+o]],4,C.dark);
-   line([[29,y],[36,y-4-o],[39,y+4-o]],4,C.dark);
-  }
-  const [rx,ry]=H(9,8),head=ellipse(22,16,rx,ry,C);
-  if(planId==='jumpingspider'){
-   eye(17,16,1.35);eye(27,16,1.35);dot(21,12,ink,2,2);dot(24,12,ink,2,2);
-  }else{
-   eyes(22,16,5,1);dot(17,12,ink,2,2);dot(25,12,ink,2,2);
-  }
-  mouth(22,22,'fang');cheeks(22,21,8);
-  if(planId==='crabspider'){claw(8,28,-1,.75,A);claw(36,28,1,.75,A)}
- }else if(base==='butterfly'){
-  const wingCol=planId==='whitebutterfly'?creaturePalette('#fff8e8'):A;
-  const wl=poly([[20,18],[7,7+flap],[4,18],[10,24],[5,34],[14,38],[20,31]],wingCol);
-  const wr=poly([[24,18],[37,7-flap],[40,18],[34,24],[39,34],[30,38],[24,31]],wingCol);
-  pattern(wl,bodyPattern);pattern(wr,bodyPattern);
-  ellipse(11,17,3,3,C,{outline:false});ellipse(33,17,3,3,C,{outline:false});
-  ellipse(13,30,2.4,2.4,C,{outline:false});ellipse(31,30,2.4,2.4,C,{outline:false});
-  if(planId==='swallowtail'){
-   poly([[12,36],[7,41],[16,38]],A);poly([[32,36],[37,41],[28,38]],A);
-  }
-  ellipse(22,27,5,11,C);
-  for(let i=0;i<4;i++)line([[18,21+i*5],[26,21+i*5]],1,C.dark,{outline:false});
-  const [rx,ry]=H(7,7),head=ellipse(22,13,rx,ry,C);
-  if(planId==='moth'){
-   line([[18,8],[12,3]],2,ink);line([[26,8],[32,3]],2,ink);
-   for(let i=0;i<4;i++){dot(16-i,6-i,A.base,2,1);dot(27+i,6-i,A.base,2,1)}
-  }else{antenna(19,8,-6,-4,ink,true);antenna(25,8,6,-4,ink,true)}
-  face(22,13,3,17,'smile',.85);
- }else if(base==='fungus'){
-  line([[18,36],[13,40]],3,brown);line([[26,36],[31,40]],3,brown);
-  const [brx,bry]=B(8,10),body=ellipse(22,29,brx,bry,cream);
-  pattern(body,'belly');
-  arms(29,cream);
-  const [rx,ry]=H(13,8);
-  const cap=poly([[22-rx,20],[13,11],[18,5],[27,5],[32,11],[22+rx,20],[29,23],[15,23]],C);
-  pattern(cap,bodyPattern==='none'?'spots':bodyPattern);
-  for(let i=0;i<6;i++)line([[14+i*3,22],[15+i*3,25]],1,planId==='glowfungus'?A.light:C.dark,{outline:false});
-  if(planId==='sporefungus'){
-   ellipse(8,12,4,3,A.light,{outline:false});ellipse(36,10,5,3,A.light,{outline:false});
-   ellipse(34,18,3,2,A.light,{outline:false});
-  }
-  face(22,29,4,34,'smile',.95);
- }else if(base==='tentacle'){
-  for(let i=0;i<8;i++){
-   const t=i/8*Math.PI*2,x=22+Math.cos(t)*10,y=23+Math.sin(t)*9;
-   const ex=22+Math.cos(t)*17,ey=23+Math.sin(t)*15+Math.round(Math.sin(fr/10+i));
-   tentacle([[x,y],[(x+ex)/2+sway,(y+ey)/2],[ex,ey]],i%2?A:C,4,planId==='sucker');
-   if(planId==='glowtentacle')glow(ex,ey,2,A.light);
-  }
-  const [rx,ry]=H(11,11),body=ellipse(22,22,rx,ry,C);
-  pattern(body,bodyPattern);
-  ellipse(17,16,4,3,C.pale,{outline:false});
-  if(planId==='eyestalk'){
-   stalkEye(17,14,-4,-8,C);stalkEye(27,14,4,-8,C);
-   mouth(22,26,'o');cheeks(22,25,8);
-  }else face(22,20,5,26,'o',1);
- }else if(base==='manta'){
-  tail('long');
-  const left=poly([[20,20],[5,13+flap],[3,24],[10,31],[20,30]],C);
-  const right=poly([[24,20],[39,13-flap],[41,24],[34,31],[24,30]],C);
-  pattern(left,planId==='starmembrane'?'stars':bodyPattern);
-  pattern(right,planId==='starmembrane'?'stars':bodyPattern);
-  if(planId==='sailwing')poly([[22,16],[22,4],[33,13],[26,18]],A.light);
-  const [rx,ry]=H(9,9),body=ellipse(22,23,rx,ry,C);
-  ellipse(22,28,5,5,cream,{outline:false});
-  stalkEye(17,17,-3,-6,C);stalkEye(27,17,3,-6,C);
-  mouth(22,26,'smile');cheeks(22,25,7);
- }else if(base==='crab'){
+  line([[9,15],[15,15]],1,C.dark,{outline:false});
+  line([[9,18],[15,18]],1,C.dark,{outline:false});
+  const [rx,ry]=H(6,5);
+  ellipse(12,9,rx,ry,C);
+  earPair(parts.ears==='horn'?'horn':'antenna',12,5,4);
+  face(12,9,3,13,'smile');
+ }else if(planId==='beetle'){
+  /* 上から見た鞘翅と角 */
   for(let i=0;i<3;i++){
-   const y=26+i*3,o=i%2?step:-step;
-   line([[13,y],[7,y+3+o],[5,y+7+o]],3,ink);
-   line([[31,y],[37,y+3-o],[39,y+7-o]],3,ink);
+   const y=12+i*3,o=i%2?step:-step;
+   line([[7,y],[4,y+2+o]],2,ink);line([[17,y],[20,y+2-o]],2,ink);
   }
-  const big=planId==='bigclaw';
-  claw(10,23,-1,big?1.15:.9,A);
-  claw(34,23,1,big?.65:.9,A);
-  const [rx,ry]=H(planId==='smallcrab'?11:13,9);
-  const shell=ellipse(22,26,rx,ry,planId==='rockcrab'?brown:C);
+  const shell=ellipse(12,15,6,6,C);
   pattern(shell,bodyPattern);
-  for(let i=0;i<4;i++)line([[14+i*5,19],[14+i*5,33]],1,C.dark,{outline:false});
-  if(planId==='rockcrab'){
-   crystalShard(15,17,6,11,A,-2);crystalShard(29,16,6,12,A.light,2);
-   ellipse(12,23,3,2,green,{outline:false});ellipse(32,24,3,2,green,{outline:false});
+  ellipse(9,15,3,5,A,{outline:false});
+  ellipse(15,15,3,5,A,{outline:false});
+  line([[12,10],[12,20]],1,ink,{outline:false});
+  ellipse(12,8,5,4,C);
+  tri(10,2,5,4,brown,'up');
+  dot(12,2,ink);
+  face(12,8,3,11,'smile');
+  decorY=4;
+ }else if(planId==='dragonfly'){
+  poly([[11,9],[3,4+flap],[4,9],[11,11]],A.light);
+  poly([[13,9],[21,4-flap],[20,9],[13,11]],A.light);
+  poly([[11,12],[4,10+flap],[5,15],[11,14]],A.light);
+  poly([[13,12],[20,10-flap],[19,15],[13,14]],A.light);
+  for(let i=0;i<4;i++)ellipse(12,14+i*2,2,1,i%2?A:C);
+  ellipse(12,8,5,4,C);
+  eye(9,7,1.3);eye(15,7,1.3);
+  mouth(12,11,'smile');cheeks(12,10,5);
+ }else if(planId==='bird'){
+  /* 横向き。くちばしは右、尾羽は左 */
+  const tailType=parts.tail||'feathers';
+  if(tailType==='long')line([[7,15],[3,19]],3,A);
+  else if(tailType==='fan')poly([[8,13],[2,10],[3,16],[2,20],[8,17]],A);
+  else if(tailType==='short')poly([[8,14],[4,17],[8,17]],A);
+  else{poly([[8,14],[2,16],[8,17]],A);poly([[8,16],[3,20],[9,18]],A.dark)}
+  const body=ellipse(12,14,6,6,C);
+  pattern(body,bodyPattern);
+  ellipse(14,16,4,4,bellyCol,{outline:false});
+  poly([[9,11],[5,13+flap],[7,18],[11,17]],A);
+  const [rx,ry]=H(5,5);
+  ellipse(15,8,Math.min(rx,4),ry,C);
+  if(parts.ears==='crest')crestRow(14,5,3,A);
+  poly([[18,8],[21,10],[18,12]],gold);
+  eye(16,7);cheek(14,10);
+  line([[11,20],[11,22]],1,gold,{outline:false});
+  line([[14,20],[14,22]],1,gold,{outline:false});
+  decorX=14;decorY=4;
+ }else if(planId==='owl'){
+  ellipse(5,13,2,6,A);ellipse(19,13,2,6,A);
+  const [rx,ry]=H(8,9);
+  const body=ellipse(12,12,rx,ry,C);
+  pattern(body,bodyPattern);
+  ellipse(12,17,5,4,bellyCol,{outline:false});
+  tri(5,2,4,5,C,'up');tri(15,2,4,5,C,'up');
+  ellipse(9,10,3,3,cream,{outline:false});ellipse(15,10,3,3,cream,{outline:false});
+  eye(9,10,1.3);eye(15,10,1.3);
+  poly([[11,13],[13,13],[12,15]],gold);
+  cheeks(12,13,6);
+  ellipse(9,20,2,1,gold);ellipse(15,20,2,1,gold);
+ }else if(planId==='penguin'){
+  fin(6,13,-1,.7,C);fin(17,13,1,.7,C);
+  const [rx,ry]=H(7,9);
+  const body=ellipse(12,12,rx,ry,C);
+  pattern(body,bodyPattern);
+  ellipse(12,14,5,7,white,{outline:false});
+  eye(9,8);eye(15,8);
+  poly([[10,10],[14,10],[12,13]],gold);
+  cheeks(12,11,6);
+  ellipse(8,20,3,1,gold);ellipse(16,20,3,1,gold);
+ }else if(planId==='beast'||planId==='unicornbeast'||planId==='longear'){
+  decorX=16;decorY=4;
+  quad({
+   tail:planId==='beast'?(parts.tail==='none'?'short':parts.tail||'fluffy'):planId==='longear'?'short':'long',
+   headPattern:true,
+   ear:()=>{
+    if(planId==='longear'){
+     ellipse(14,5,2,3,C);ellipse(14,5,1,2,pink,{outline:false,shade:false});
+     ellipse(17,5,2,3,C);ellipse(17,5,1,2,pink,{outline:false,shade:false});
+    }else if(planId==='unicornbeast'){
+     tri(13,2,4,4,C,'up');tri(14,3,2,2,A,'up',{outline:false});
+    }else if(parts.ears==='pointy'){tri(13,2,5,4,C,'up');tri(14,3,3,3,A,'up',{outline:false})}
+    else if(parts.ears==='horn'){tri(14,2,3,4,cream,'up')}
+    else if(parts.ears!=='none'){
+     ellipse(14,4,2,2,C);ellipse(14,4,1,1,A,{outline:false});
+    }
+   },
+   beforeHead:()=>{
+    if(planId==='unicornbeast')
+     for(let i=0;i<4;i++)ellipse(13,6+i*3,2,2,i%2?A:A.light);
+   },
+   afterHead:()=>{
+    if(planId==='unicornbeast')tri(17,2,3,3,cream,'up');
+    dot(20,9,pink,2,1);
+   }
+  });
+ }else if(planId==='reptile'||planId==='lizard'){
+  decorX=16;decorY=5;
+  quad({
+   bodyX:6,bodyY:planId==='lizard'?13:12,bodyW:11,bodyH:planId==='lizard'?4:5,headCx:17,headCy:10,headRx:4,headRy:3,
+   tail:planId==='lizard'?'curl':(parts.tail==='curl'?'curl':'long'),eyeX:17,eyeY:9,headPattern:true,
+   afterBody:()=>{
+    spikesRow(11,12,4,10,3,A);
+    if(planId==='lizard')for(let i=0;i<3;i++)dot(8+i*3,14,A.dark,1,3);
+   },
+   afterHead:()=>{
+    line([[21,12],[22,12]],1,pink,{outline:false});
+    dot(22,11,pink);dot(22,13,pink);
+   }
+  });
+ }else if(planId==='crocodile'){
+  decorX=15;decorY=5;
+  quad({
+   bodyX:5,bodyY:12,bodyW:11,bodyH:5,headCx:16,headCy:10,headRx:4,headRy:3,
+   tail:'point',muzzle:false,eyeX:16,eyeY:8,
+   afterBody:()=>spikesRow(10,12,4,10,3,A),
+   afterHead:()=>{
+    round(17,10,5,3,1,C);
+    for(let i=0;i<3;i++)tri(17+i*2,13,1,2,white,'down',{outline:false,shade:false});
+    ellipse(15,7,2,2,C);ellipse(19,7,2,2,C);
+    eye(15,7,.8);eye(19,7,.8);
+    dot(20,11,ink);
+   }
+  });
+ }else if(planId==='chameleon'){
+  decorX=16;decorY=4;
+  quad({
+   bodyX:7,bodyY:11,bodyW:10,bodyH:6,headCx:17,headCy:8,headRx:4,headRy:4,
+   tail:'curl',eyeX:17,eyeY:7,
+   afterBody:()=>crestRow(12,11,4,A),
+   beforeHead:()=>poly([[14,12],[13,4],[17,3],[18,8]],C),
+   afterHead:()=>{
+    ellipse(17,7,2,2,A);eye(17,7,.8);
+    line([[20,11],[22,13]],1,pink,{outline:false});
+    dot(22,13,pink);
+   }
+  });
+ }else if(planId==='jelly'){
+  for(let i=0;i<6;i++){
+   const x=6+i*2.4,s=Math.round(Math.sin(fr/10+i)*1);
+   tentacle([[x,14],[x+s,17],[x-s,20]],i%2?A:C,2,i%2===0);
   }
-  stalkEye(17,19,-2,-7,C);stalkEye(27,19,2,-7,C);
-  mouth(22,29,'smile');cheeks(22,28,8);
- }else{
-  tail(parts.tail);legsPair(31,6,C);
-  const body=ellipse(22,29,9,8,C);pattern(body,bodyPattern);arms(27,C);
-  earPair(parts.ears||'round',22,9,11);
-  ellipse(22,16,11,10,C);face(22,15,5,21,'smile',1);
+  const [rx,ry]=H(8,7);
+  const dome=poly([[12-rx,15],[12-rx,9],[8,4],[16,4],[12+rx,9],[12+rx,15],
+   [17,13],[14,16],[10,13],[7,16]],C);
+  pattern(dome,bodyPattern);
+  face(12,10,3,13,'o');
+  glow(6,7,A.light);glow(18,7,A.light);
+ }else if(planId==='crustacean'){
+  for(let i=0;i<3;i++){
+   const y=14+i*2,o=i%2?step:-step;
+   line([[7,y],[3,y+2+o]],1,ink);line([[17,y],[21,y+2-o]],1,ink);
+  }
+  claw(6,12,-1,.9,A);claw(18,12,1,.9,A);
+  const [rx,ry]=H(7,7);
+  const body=ellipse(12,14,rx,ry,C);
+  pattern(body,bodyPattern);
+  for(let i=0;i<3;i++)line([[8+i*4,9],[8+i*4,19]],1,C.dark,{outline:false});
+  antenna(9,8,-5,-4);antenna(15,8,5,-4);
+  if(parts.ears==='eyestalk'){
+   stalkEye(9,9,-2,-4);stalkEye(15,9,2,-4);
+   mouth(12,15,'smile');cheeks(12,14,5);
+  }else face(12,12,3,16,'smile');
+ }else if(planId==='shrimp'){
+  /* 横向き。曲がった体と長い触角 */
+  antenna(18,7,2,-4);antenna(17,8,3,-3);
+  poly([[6,13],[2,9],[3,14],[2,19],[7,16]],A);
+  for(let i=0;i<4;i++){
+   const x=8+i*3,y=15-Math.round(Math.sin(i/3*Math.PI)*3);
+   ellipse(x,y,3,3,i%2?A:C);
+  }
+  const head=ellipse(17,11,4,4,C);
+  pattern(head,bodyPattern==='spots'?'spots':'none');
+  for(let i=0;i<3;i++)line([[10+i*3,17],[9+i*3,20]],1,ink);
+  eye(18,10);cheek(16,13);mouth(19,14,'o');
+  decorX=16;decorY=5;
+ }else if(planId==='hermit'){
+  /* 横向き。殻は左、体は右 */
+  spiral(9,12,7,A);
+  for(let i=0;i<2;i++){
+   line([[15,17+i*2],[12,20+i]],2,ink);
+   line([[19,17+i*2],[20,20+i]],2,ink);
+  }
+  claw(18,15,1,.9,A);
+  const body=ellipse(17,13,4,4,C);
+  pattern(body,bodyPattern==='spots'?'spots':'none');
+  stalkEye(15,10,-1,-4);stalkEye(18,10,1,-4);
+  mouth(17,15,'smile');cheek(14,14);
+  decorX=16;decorY=4;
+ }else if(planId==='plant'||planId==='flowercrown'){
+  line([[10,19],[7,20]],2,brown);line([[14,19],[17,20]],2,brown);
+  if(planId==='plant'){
+   rect(11,15,3,6,green);
+   leaf(11,18,-1,.9,green);leaf(13,18,1,.9,green);
+   const petals=8;
+   for(let i=0;i<petals;i++)petal(12,10,i/petals*Math.PI*2,8,3,i%2?A:A.light);
+   const [rx,ry]=H(5,5);
+   ellipse(12,10,rx,ry,gold);
+   face(12,10,2,13,'smile',.9);
+  }else{
+   front({headRx:6,headRy:5,headCy:11,bodyRx:4,bodyRy:3,bodyCy:18,eyeY:11,mouthY:14,
+    beforeHead:()=>{
+     for(let i=0;i<7;i++){
+      const t=Math.PI*(.05+.9*i/6);
+      petal(12,9,-t,7,3,i%2?A:A.light);
+     }
+     leaf(7,13,-1,.7,green);leaf(17,13,1,.7,green);
+    }});
+  }
+ }else if(planId==='pitcher'){
+  line([[10,19],[7,20]],2,brown);line([[14,19],[17,20]],2,brown);
+  leaf(8,17,-1,.9,green);leaf(16,17,1,.9,green);
+  const body=poly([[7,20],[8,8],[16,8],[17,20]],C);
+  pattern(body,bodyPattern);
+  ellipse(12,8,5,2,A);
+  poly([[8,6],[17,6],[20,2],[11,2]],green);
+  glow(12,17,A.light);
+  face(12,12,3,15,'smile',.9);
+ }else if(planId==='amphibian'||planId==='frog'){
+  ellipse(6,17,3,4,C);ellipse(18,17,3,4,C);
+  ellipse(7,20,3,1,C);ellipse(17,20,3,1,C);
+  if(planId==='amphibian'){
+   line([[8,19],[4,20]],3,A);
+   fin(6,10,-1,.6,A);fin(18,10,1,.6,A);
+  }
+  const body=ellipse(12,16,6,5,C);
+  pattern(body,bodyPattern);
+  ellipse(12,18,4,3,bellyCol,{outline:false});
+  const [rx,ry]=H(7,5);
+  ellipse(12,10,rx,ry,C);
+  ellipse(8,6,3,3,C);ellipse(16,6,3,3,C);
+  eye(8,6,planId==='frog'?1.3:.8);eye(16,6,planId==='frog'?1.3:.8);
+  if(planId==='frog'){dot(6,10,A.base,2,2);dot(16,10,A.base,2,2)}
+  if(planId==='frog')ellipse(12,15,4,3,cream,{outline:false});
+  mouth(12,12,'smile',7);cheeks(12,11,6);
  }
 
- /* 亜型の特徴と個体の装飾は、骨格の上にドットパーツとして重ねる */
- if(trait&&['glow','star','ring'].includes(trait))
-  traitOverlay(22,7);
- decor(parts.decor,22,10);
- if(genome.decor2&&genome.decor2!==parts.decor)decor(genome.decor2,22,10);
- if(sp.shiny){
-  sparkle(6,7,gold);sparkle(38,10,gold);sparkle(36,35,gold);sparkle(7,34,gold);
+ else if(planId==='mollusk'){
+  const [rx,ry]=H(7,8);
+  const body=poly([[12-rx,20],[12-rx,12],[8,5],[16,5],[12+rx,12],[12+rx,20],
+   [17,18],[14,21],[10,18],[7,21]],C);
+  pattern(body,bodyPattern);
+  stalkEye(9,7,-2,-3);stalkEye(15,7,2,-3);
+  face(12,13,3,16,'smile');
+ }else if(planId==='snail'){
+  /* 横向き。殻は左、頭は右 */
+  spiral(9,11,7,A);
+  const foot=round(4,18,17,3,1,C);
+  pattern(foot,bodyPattern==='stripes'?'stripes':'none');
+  ellipse(17,14,4,5,C);
+  stalkEye(15,10,-1,-5);stalkEye(18,10,1,-5);
+  eye(17,14);cheek(14,16);mouth(18,16,'smile',3);
+  decorX=16;decorY=4;
+ }else if(planId==='squid'){
+  fin(8,8,-1,.8,A);fin(16,8,1,.8,A);
+  for(let i=0;i<6;i++){
+   const x=7+i*2,s=Math.round(Math.sin(fr/10+i)*1);
+   tentacle([[x,17],[x+s,19],[x-s,20]],i%2?A:C,2,true);
+  }
+  const [rx,ry]=H(6,8);
+  const body=poly([[12,2],[12+rx,9],[17,18],[7,18],[12-rx,9]],C);
+  pattern(body,bodyPattern);
+  face(12,12,3,15,'o');
+ }else if(planId==='crystal'){
+  shard(5,14,4,11,A,-1);shard(19,14,4,11,A,1);
+  shard(7,6,4,8,A,-1);shard(17,6,4,8,A,1);
+  const body=poly([[12,3],[18,10],[16,19],[12,21],[8,19],[6,10]],C);
+  pattern(body,bodyPattern);
+  poly([[12,3],[18,10],[12,13]],C.light,{outline:false,shade:false});
+  poly([[12,13],[16,19],[12,21]],C.dark,{outline:false,shade:false});
+  glow(12,16,A.light);
+  face(12,10,3,13,'smile');
+ }else if(planId==='gem'){
+  shard(5,16,4,8,A,-1);shard(19,16,4,8,A,1);
+  const body=poly([[7,6],[17,6],[20,11],[12,21],[4,11]],C);
+  pattern(body,bodyPattern==='diamond'?'none':bodyPattern);
+  poly([[7,6],[12,6],[9,11],[4,11]],C.light,{outline:false,shade:false});
+  poly([[12,6],[17,6],[20,11],[15,11]],C.light,{outline:false,shade:false});
+  dot(9,8,A.base,2,2);dot(14,14,A.base,2,2);
+  poly([[9,11],[12,21],[12,11]],C.dark,{outline:false,shade:false});
+  line([[4,11],[20,11]],1,ink,{outline:false});
+  sparkle(18,4,gold);
+  face(12,13,3,16,'smile',.9);
+ }else if(planId==='serpent'){
+  ellipse(12,18,8,3,C);
+  ellipse(12,15,6,3,A);
+  const coil=ellipse(12,18,5,2,C);
+  pattern(coil,bodyPattern==='spots'?'spots':'none');
+  line([[12,17],[11,11],[12,8]],4,C);
+  rect(11,10,2,6,cream,{outline:false,shade:false});
+  const [rx,ry]=H(5,4);
+  ellipse(12,7,rx,ry,C);
+  crestRow(12,5,3,A);
+  face(12,7,3,10,'smile',.9);
+  line([[12,11],[12,13]],1,pink,{outline:false});
+  dot(11,14,pink);dot(13,14,pink);
+ }else if(planId==='tsuchinoko'){
+  /* 横向きの太く短い体。頭は右 */
+  tri(2,14,5,4,C,'left');
+  const body=ellipse(12,14,8,6,C);
+  pattern(body,'spots');
+  ellipse(13,17,5,3,bellyCol,{outline:false});
+  ellipse(17,11,4,4,C);
+  eye(18,10);cheek(15,13);mouth(19,13,'o');
+  ellipse(9,20,3,1,C);ellipse(16,20,3,1,C);
+  decorX=16;decorY=5;
+ }else if(planId==='turtle'||planId==='seaturtle'){
+  /* 横向き。頭は右 */
+  if(planId==='seaturtle'){
+   fin(8,17,-1,1,A);fin(15,18,1,1,A);
+  }else{
+   rect(7,17,3,3,C);rect(14,17,3,3,C);
+   ellipse(8,20,3,1,C);ellipse(15,20,3,1,C);
+  }
+  const shell=ellipse(11,13,8,6,A);
+  pattern(shell,bodyPattern);
+  ellipse(11,13,5,4,C,{outline:false});
+  line([[8,9],[8,17]],1,C.dark,{outline:false});
+  line([[14,9],[14,17]],1,C.dark,{outline:false});
+  line([[5,13],[17,13]],1,C.dark,{outline:false});
+  ellipse(19,11,2,3,C);
+  eye(19,10);cheek(16,13);mouth(20,13,'smile',3);
+  decorX=11;decorY=5;
+ }else if(planId==='bat'){
+  const wingShape=(side)=>{
+   poly([[12+side*3,11],[12+side*9,5+flap],[12+side*9,12],
+    [12+side*7,10],[12+side*7,15],[12+side*4,12],[12+side*3,16]],C);
+  };
+  wingShape(-1);wingShape(1);
+  const body=ellipse(12,16,4,5,C);
+  pattern(body,bodyPattern);
+  ellipse(12,18,3,3,bellyCol,{outline:false});
+  earPair(parts.ears==='round'?'round':'pointy',12,5,4);
+  const [rx,ry]=H(6,5);
+  ellipse(12,9,rx,ry,C);
+  face(12,9,3,12,'fang');
+  ellipse(10,20,2,1,ink);ellipse(14,20,2,1,ink);
+ }else if(planId==='octopus'){
+  for(let i=0;i<6;i++){
+   const x=5+i*2.8,s=Math.round(Math.sin(fr/10+i*1.2)*1);
+   tentacle([[x,16],[x+s,18],[x-s,20]],i%2?C.dark:C,3,true);
+  }
+  const [rx,ry]=H(8,8);
+  const head=poly([[12-rx,17],[6,9],[9,3],[15,3],[18,9],[12+rx,17],
+   [16,15],[12,18],[8,15]],C);
+  pattern(head,bodyPattern);
+  face(12,11,3,14,'o');
+ }else if(planId==='seahorse'){
+  /* 横向き。管状の口は右、尾は下で巻く */
+  fin(8,13,-1,.9,A);
+  line([[13,18],[16,19],[13,20],[11,18]],3,C);
+  const body=poly([[9,20],[8,12],[11,7],[16,8],[17,15],[15,20]],C);
+  pattern(body,bodyPattern);
+  ellipse(14,15,3,5,bellyCol,{outline:false});
+  for(let i=0;i<3;i++)line([[9,11+i*3],[16,11+i*3]],1,C.dark,{outline:false});
+  ellipse(14,7,4,4,C);
+  rect(17,6,5,3,C);
+  dot(21,6,ink,1,3);
+  crestRow(13,5,3,A);
+  eye(15,6);cheek(12,9);
+  fin(16,13,1,.6,A);
+  decorX=13;decorY=4;
+ }else if(planId==='spider'){
+  for(let i=0;i<4;i++){
+   const y=9+i*3,o=i%2?step:-step;
+   line([[8,y],[4,y-3+o],[3,y+2+o]],2,C);
+   line([[16,y],[19,y-3-o],[20,y+2-o]],2,C);
+  }
+  const abdomen=ellipse(12,17,5,4,C);
+  pattern(abdomen,bodyPattern);
+  const [rx,ry]=H(6,5);
+  ellipse(12,10,rx,ry,C);
+  eye(9,10,1.2);eye(15,10,1.2);
+  dot(10,6,ink,2,2);dot(13,6,ink,2,2);
+  mouth(12,14,'fang');cheeks(12,13,5);
+ }else if(planId==='butterfly'){
+  const wl=poly([[11,10],[4,4+flap],[3,11],[6,14],[4,19],[8,21],[11,16]],A);
+  const wr=poly([[13,10],[20,4-flap],[21,11],[18,14],[20,19],[16,21],[13,16]],A);
+  pattern(wl,bodyPattern);pattern(wr,bodyPattern);
+  ellipse(6,10,2,2,C,{outline:false});ellipse(18,10,2,2,C,{outline:false});
+  ellipse(7,17,1,1,C,{outline:false});ellipse(17,17,1,1,C,{outline:false});
+  ellipse(12,15,3,6,C);
+  line([[10,12],[14,12]],1,C.dark,{outline:false});
+  line([[10,16],[14,16]],1,C.dark,{outline:false});
+  const [rx,ry]=H(4,4);
+  ellipse(12,7,rx,ry,C);
+  antenna(10,6,-3,-2,true);antenna(14,6,3,-2,true);
+  face(12,7,2,10,'smile',.85);
+ }else if(planId==='fungus'){
+  line([[10,19],[7,20]],2,brown);line([[14,19],[17,20]],2,brown);
+  const body=ellipse(12,16,4,5,cream);
+  pattern(body,'belly');
+  line([[8,15],[5,18+step]],2,cream);line([[16,15],[19,18-step]],2,cream);
+  const [rx,ry]=H(8,5);
+  const cap=poly([[12-rx,12],[6,6],[9,3],[15,3],[18,6],[12+rx,12],[16,14],[8,14]],C);
+  pattern(cap,bodyPattern==='none'?'spots':bodyPattern);
+  for(let i=0;i<4;i++)line([[8+i*3,13],[8+i*3,15]],1,C.dark,{outline:false});
+  face(12,16,2,19,'smile',.9);
+ }else if(planId==='tentacle'){
+  for(let i=0;i<8;i++){
+   const t=i/8*Math.PI*2,x=12+Math.cos(t)*5,y=12+Math.sin(t)*5;
+   const ex=12+Math.cos(t)*8,ey=12+Math.sin(t)*7+Math.round(Math.sin(fr/10+i));
+   tentacle([[x,y],[(x+ex)/2+sway,(y+ey)/2],[ex,ey]],i%2?A:C,3,true);
+  }
+  const [rx,ry]=H(6,6);
+  const body=ellipse(12,12,rx,ry,C);
+  pattern(body,bodyPattern);
+  face(12,11,3,14,'o');
+ }else if(planId==='manta'){
+  line([[12,17],[11,19],[13,21]],1,C.dark,{outline:false});
+  const left=poly([[11,10],[3,6+flap],[3,14],[7,18],[11,16]],C);
+  const right=poly([[13,10],[21,6-flap],[21,14],[17,18],[13,16]],C);
+  pattern(left,bodyPattern);pattern(right,bodyPattern);
+  const [rx,ry]=H(5,5);
+  ellipse(12,12,rx,ry,C);
+  ellipse(12,15,3,3,bellyCol,{outline:false});
+  stalkEye(9,9,-2,-3);stalkEye(15,9,2,-3);
+  mouth(12,14,'smile');cheeks(12,13,4);
+ }else if(planId==='crab'){
+  for(let i=0;i<3;i++){
+   const y=14+i*2,o=i%2?step:-step;
+   line([[6,y],[3,y+2+o]],2,ink);line([[18,y],[20,y+2-o]],2,ink);
+  }
+  claw(5,10,-1,1,A);claw(18,10,1,1,A);
+  const [rx,ry]=H(8,6);
+  const shell=ellipse(12,14,rx,ry,C);
+  pattern(shell,bodyPattern);
+  for(let i=0;i<3;i++)line([[8+i*4,10],[8+i*4,18]],1,C.dark,{outline:false});
+  stalkEye(9,10,-1,-4);stalkEye(15,10,1,-4);
+  mouth(12,16,'smile');cheeks(12,15,5);
+ }else if(planId==='elephant'){
+  decorX=15;decorY=4;
+  quad({
+   bodyX:4,bodyY:11,bodyW:12,bodyH:6,headCx:16,headCy:9,headRx:5,headRy:5,
+   tail:'tuft',muzzle:false,eyeX:17,eyeY:8,
+   beforeHead:()=>ellipse(12,9,4,5,A),
+   afterHead:()=>{
+    ellipse(13,9,2,3,pink,{outline:false,shade:false});
+    line([[19,10],[20,15],[18,18]],3,C);
+    tri(18,13,3,3,cream,'down');
+   }
+  });
+ }else if(planId==='tiger'){
+  decorX=16;decorY=4;
+  quad({
+   tail:'long',eyeX:17,eyeY:7,
+   afterBody:()=>{
+    for(let i=0;i<3;i++)dot(7+i*4,10,C.dark,2,4);
+   },
+   ear:()=>{ellipse(14,4,2,2,C);ellipse(14,4,1,1,pink,{outline:false,shade:false})},
+   afterHead:()=>{
+    dot(15,4,C.dark,1,3);dot(18,4,C.dark,1,3);dot(20,9,pink,2,1);
+   }
+  });
+ }else if(planId==='monkey'){
+  line([[8,18],[4,18],[3,13],[6,11]],2,C);
+  front({
+   headRx:6,headRy:6,headCy:9,bodyRx:5,bodyRy:4,bodyCy:17,eyeY:8,mouthY:12,
+   beforeHead:()=>{
+    ellipse(6,9,3,3,C);ellipse(18,9,3,3,C);
+    ellipse(6,9,1,1,pink,{outline:false,shade:false});
+    ellipse(18,9,1,1,pink,{outline:false,shade:false});
+   },
+   afterHead:()=>{
+    ellipse(12,10,5,4,cream,{outline:false});
+    ellipse(9,7,2,2,cream,{outline:false});ellipse(15,7,2,2,cream,{outline:false});
+   }
+  });
+ }else if(planId==='lion'){
+  decorX=16;decorY=4;
+  quad({
+   tail:'tuft',muzzle:true,eyeX:18,eyeY:8,
+   beforeHead:()=>{
+    ellipse(16,8,5,6,brown);
+    for(let i=0;i<10;i++){
+     const t=i/10*Math.PI*2;
+     dot(Math.round(16+Math.cos(t)*4),Math.round(8+Math.sin(t)*5),brown.dark,2,2);
+    }
+   },
+   afterHead:()=>{dot(20,10,pink,2,1)}
+  });
+ }else if(planId==='giraffe'){
+  decorX=17;decorY=4;
+  quad({
+   bodyX:4,bodyY:13,bodyW:11,bodyH:5,headCx:18,headCy:5,headRx:3,headRy:3,
+   tail:'tuft',eyeX:18,eyeY:4,muzzleW:2,
+   beforeHead:()=>{
+    poly([[12,14],[15,6],[18,6],[15,14]],C);
+    for(let i=0;i<3;i++)dot(14+i,11-i*2,A.base,2,2);
+   },
+   afterBody:()=>{
+    dot(6,14,A.base,2,2);dot(10,15,A.base,2,2);dot(12,13,A.base,2,2);
+   },
+   ear:()=>{
+    line([[16,4],[16,3]],2,brown);dot(16,1,brown,2,1);
+    line([[19,4],[19,3]],2,brown);dot(19,1,brown,2,1);
+    ellipse(15,4,2,1,C);
+   },
+   afterHead:()=>{dot(20,6,pink,2,1)}
+  });
+ }else if(planId==='hippo'){
+  decorX=15;decorY=4;
+  quad({
+   bodyX:4,bodyY:11,bodyW:12,bodyH:6,headCx:16,headCy:9,headRx:5,headRy:4,
+   tail:'short',muzzle:false,eyeX:16,eyeY:7,
+   ear:()=>{ellipse(13,5,2,2,C);ellipse(13,5,1,1,pink,{outline:false,shade:false})},
+   afterHead:()=>{
+    round(16,9,6,5,1,C);
+    dot(18,11,ink);dot(20,11,ink);
+    dot(17,14,white,2,1);dot(20,14,white,1,1);
+    cheek(14,11);
+   }
+  });
+ }else if(planId==='bear'){
+  decorX=16;decorY=4;
+  quad({
+   bodyX:4,bodyY:10,bodyW:13,bodyH:7,headCx:17,headCy:8,headRx:4,headRy:4,
+   tail:'short',eyeX:17,eyeY:7,
+   ear:()=>{ellipse(14,4,2,2,C);ellipse(14,4,1,1,A,{outline:false})},
+   afterHead:()=>{dot(20,9,ink,2,1)}
+  });
+ }else if(planId==='rabbit'){
+  decorX=16;decorY=5;
+  quad({
+   bodyX:5,bodyY:12,bodyW:11,bodyH:5,headCx:17,headCy:10,headRx:4,headRy:4,
+   tail:'short',eyeX:17,eyeY:9,
+   beforeBody:()=>ellipse(4,13,2,2,white),
+   ear:()=>{
+    ellipse(14,6,2,4,C);ellipse(14,6,1,3,pink,{outline:false,shade:false});
+    ellipse(17,6,2,4,C);ellipse(17,6,1,3,pink,{outline:false,shade:false});
+   },
+   afterHead:()=>{
+    dot(20,11,pink,2,1);
+    rect(19,13,2,2,white,{outline:false,shade:false});
+    dot(20,13,ink,1,2);
+   }
+  });
+ }else{
+  front({});
  }
- /* 動きは1ドット単位でずらす。端に触れないよう最終位置を格子内へ収める */
+
+ /* 個体の装飾は骨格の上にドットパーツとして重ねる */
+ decor(parts.decor,decorX,decorY);
+ if(genome.decor2&&genome.decor2!==parts.decor)decor(genome.decor2,decorX,decorY);
+ if(sp.shiny){
+  sparkle(2,2,gold);sparkle(21,3,gold);sparkle(20,20,gold);sparkle(3,19,gold);
+ }
+ /* 動きは1ドット単位でずらす。最終スプライトは上下左右1ドット以上の余白を確保する */
  let dx=clamp(sway,-1,1),dy=clamp(bob,-1,1);
  let x0=99,y0=99,x1=-1,y1=-1;
  cells.forEach((col,k)=>{
-  const x=k%64-8,y=Math.floor(k/64)-8;
+  const x=kx(k),y=ky(k);
   x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);
  });
- /* 動きで端に触れないよう、全体を1ドット内側へ寄せる */
- if(x0+dx<1)dx=1-x0;if(x1+dx>CREATURE_SPRITE_SIZE-2)dx=CREATURE_SPRITE_SIZE-2-x1;
- if(y0+dy<1)dy=1-y0;if(y1+dy>CREATURE_SPRITE_SIZE-2)dy=CREATURE_SPRITE_SIZE-2-y1;
+ const lo=1,hi=CREATURE_SPRITE_SIZE-2;
+ dx=clamp(dx,lo-x0,hi-x1);dy=clamp(dy,lo-y0,hi-y1);
+ if(x1-x0>hi-lo)dx=Math.round((lo+hi-x0-x1)/2);
+ if(y1-y0>hi-lo)dy=Math.round((lo+hi-y0-y1)/2);
  const out=new Map();
  cells.forEach((col,k)=>{
-  const x=k%64-8,y=Math.floor(k/64)-8;
-  out.set(key(x+dx,y+dy),col);
+  const x=kx(k)+dx,y=ky(k)+dy;
+  /* 極端な組み合わせでも余白を守る。はみ出すのは最外周の輪郭だけ */
+  if(x>=lo&&y>=lo&&x<=hi&&y<=hi)out.set(y*CREATURE_SPRITE_SIZE+x,col);
  });
  return out;
 }
@@ -2737,7 +2960,7 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  ctx.clearRect(0,0,w,h);
  ctx.save();ctx.imageSmoothingEnabled=false;
  sprite.forEach((col,k)=>{
-  const x=k%64-8,y=Math.floor(k/64)-8;
+  const x=k%CREATURE_SPRITE_SIZE,y=Math.floor(k/CREATURE_SPRITE_SIZE);
   ctx.fillStyle=col;ctx.fillRect(ox+x*cell,oy+y*cell,cell,cell);
  });
  ctx.restore();
@@ -3029,19 +3252,55 @@ function titleHtml(){
 }
 function universeHtml(){
  const system=ensureSystem(),star=system.star;
- const planets=solarLayout(system).map(({planet:p,index:i,x,y})=>{
+ const layout=solarLayout(system);
+ /* 名前ラベルと現在地バッジは、惑星本体・中心の恒星・他のラベルと重ならない向きを選ぶ。
+    候補は中心から見た外向きを優先し、重なり面積が最小の向きに置く */
+ const HP=8.2,LH=5.4;
+ const overlap=(a,b)=>Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0))*
+  Math.max(0,Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0));
+ const planetRects=layout.map(({x,y})=>({x0:x-HP,y0:y-HP,x1:x+HP,y1:y+HP}));
+ const sunRect={x0:39,y0:43,x1:61,y1:57},placed=[];
+ const planets=layout.map(({planet:p,index:i,x,y})=>{
   const t=typeById(p.typeId),req=planetReqLevel(p),locked=req>state.level;
   const isCurrent=state.currentPlanet&&state.currentPlanet.id===p.id;
   const visited=!isCurrent&&state.visited[p.id];
   const size=78+i*4;
   const nameChars=Array.from(p.name);
   const labelName=nameChars.length>6?nameChars.slice(0,6).join('')+'…':p.name;
+  const labelText=labelName+(visited?'・訪問済み':'');
+  const lw=Math.max(20,Array.from(labelText).length*3.6+8);
+  const rectAt=(dir,w,h)=>{
+   const cx=dir==='R'?x+HP+w/2+1:dir==='L'?x-HP-w/2-1:x;
+   const cy=dir==='D'?y+HP+h/2+1:dir==='U'?y-HP-h/2-1:y;
+   return {x0:cx-w/2,y0:cy-h/2,x1:cx+w/2,y1:cy+h/2};
+  };
+  const opp={D:'U',U:'D',L:'R',R:'L'};
+  const dxn=x-50,dyn=y-50;
+  const outward=Math.abs(dxn)>=Math.abs(dyn)?(dxn>=0?'R':'L'):(dyn>=0?'D':'U');
+  const order=[outward,'D','U','R','L'].filter((v,ix,a)=>a.indexOf(v)===ix);
+  let bestDir=order[0],bestScore=Infinity;
+  order.forEach(dir=>{
+   const r=rectAt(dir,lw,LH);
+   let score=overlap(r,sunRect)*2;
+   planetRects.forEach((pr,pi)=>{if(pi!==i)score+=overlap(r,pr)*3});
+   placed.forEach(pr=>{score+=overlap(r,pr)*3});
+   score+=Math.max(0,1-r.x0)*30+Math.max(0,r.x1-99)*30+
+    Math.max(0,1-r.y0)*30+Math.max(0,r.y1-99)*30;
+   if(isCurrent)score+=overlap(rectAt(opp[dir],16,LH),planetRects[(i+1)%planetRects.length])*0+
+    placed.reduce((sum,pr)=>sum+overlap(rectAt(opp[dir],16,LH),pr),0)*3;
+   if(score<bestScore){bestScore=score;bestDir=dir}
+  });
+  placed.push(rectAt(bestDir,lw,LH));
+  if(isCurrent)placed.push(rectAt(opp[bestDir],16,LH));
+  const tagClass=bestDir==='U'?' tagUp':bestDir==='L'?' tagLeft':bestDir==='R'?' tagRight':'';
+  const badgeClass=isCurrent?(bestDir==='U'?' hereBadgeDown':bestDir==='L'?' hereBadgeRight':
+   bestDir==='R'?' hereBadgeLeft':''):'';
   return '<button class="orbitPlanet'+(locked?' locked':'')+(isCurrent?' current':'')+(visited?' visited':'')+'"'+
   ' data-act="planetPreview" data-id="'+p.id+'" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%;--ps:'+size+'px"'+
   ' aria-label="'+esc(p.name)+'（'+esc(planetKindName(p))+'）">'+
   '<canvas class="orbitPlanetCv" width="160" height="160" data-planet="'+i+'"></canvas>'+
-  (isCurrent?'<span class="hereBadge">現在地</span>':'')+
-  '<span class="tag'+((y<50&&!isCurrent)?' tagUp':'')+(x<26?' tagLeft':x>74?' tagRight':'')+'">'+esc(labelName)+(visited?'・訪問済み':'')+'</span></button>';
+  (isCurrent?'<span class="hereBadge'+badgeClass+'">現在地</span>':'')+
+  '<span class="tag'+tagClass+'">'+esc(labelText)+'</span></button>';
  }).join('');
  return '<section class="panel"><h2>宇宙マップ <span class="systemName">'+esc(star.systemName)+'</span></h2>'+
  '<div class="solarWrap"><canvas id="universeCv" width="920" height="920"></canvas>'+planets+
@@ -3522,6 +3781,25 @@ function closeModalDOM(){
  modal=null;
  const el=document.querySelector('.modal');if(el)el.remove();
 }
+/* 宇宙マップのラベル・現在地バッジが実測でマップ外へ出る場合は、内側へ寄せて見切れを防ぐ */
+function fixupUniverseLabels(){
+ const wrap=document.querySelector('.solarWrap');
+ if(!wrap)return;
+ const wr=wrap.getBoundingClientRect();
+ wrap.querySelectorAll('.orbitPlanet .tag,.orbitPlanet .hereBadge').forEach(el=>{
+  const side=el.classList.contains('tagLeft')||el.classList.contains('tagRight')||
+   el.classList.contains('hereBadgeRight')||el.classList.contains('hereBadgeLeft');
+  const base=side?'translateY(-50%)':'translateX(-50%)';
+  el.style.transform=base;
+  const tr=el.getBoundingClientRect();
+  let dx=0,dy=0;
+  if(tr.left<wr.left+2)dx=wr.left+2-tr.left;
+  else if(tr.right>wr.right-2)dx=wr.right-2-tr.right;
+  if(tr.top<wr.top+2)dy=wr.top+2-tr.top;
+  else if(tr.bottom>wr.bottom-2)dy=wr.bottom-2-tr.bottom;
+  if(dx||dy)el.style.transform=base+' translate('+Math.round(dx)+'px,'+Math.round(dy)+'px)';
+ });
+}
 function paintCanvases(){
  const title=document.getElementById('titleScene');
  if(title)title.getContext('2d').drawImage(cachedCanvas('titleScene',960,420,ctx=>{
@@ -3534,7 +3812,8 @@ function paintCanvases(){
  const uni=document.getElementById('universeCv');
  if(uni){const system=ensureSystem();
   uni.getContext('2d').drawImage(cachedCanvas('solar:'+system.seed+':'+system.star.name,920,920,
-   ctx=>drawSolarSystem(ctx,system,920,920)),0,0)}
+   ctx=>drawSolarSystem(ctx,system,920,920)),0,0);
+  fixupUniverseLabels()}
  document.querySelectorAll('.orbitPlanetCv').forEach(cv=>{
   const pl=ensureSystem().planets[+cv.dataset.planet];
   if(pl)cv.getContext('2d').drawImage(cachedCanvas('orbit:'+pl.id,160,160,
@@ -4036,5 +4315,5 @@ if(typeof document!=='undefined'){
 }
 if(typeof module!=='undefined'&&module.exports){
  module.exports={APP_VERSION,DISPLAY_VERSION,PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,STAR_PALETTES,STAR_NAME_A,STAR_NAME_MID,STAR_NAME_B,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,unlockedTrapCount,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
- registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,PLAN_BADGE_DEFS,SPECIAL_BADGE_DEFS,LEVEL_BADGE_TARGETS,PLANET_BADGE_TARGETS,PLAN_BADGE_TARGET,roomUnlocked,unlockedRooms,assignUnlockedRoom,fallbackRoomFor,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,makeRoomImage,roomImageLayout,roomPhotoLayout,bodyBase,BASE_BODY_PLAN_IDS,BODY_SUBTYPES,CREATURE_ART_IDS:BODY_PLAN_IDS.slice(),CREATURE_SPRITE_SIZE,buildCreatureSprite,drawCreature,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
+ registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,PLAN_BADGE_DEFS,SPECIAL_BADGE_DEFS,LEVEL_BADGE_TARGETS,PLANET_BADGE_TARGETS,PLAN_BADGE_TARGET,roomUnlocked,unlockedRooms,assignUnlockedRoom,fallbackRoomFor,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,makeRoomImage,roomImageLayout,roomPhotoLayout,bodyBase,BASE_BODY_PLAN_IDS,PLAN_ORDER,LEGACY_BODY_PLANS,CREATURE_ART_IDS:BODY_PLAN_IDS.slice(),CREATURE_SPRITE_SIZE,buildCreatureSprite,drawCreature,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
 }
