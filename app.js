@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 5.5.0（資産v48） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 5.6.0（資産v49） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=48;
-const DISPLAY_VERSION='5.5.0';
+const APP_VERSION=49;
+const DISPLAY_VERSION='5.6.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -2027,7 +2027,13 @@ function paintMaterialIcons(root){
    体積感だけに集中させ、基盤の体には左上光源の球面状ボリューム陰影（5段）と
    仕上げのフォルムパス（上面の受光・下面の接地影）を通して、有機的な体積・
    自然な曲線・部位同士の自然な移行を出す。体を幾何形やカートゥーン風に
-   単純化はしない。ランダムな特徴・器官・色・模様は無制限のままにする。 */
+   単純化はしない。ランダムな特徴・器官・色・模様は無制限のままにする。
+   v5.6.0: リアルさは陰影ではなく基本形の「形」そのものの話として再適応。
+   陰影（5段パレット・球面陰影・フォルムパス）は v5.5.0 のまま変更せず、
+   基本型の輪郭・シルエット・各部位の形とつながり・比率だけを、断面
+   プロファイル（profH/profV）でモデル生物の実際の形に合わせて描き直した
+   （四足の有機的な胴、魚の紡錘形、鳥の涙形、ペンギンの卵形、カエルの
+   平たい頭、クモの大小の腹部と頭胸部など）。 */
 const CREATURE_SPRITE_SIZE=24;
 /* Alien Creature Generator 仕様の追加形質。
    ゲノムに新しい軸がある種はそれを使い、旧セーブのゲノムには種IDから
@@ -2317,6 +2323,29 @@ function buildCreatureSpriteUncached(sp,frame){
   return poly(pts,col,opts);
  };
  const line=(pts,width,col,opts)=>paint(mLine(pts,width),col,opts);
+ /* v5.6.0: 基本形の「形」そのものを作り直すための断面プロファイル。
+    列（または行）ごとに中心と半分の厚みを変えてマスクを作り、楕円や
+    角丸矩形のような幾何学的な単純形ではなく、モデル生物の実際の
+    輪郭（紡錘形・涙形・背の隆起・先細りなど）に合わせた有機的な
+    シルエットにする。陰影（paint のシェーディング）には触れない */
+ const profH=(x0,x1,cyOf,hOf)=>{
+  const m=new Set();
+  for(let x=Math.round(x0);x<=Math.round(x1);x++){
+   const cy=cyOf(x),hh=Math.max(0,Math.round(hOf(x)));
+   for(let y=Math.round(cy)-hh;y<=Math.round(cy)+hh;y++)m.add(K(x,y));
+  }
+  return m;
+ };
+ const profV=(y0,y1,cxOf,wOf)=>{
+  const m=new Set();
+  for(let y=Math.round(y0);y<=Math.round(y1);y++){
+   const cx=cxOf(y),hw=Math.max(0,Math.round(wOf(y)));
+   for(let x=Math.round(cx)-hw;x<=Math.round(cx)+hw;x++)m.add(K(x,y));
+  }
+  return m;
+ };
+ const clipTo=(mask,keep)=>{const out=new Set();
+  mask.forEach(k=>{if(keep.has(k))out.add(k)});return out};
  const dot=(x,y,col,w,h)=>rect(x,y,w||1,h||1,col,{outline:false,shade:false});
  const sparkle=(x,y,col)=>{dot(x,y-1,col);dot(x,y+1,col);dot(x-1,y,col);dot(x+1,y,col);dot(x,y,white)};
  const glow=(x,y,col)=>{ellipse(x,y,2,2,col);dot(x,y,white);dot(x-1,y-1,white)};
@@ -2593,9 +2622,14 @@ function buildCreatureSpriteUncached(sp,frame){
   }else if(o.tail==='short')ellipse(o.bodyX,o.bodyY+2,2,2,C);
   else if(o.tail==='point')tri(2,o.bodyY+1,5,3,C,'left');
   if(o.beforeBody)o.beforeBody();
-  const body=round(o.bodyX,o.bodyY,o.bodyW,o.bodyH,2,C);
+  /* 胴は角丸矩形ではなく、肩と腰で厚みが変わり背が緩く隆起する有機的な胴体にする */
+  const tq0=o.bodyX,tq1=o.bodyX+o.bodyW-1,tcy=o.bodyY+o.bodyH/2-.5;
+  const body=paint(profH(tq0,tq1,
+   x=>tcy-Math.sin(Math.PI*(x-tq0)/Math.max(1,tq1-tq0))*.6,
+   x=>{const t=(x-tq0)/Math.max(1,tq1-tq0);
+    return Math.max(1.4,o.bodyH/2*(0.68+0.34*Math.sin(Math.PI*Math.pow(t,0.85))))}),C);
   pattern(body,bodyPattern);
-  if(o.belly)rect(o.bodyX+2,bodyBottom-2,o.bodyW-4,2,bellyCol,{outline:false,shade:false});
+  if(o.belly)paint(clipTo(mRect(o.bodyX+2,bodyBottom-2,o.bodyW-4,2),body),bellyCol,{outline:false,shade:false});
   if(o.afterBody)o.afterBody(body);
   leg(o.bodyX+1,C,step);leg(o.bodyX+o.bodyW-3,C,-step);
   if(o.beforeHead)o.beforeHead();
@@ -2615,9 +2649,12 @@ function buildCreatureSpriteUncached(sp,frame){
   o=Object.assign({headRx:7,headRy:6,headCy:9,bodyRx:5,bodyRy:4,bodyCy:17,
    belly:true,arms:true,feet:true,eyeGap:3,eyeY:9,mouthY:13,mouth:'smile'},o||{});
   if(o.beforeBody)o.beforeBody();
-  const body=ellipse(12,o.bodyCy,o.bodyRx,o.bodyRy,C);
+  const body=paint(profH(12-o.bodyRx,12+o.bodyRx,
+   x=>o.bodyCy-Math.sin(Math.PI*(x-12+o.bodyRx)/Math.max(1,o.bodyRx*2))*.4,
+   x=>{const t=(x-12+o.bodyRx)/Math.max(1,o.bodyRx*2);
+    return Math.max(1.2,o.bodyRy*(0.6+0.42*Math.sin(Math.PI*t)))}),C);
   pattern(body,bodyPattern);
-  if(o.belly)ellipse(12,o.bodyCy+1,Math.max(2,o.bodyRx-2),Math.max(2,o.bodyRy-1),bellyCol,{outline:false});
+  if(o.belly)paint(clipTo(mEllipse(12,o.bodyCy+1,Math.max(2,o.bodyRx-2),Math.max(2,o.bodyRy-1)),body),bellyCol,{outline:false});
   if(o.afterBody)o.afterBody(body);
   if(o.arms){
    line([[12-o.bodyRx,o.bodyCy-1],[12-o.bodyRx-3,Math.min(20,o.bodyCy+2+step)]],2,C);
@@ -2625,7 +2662,10 @@ function buildCreatureSpriteUncached(sp,frame){
   }
   if(o.feet){ellipse(8,20,3,1,C);ellipse(16,20,3,1,C)}
   if(o.beforeHead)o.beforeHead();
-  const head=ellipse(12,o.headCy,o.headRx,o.headRy,C);
+  const head=paint(profH(12-o.headRx,12+o.headRx,
+   ()=>o.headCy,
+   x=>{const t=(x-12+o.headRx)/Math.max(1,o.headRx*2);
+    return Math.max(1.4,o.headRy*(0.66+0.36*Math.sin(Math.PI*Math.pow(t,0.9))))}),C);
   if(o.headPattern!==false)pattern(head,bodyPattern==='stripes'||bodyPattern==='spots'?bodyPattern:'none');
   if(o.afterHead)o.afterHead(head);
   face(12,o.eyeY,o.eyeGap,o.mouthY,o.mouth,o.eyeScale);
@@ -2645,9 +2685,14 @@ function buildCreatureSpriteUncached(sp,frame){
   fin(11,17,-1,.8,A);
   fin(14,18,-1,.6,A);
   const [rx,ry]=H(7,6);
-  const body=ellipse(13,12,rx,ry,C);
+  /* 紡錘形: 尾柄は細く、体の中ほどで最も厚く、吻へ向けて先細りにする */
+  const body=paint(profH(6,20,()=>12,
+   x=>{const s=Math.sqrt(Math.max(0,1-Math.pow((x-13)/7.6,2)));
+    let hh=(ry+.3)*Math.pow(s,0.7);
+    if(x>13)hh*=1-(x-13)/7*.35; else if(x<9)hh*=0.5+(x-6)/3*.5;
+    return Math.max(1,hh)}),C);
   pattern(body,bodyPattern);
-  ellipse(14,15,4,3,bellyCol,{outline:false});
+  paint(clipTo(mEllipse(14,15,4,3),body),bellyCol,{outline:false});
   /* 側線と鱗の列、鰓蓋の弧で魚の解剖を出す */
   for(let lx=8;lx<=17;lx+=2)dot(lx,12,C.dark);
   dot(10,10,C.dark);dot(13,10,C.dark);dot(11,14,C.dark);dot(14,14,C.dark);
@@ -2692,12 +2737,15 @@ function buildCreatureSpriteUncached(sp,frame){
    const y=12+i*3,o=i%2?step:-step;
    line([[7,y],[4,y+2+o]],2,ink);line([[17,y],[20,y+2-o]],2,ink);
   }
-  const shell=ellipse(12,15,6,6,C);
+  /* 鞘翅は円ではなく、後方へ丸く先細りする縦長の甲殻にする */
+  const shell=paint(profV(10,20,()=>12,
+   y=>{const t=(y-10)/10;return 5.6*Math.pow(Math.sin(Math.PI*(0.12+0.82*t)),0.8)+0.4}),C);
   pattern(shell,bodyPattern);
-  ellipse(9,15,3,5,A,{outline:false});
-  ellipse(15,15,3,5,A,{outline:false});
+  paint(clipTo(mEllipse(9,15,3,5),shell),A,{outline:false});
+  paint(clipTo(mEllipse(15,15,3,5),shell),A,{outline:false});
   line([[12,10],[12,20]],1,ink,{outline:false});
-  ellipse(12,8,5,4,C);
+  paint(profH(7,17,()=>8,
+   x=>{const t=(x-7)/10;return Math.max(1.2,3.4*Math.sin(Math.PI*(0.15+0.7*t))+0.6)}),C);
   line([[7,10],[17,10]],1,ink,{outline:false});
   antenna(8,6,-3,-3,false);antenna(16,6,3,-3,false);
   tri(10,2,5,4,brown,'up');
@@ -2723,9 +2771,12 @@ function buildCreatureSpriteUncached(sp,frame){
   else if(tailType==='fan')poly([[8,13],[2,10],[3,16],[2,20],[8,17]],A);
   else if(tailType==='short')poly([[8,14],[4,17],[8,17]],A);
   else{poly([[8,14],[2,16],[8,17]],A);poly([[8,16],[3,20],[9,18]],A.dark)}
-  const body=ellipse(12,14,6,6,C);
+  /* 涙形: 胸は丸く膨らみ、尾へ向けて細くなる */
+  const body=paint(profH(6,18,
+   x=>14-(x-6)/12*1.5,
+   x=>{const t=(x-6)/12;return Math.max(1.2,5.4*Math.pow(Math.sin(Math.PI*(0.1+0.85*t)),0.75))}),C);
   pattern(body,bodyPattern);
-  ellipse(14,16,4,4,bellyCol,{outline:false});
+  paint(clipTo(mEllipse(14,16,4,4),body),bellyCol,{outline:false});
   poly([[9,11],[5,13+flap],[7,18],[11,17]],A);
   line([[10,12],[7,14+flap],[9,17]],1,A.dark,{outline:false});
   line([[11,13],[8,15+flap]],1,A.dark,{outline:false});
@@ -2740,9 +2791,11 @@ function buildCreatureSpriteUncached(sp,frame){
  }else if(planId==='owl'){
   ellipse(5,13,2,6,A);ellipse(19,13,2,6,A);
   const [rx,ry]=H(8,9);
-  const body=ellipse(12,12,rx,ry,C);
+  /* 頭と胴が一体の縦型: 頭部は幅広く、下へわずかにすぼまる */
+  const body=paint(profV(12-ry,12+ry,()=>12,
+   y=>{const t=(y-(12-ry))/Math.max(1,ry*2);return Math.max(2,rx*(1.02-0.22*t))}),C);
   pattern(body,bodyPattern);
-  ellipse(12,17,5,4,bellyCol,{outline:false});
+  paint(clipTo(mEllipse(12,17,5,4),body),bellyCol,{outline:false});
   tri(5,2,4,5,C,'up');tri(15,2,4,5,C,'up');
   ellipse(9,10,3,3,cream,{outline:false});ellipse(15,10,3,3,cream,{outline:false});
   eye(9,10,1.3);eye(15,10,1.3);
@@ -2753,9 +2806,12 @@ function buildCreatureSpriteUncached(sp,frame){
   poly([[7,10],[3,13],[5,18],[8,15]],C);
   poly([[17,10],[21,13],[19,18],[16,15]],C);
   const [rx,ry]=H(7,9);
-  const body=ellipse(12,12,rx,ry,C);
+  /* 卵形: 上は細く、下腹へ向けて太くなる */
+  const body=paint(profV(12-ry,12+ry,()=>12,
+   y=>{const t=(y-(12-ry))/Math.max(1,ry*2);
+    return Math.max(1.6,rx*(0.45+0.62*Math.sin(Math.PI*Math.pow(t,0.75))))}),C);
   pattern(body,bodyPattern);
-  ellipse(12,14,5,7,white,{outline:false});
+  paint(clipTo(mEllipse(12,14,5,7),body),white,{outline:false});
   eye(9,8);eye(15,8);
   poly([[10,10],[14,10],[12,13]],gold);
   cheeks(12,11,6);
@@ -2796,9 +2852,12 @@ function buildCreatureSpriteUncached(sp,frame){
   /* 尾: 根元は太く、先へ細く */
   line([[6,bodyY],[3,bodyY-1]],3,C);
   line([[3,bodyY-1],[1,bodyY-2+step]],1,C);
-  const lizBody=ellipse(12,bodyY,7,bodyRy,C);
+  /* 細長い胴は両端へ先細りにし、尾側はより細くする */
+  const lizBody=paint(profH(5,19,()=>bodyY,
+   x=>{const t=(x-5)/14;
+    return Math.max(0.9,bodyRy*Math.sin(Math.PI*(0.1+0.82*t))+0.5)}),C);
   pattern(lizBody,liz?'spots':'stripes');
-  rect(7,bodyY+bodyRy-1,10,1,bellyCol,{outline:false,shade:false});
+  paint(clipTo(mRect(7,bodyY+bodyRy-1,10,1),lizBody),bellyCol,{outline:false,shade:false});
   if(!liz)spikesRow(11,bodyY-bodyRy,4,9,2,A.dark);
   else for(let i=0;i<4;i++)dot(8+i*3,bodyY-2,A.dark);
   /* 近い側の脚: 短く、歩行で前後に振れる */
@@ -2816,7 +2875,8 @@ function buildCreatureSpriteUncached(sp,frame){
   rect(7,17,2,3,C.dark);rect(15,17,2,3,C.dark);
   poly([[7,13],[1,15],[7,17]],C);
   line([[4,14],[4,16]],1,C.dark,{outline:false});
-  const crocBody=ellipse(11,15,7,3,C);
+  const crocBody=paint(profH(4,18,()=>15,
+   x=>{const t=(x-4)/14;return Math.max(0.9,2.7*Math.sin(Math.PI*(0.12+0.8*t))+0.4)}),C);
   pattern(crocBody,'speckle');
   spikesRow(10,12,5,10,2,A.dark);
   rect(6,17,2,3,C);rect(6,20,3,1,C);
@@ -2836,7 +2896,10 @@ function buildCreatureSpriteUncached(sp,frame){
   spiral(5,16,3,C);
   line([[9,16],[8,19]],2,C);line([[15,16],[16,18]],2,C);
   dot(7,19,C.dark,2,1);dot(16,19,C.dark,2,1);
-  const chamBody=ellipse(12,13,6,4,C);
+  /* 背が高く隆起し、腹へ向けてすぼまる体高のある胴 */
+  const chamBody=paint(profH(6,18,
+   x=>13-Math.sin(Math.PI*(x-6)/12)*1.1,
+   x=>{const t=(x-6)/12;return Math.max(1.2,3.6*Math.sin(Math.PI*(0.14+0.76*t))+0.5)}),C);
   pattern(chamBody,'spots');
   crestRow(12,10,4,C.dark);
   /* 兜状の頭と眼球突起 */
@@ -2868,7 +2931,10 @@ function buildCreatureSpriteUncached(sp,frame){
   line([[9,8],[3,3]],1,C.dark);line([[15,8],[21,3]],1,C.dark);
   claw(6,12,-1,.9,C);claw(18,12,1,.9,C);
   const [rx,ry]=H(7,7);
-  const body=ellipse(12,14,rx,ry,C);
+  /* 甲殻は上下に平たく、左右の端がやや尖る横長の甲にする */
+  const body=paint(profH(12-rx,12+rx,()=>14,
+   x=>{const t=(x-12+rx)/Math.max(1,rx*2);
+    return Math.max(1.4,ry*(0.5+0.55*Math.sin(Math.PI*t)))}),C);
   pattern(body,bodyPattern);
   for(let i=0;i<3;i++)line([[8+i*4,9],[8+i*4,19]],1,C.dark,{outline:false});
   line([[9,8],[4,4]],1,C.dark);line([[15,8],[20,4]],1,C.dark);
@@ -2942,9 +3008,10 @@ function buildCreatureSpriteUncached(sp,frame){
   line([[6,14],[2,13],[1,15]],3,C);
   line([[3,16],[1,18]],2,C);
   rect(8,16,2,3,C.dark);rect(15,16,2,3,C.dark);
-  const salBody=ellipse(11,14,6,3,C);
+  const salBody=paint(profH(5,17,()=>14,
+   x=>{const t=(x-5)/12;return Math.max(0.9,2.6*Math.sin(Math.PI*(0.14+0.78*t))+0.4)}),C);
   pattern(salBody,bodyPattern);
-  rect(6,16,11,1,bellyCol,{outline:false,shade:false});
+  paint(clipTo(mRect(6,16,11,1),salBody),bellyCol,{outline:false,shade:false});
   for(let lx=7;lx<=14;lx+=3)dot(lx,12,C.dark);
   rect(7+step,16,2,3,C);rect(6+step,19,3,1,C);
   rect(14-step,16,2,3,C);rect(13-step,19,3,1,C);
@@ -2959,14 +3026,18 @@ function buildCreatureSpriteUncached(sp,frame){
    line([[8,19],[4,20]],3,A);
    fin(6,10,-1,.6,A);fin(18,10,1,.6,A);
   }
-  const body=ellipse(12,16,6,5,C);
+  const body=paint(profH(6,18,()=>16,
+   x=>{const t=(x-6)/12;return Math.max(1.4,4.6*Math.sin(Math.PI*(0.14+0.74*t))+0.5)}),C);
   pattern(body,bodyPattern);
-  ellipse(12,18,4,3,bellyCol,{outline:false});
+  paint(clipTo(mEllipse(12,18,4,3),body),bellyCol,{outline:false});
   /* 後脚の大腿と趾: 折り畳んだ後脚の関節を出す */
   ellipse(6,15,2,3,C.dark);ellipse(18,15,2,3,C.dark);
   dot(4,20,ink);dot(6,20,ink);dot(18,20,ink);dot(20,20,ink);
   const [rx,ry]=H(7,5);
-  ellipse(12,10,rx,ry,C);
+  /* カエルの頭は横に広く平たい形にする */
+  paint(profH(12-rx,12+rx,()=>10,
+   x=>{const t=(x-12+rx)/Math.max(1,rx*2);
+    return Math.max(1.3,ry*(0.62+0.4*Math.sin(Math.PI*t)))}),C);
   ellipse(8,6,3,3,C);ellipse(16,6,3,3,C);
   eye(8,6,planId==='frog'?1.3:.8);eye(16,6,planId==='frog'?1.3:.8);
   if(planId==='frog'){dot(6,10,A.base,2,2);dot(16,10,A.base,2,2)}
@@ -2991,7 +3062,9 @@ function buildCreatureSpriteUncached(sp,frame){
  }else if(planId==='snail'){
   /* 横向き。殻は左、頭は右 */
   spiral(9,11,7,A);
-  const foot=round(4,18,17,3,1,C);
+  /* 腹足は平たく、尾側（左）へ先細り、頭側でわずかに厚くなる */
+  const foot=paint(profH(4,20,()=>19,
+   x=>{const t=(x-4)/16;return Math.max(0.4,1.3*Math.sin(Math.PI*(0.2+0.75*t)))}),C);
   pattern(foot,bodyPattern==='stripes'?'stripes':'none');
   ellipse(17,14,4,5,C);
   stalkEye(15,10,-1,-5);stalkEye(18,10,1,-5);
@@ -3052,9 +3125,11 @@ function buildCreatureSpriteUncached(sp,frame){
  }else if(planId==='tsuchinoko'){
   /* 横向きの太く短い体。頭は右 */
   tri(2,14,5,4,C,'left');
-  const body=ellipse(12,14,8,6,C);
+  /* ツチノコは中ほどが太く両端が細い短い胴 */
+  const body=paint(profH(4,20,()=>14,
+   x=>{const t=(x-4)/16;return Math.max(1.4,5.6*Math.pow(Math.sin(Math.PI*t),0.8))}),C);
   pattern(body,'spots');
-  ellipse(13,17,5,3,bellyCol,{outline:false});
+  paint(clipTo(mEllipse(13,17,5,3),body),bellyCol,{outline:false});
   ellipse(17,11,4,4,C);
   eye(18,10);cheek(15,13);mouth(19,13,'o');
   ellipse(9,20,3,1,C);ellipse(16,20,3,1,C);
@@ -3087,9 +3162,10 @@ function buildCreatureSpriteUncached(sp,frame){
   line([[10,12],[6,14]],1,C.dark,{outline:false});
   line([[14,11],[19,7],[19,12]],1,C.dark,{outline:false});
   line([[14,12],[18,14]],1,C.dark,{outline:false});
-  const body=ellipse(12,16,4,5,C);
+  const body=paint(profV(12,20,()=>12,
+   y=>{const t=(y-12)/8;return Math.max(0.9,3.4*Math.sin(Math.PI*(0.16+0.76*t)))}),C);
   pattern(body,bodyPattern);
-  ellipse(12,18,3,3,bellyCol,{outline:false});
+  paint(clipTo(mEllipse(12,18,3,3),body),bellyCol,{outline:false});
   earPair(parts.ears==='round'?'round':'pointy',12,5,4);
   const [rx,ry]=H(6,5);
   ellipse(12,9,rx,ry,C);
@@ -3130,22 +3206,25 @@ function buildCreatureSpriteUncached(sp,frame){
    line([[8,y],[3,y-3+o],[2,y+2+o]],2,C);
    line([[16,y],[20,y-3-o],[21,y+2-o]],2,C);
   }
-  const abdomen=ellipse(12,17,5,4,C);
+  /* クモの実際の比率: 腹部が大きく、頭胸部は小さい */
+  const abdomen=ellipse(12,17,6,5,C);
   pattern(abdomen,bodyPattern);
-  const [rx,ry]=H(6,5);
-  ellipse(12,10,rx,ry,C);
-  eye(9,10,1.2);eye(15,10,1.2);
-  dot(10,6,ink,2,2);dot(13,6,ink,2,2);
+  const [rx,ry]=H(4,3);
+  ellipse(12,10,Math.min(rx,4),Math.min(ry,3),C);
+  eye(10,10,1.0);eye(14,10,1.0);
+  dot(10,7,ink,2,2);dot(13,7,ink,2,2);
   line([[10,13],[8,15]],1,C.dark);line([[14,13],[16,15]],1,C.dark);
   dot(12,21,A.dark,2,1);
-  mouth(12,14,'fang');cheeks(12,13,5);
+  mouth(12,13,'fang');cheeks(12,13,5);
  }else if(planId==='butterfly'){
   const wl=poly([[11,10],[4,4+flap],[3,11],[6,14],[4,19],[8,21],[11,16]],A);
   const wr=poly([[13,10],[20,4-flap],[21,11],[18,14],[20,19],[16,21],[13,16]],A);
   pattern(wl,bodyPattern);pattern(wr,bodyPattern);
   ellipse(6,10,2,2,C,{outline:false});ellipse(18,10,2,2,C,{outline:false});
   ellipse(7,17,1,1,C,{outline:false});ellipse(17,17,1,1,C,{outline:false});
-  ellipse(12,15,3,6,C);
+  /* 腹部は下へ先細りする */
+  paint(profV(10,20,()=>12,
+   y=>{const t=(y-10)/10;return Math.max(0.5,2.3*(1-t*0.65))}),C);
   line([[10,12],[14,12]],1,C.dark,{outline:false});
   line([[10,16],[14,16]],1,C.dark,{outline:false});
   const [rx,ry]=H(4,4);
@@ -3154,7 +3233,9 @@ function buildCreatureSpriteUncached(sp,frame){
   face(12,7,2,10,'smile',.85);
  }else if(planId==='fungus'){
   line([[10,19],[7,20]],2,brown);line([[14,19],[17,20]],2,brown);
-  const body=ellipse(12,16,4,5,cream);
+  /* 柄は下へわずかに広がる */
+  const body=paint(profV(12,20,()=>12,
+   y=>Math.max(1.6,2.7+(y-12)*0.14)),cream);
   pattern(body,'belly');
   line([[8,15],[5,18+step]],2,cream);line([[16,15],[19,18-step]],2,cream);
   const [rx,ry]=H(8,5);
@@ -3169,7 +3250,11 @@ function buildCreatureSpriteUncached(sp,frame){
    tentacle([[x,14],[x+s2,17],[x-s2,20]],i%2?C.dark:C,2,true);
   }
   const [rx,ry]=H(7,6);
-  const body=ellipse(12,10,rx,ry,C);
+  /* 下側がやや平らで上へ丸く膨らむドーム形の体 */
+  const body=paint(profH(12-rx,12+rx,
+   x=>10+Math.pow(Math.abs(x-12)/Math.max(1,rx),2)*1.2,
+   x=>{const t=(x-12+rx)/Math.max(1,rx*2);
+    return Math.max(1.6,ry*(0.6+0.44*Math.sin(Math.PI*t)))}),C);
   pattern(body,bodyPattern);
   face(12,9,3,12,'o');
  }else if(planId==='manta'){
@@ -3192,7 +3277,10 @@ function buildCreatureSpriteUncached(sp,frame){
   }
   claw(5,10,-1,1,C);claw(18,10,1,1,C);
   const [rx,ry]=H(8,6);
-  const shell=ellipse(12,14,rx,ry,C);
+  /* カニの甲は横長で、左右の端が尖る */
+  const shell=paint(profH(12-rx,12+rx,()=>14,
+   x=>{const t=(x-12+rx)/Math.max(1,rx*2);
+    return Math.max(0.9,ry*Math.pow(Math.sin(Math.PI*(0.08+0.86*t)),0.7))}),C);
   pattern(shell,bodyPattern);
   for(let i=0;i<3;i++)line([[8+i*4,10],[8+i*4,18]],1,C.dark,{outline:false});
   stalkEye(9,10,-1,-4);stalkEye(15,10,1,-4);
@@ -3201,7 +3289,10 @@ function buildCreatureSpriteUncached(sp,frame){
   /* 横向き。大きな体、垂れる大きな耳、下へ曲がる長い鼻、柱のような脚 */
   rect(7,15,3,6,C.dark);rect(14,15,3,6,C.dark);
   line([[4,10],[3,15]],1,C);dot(3,16,A.dark,2,2);
-  const eleBody=ellipse(11,12,7,6,C);
+  /* 肩が高く隆起し、腰へ緩く下がる大きな胴 */
+  const eleBody=paint(profH(4,18,
+   x=>12-Math.sin(Math.PI*Math.pow((x-4)/14,1.4))*0.9,
+   x=>{const t=(x-4)/14;return Math.max(2.2,5.5*Math.sin(Math.PI*(0.13+0.78*t))+0.6)}),C);
   pattern(eleBody,'speckle');
   rect(6,16,3,5,C);rect(13,16,3,5,C);
   rect(6,21,3,1,C.dark);rect(13,21,3,1,C.dark);
@@ -3232,7 +3323,8 @@ function buildCreatureSpriteUncached(sp,frame){
   line([[6,13],[3,11],[3,7],[5,5]],2,C);
   line([[9,16],[8,19],[9,21]],2,C.dark);
   line([[14,16],[15,19],[14,21]],2,C.dark);
-  const monkBody=ellipse(11,13,6,4,C);
+  const monkBody=paint(profH(5,17,()=>13,
+   x=>{const t=(x-5)/12;return Math.max(1.3,3.6*Math.sin(Math.PI*(0.14+0.76*t))+0.4)}),C);
   pattern(monkBody,bodyPattern);
   ellipse(12,15,4,2,bellyCol,{outline:false});
   line([[8,15],[6,18],[7,21]],2,C);
@@ -3259,7 +3351,9 @@ function buildCreatureSpriteUncached(sp,frame){
   /* 横向き。長い首と長い脚、体の斑点、頭の小さな角（オシコーン） */
   rect(7,14,2,7,C.dark);rect(12,14,2,7,C.dark);
   line([[4,11],[3,15]],1,C);dot(3,16,A.dark,2,2);
-  const girBody=ellipse(10,12,6,4,C);
+  const girBody=paint(profH(4,16,
+   x=>12-Math.sin(Math.PI*(x-4)/12)*0.5,
+   x=>{const t=(x-4)/12;return Math.max(1.5,3.6*Math.sin(Math.PI*(0.14+0.76*t))+0.4)}),C);
   pattern(girBody,'spots');
   rect(6,14,2,7,C);rect(11,14,2,7,C);
   dot(6,21,ink,2,1);dot(11,21,ink,2,1);
@@ -3278,7 +3372,9 @@ function buildCreatureSpriteUncached(sp,frame){
   /* 横向き。ずんぐりした大きな体、幅広い口の頭、短い脚 */
   rect(7,15,3,5,C.dark);rect(13,15,3,5,C.dark);
   line([[4,11],[3,13]],2,C);
-  const hipBody=ellipse(10,13,6,5,C);
+  /* 樽形の胴: 中ほどが最も太く、両端は丸く収まる */
+  const hipBody=paint(profH(4,16,()=>13,
+   x=>{const t=(x-4)/12;return Math.max(2,4.6*Math.pow(Math.sin(Math.PI*(0.1+0.82*t)),0.7))}),C);
   pattern(hipBody,'speckle');
   rect(6,16,3,4,C);rect(12,16,3,4,C);
   round(14,9,8,8,2,C);

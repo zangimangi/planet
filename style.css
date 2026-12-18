@@ -1164,3 +1164,14 @@ button.habitatPlate.roomTitleBtn .roomZoomHint{pointer-events:none}
  .orbitPlanet .tagLeft.tagStack{right:calc(100% + 50px)}
  .orbitPlanet .tagRight.tagStack{left:calc(100% + 50px)}
 }
+
+/* 5.6.0 惑星名ラベルの枠は文字の幅に合わせ、広がらないようにする。
+   横向きラベル（tagLeft/tagRight）は、後方のメディアクエリで bottom が
+   再設定され top:50% と両立して枠が縦に伸びていた。向きごとに位置を
+   確定し、幅は内容（max-content）に固定する */
+.orbitPlanet .tag{width:max-content;height:auto;box-sizing:border-box}
+.orbitPlanet .tag.tagLeft,.orbitPlanet .tag.tagRight{bottom:auto}
+.orbitPlanet .tagUp{bottom:auto}
+.orbitPlanet .tag:not(.tagUp):not(.tagLeft):not(.tagRight){top:auto}
+.orbitPlanet .hereBadge{width:max-content;height:auto;box-sizing:border-box}
+.orbitPlanet .hereBadgeLeftStack,.orbitPlanet .hereBadgeRightStack{bottom:auto}
