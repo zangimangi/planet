@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v30 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v31 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1333,13 +1333,13 @@ function recordVisitedSystem(state,systemName){
   state.visitedSystems.push(systemName);
 }
 function defaultState(){
- return {v:30,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
+ return {v:31,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',dexPlanFilter:'all',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=30;delete out.shipFilter;delete out.shipPlanet;
+ const out=Object.assign(d,s);out.v=31;delete out.shipFilter;delete out.shipPlanet;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -1500,7 +1500,7 @@ function migrateV9(collection){
  syncBadges(state);
  return state;
 }
-function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:30,state},null,2)}
+function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:31,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -3522,7 +3522,7 @@ function bind(root){
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=30')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=31')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
