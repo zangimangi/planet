@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 5.0.0（資産v43） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 5.1.0（資産v44） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=43;
-const DISPLAY_VERSION='5.0.0';
+const APP_VERSION=44;
+const DISPLAY_VERSION='5.1.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -638,6 +638,23 @@ Object.values(BODY_PLANS).forEach(def=>{
  def.eyes=[...new Set(def.eyes.concat(['wink','triple']))];
  def.sizes=def.sizes.concat(['とても小さい','とても大きい']);
 });
+/* 型ごとの動きはモデル生物に合わせる（トカゲは素早く這い回る、カエルは跳ぶ、
+   魚は泳ぐ、鳥は羽ばたく、クラゲは漂う、カニは横歩き、等） */
+const PLAN_MOTIONS={
+ fish:['swim'],deepfish:['swim'],insect:['crawl','fly'],beetle:['crawl'],dragonfly:['fly'],
+ bird:['fly'],owl:['fly'],penguin:['swim','walk'],beast:['walk'],unicornbeast:['walk'],
+ longear:['hop'],reptile:['crawl','slither'],lizard:['dart','crawl'],crocodile:['swim','crawl'],
+ chameleon:['crawl'],jelly:['drift'],crustacean:['scuttle'],shrimp:['swim','dart'],
+ hermit:['scuttle','crawl'],plant:['sway'],flowercrown:['sway'],pitcher:['sway'],
+ amphibian:['hop','swim'],frog:['hop'],mollusk:['glide'],snail:['glide'],squid:['swim','glide'],
+ crystal:['hover'],gem:['hover'],serpent:['slither'],tsuchinoko:['hop','crawl'],
+ turtle:['walk','swim'],seaturtle:['swim'],bat:['fly'],octopus:['swim','glide'],
+ seahorse:['swim','drift'],spider:['crawl'],butterfly:['fly'],fungus:['sway'],
+ tentacle:['drift','swim'],manta:['glide','fly'],crab:['scuttle'],
+ elephant:['walk','sleepy'],tiger:['walk'],monkey:['hop','walk'],lion:['walk','sleepy'],
+ giraffe:['walk'],hippo:['walk','swim'],bear:['walk','sleepy'],rabbit:['hop']
+};
+Object.entries(PLAN_MOTIONS).forEach(([id,m])=>{if(BODY_PLANS[id])BODY_PLANS[id].motions=m});
 const BODY_PLAN_IDS=PLAN_ORDER.slice();
 const BASE_BODY_PLAN_IDS=PLAN_ORDER.slice();
 const bodyPlanById=id=>BODY_PLANS[id]||BODY_PLANS.beast;
@@ -842,7 +859,8 @@ function ensureBodyPlan(entity){
  if(BODY_PLANS[current]){
   entity.bodyPlan=current;entity.bodyPlanName=bodyPlanById(current).name;
   if(!entity.adaptation)entity.adaptation=bodyPlanById(current).adaptations[0];
-  if(!entity.motion)entity.motion=bodyPlanById(current).motions[0];
+  if(!entity.motion||!bodyPlanById(current).motions.includes(entity.motion))
+   entity.motion=bodyPlanById(current).motions[0];
   entity.parts=Object.assign({decor:'none'},entity.parts,{body:current});
   ensureCompatibility(entity);
   return entity;
@@ -1198,7 +1216,7 @@ function creatureGenome(g,def){
   accentHue:Math.round(g.rf(-130,130)*10)/10,
   saturation:Math.round(g.rf(.65,1.4)*1000)/1000,
   lightness:Math.round(g.rf(-.11,.11)*1000)/1000,
-  scale:Math.round(g.rf(.72,1.3)*1000)/1000,
+  scale:Math.round(g.rf(.9,1.1)*1000)/1000,
   cheek:g.ri(0,2),
   belly:g.ri(0,2),
   pose:g.ri(0,2)
@@ -1281,7 +1299,7 @@ function makeIndividual(sp,opts){
   color:shiny?shiftColor(sp.color):sp.color,accent:shiny?shiftColor(sp.accent):sp.accent,
   bodyPlan:sp.bodyPlan,bodyPlanName:sp.bodyPlanName,adaptation:sp.adaptation,parts:Object.assign({},sp.parts),personality:sp.personality,favorite:sp.favorite,size:sp.size,rarity:sp.rarity,rarityName:sp.rarityName,
   ecology:sp.ecology,habitat:sp.habitat,room:sp.room,motion:sp.motion||'walk',voice:sp.voice||null,trait:sp.trait||'',temperament:sp.temperament||'',genome:sp.genome?Object.assign({},sp.genome):null,baitPreference:sp.baitPreference||null,tastePreference:sp.tastePreference?Object.assign({},sp.tastePreference):null,captureCompatibility:sp.captureCompatibility?Object.assign({},sp.captureCompatibility):null,
-  scale:Math.round(g.rf(.86,1.16)*(sp.scale||1)*({'とても小さい':.82,'小さい':.92,'中くらい':1,'大きい':1.08,'とても大きい':1.16}[sp.size]||1)*1000)/1000,
+  scale:Math.round(g.rf(.94,1.06)*(sp.scale||1)*({'とても小さい':.9,'小さい':.95,'中くらい':1,'大きい':1.05,'とても大きい':1.1}[sp.size]||1)*1000)/1000,
   planetName:opts.planetName||sp.planetName,areaName:opts.areaName||'',caughtAt:opts.caughtAt||new Date().toISOString().slice(0,10),
   perch:g.ri(0,2),ornament:g.pick(['plant','rock','lamp','none'])};
 }
@@ -1953,12 +1971,122 @@ const CREATURE_SPRITE_SIZE=24;
 function creaturePalette(hex){
  return {base:hex,light:shade(hex,1.28),dark:shade(hex,.68)};
 }
+/* 型ごとの自然な色。種の色がどう生成されても、見た瞬間にモデル生物だと
+   分かるよう、体の色は型らしい色から種シードで安定して選ぶ。
+   色違いだけは従来の色替えをそのまま使う。 */
+const NATURAL_COLORS={
+ fish:{c:['#3f8fd8','#e8763a','#c94f43','#8fa8b8','#3fae8a'],a:['#f4f1de','#ffe28a','#2b4a73']},
+ deepfish:{c:['#2e3a5c','#3a2e5c','#26343e','#4a2e3e'],a:['#8ef6ff','#ffe28a','#7dffc8']},
+ insect:{c:['#7a9a3a','#8a6a34','#5c7a34','#a8733a'],a:['#3a2a1a','#d8c98a','#f4f1de']},
+ beetle:{c:['#3a2a20','#5c2e22','#2e3a26','#6e3a1e'],a:['#8a5a34','#c98f3d','#3a2a1a']},
+ dragonfly:{c:['#3a7a8a','#4a8a5c','#7a5c8a','#8a4a3a'],a:['#cfe8ff','#e8f4ff','#ffe28a']},
+ bird:{c:['#4a8ac9','#c9533a','#e8c33a','#5c9a6a','#7a6ab0'],a:['#f4f1de','#ffe28a','#2b4a73']},
+ owl:{c:['#8a6a44','#6e5136','#9a7a52','#5c4630'],a:['#f4f1de','#d8c98a','#3a2a1a']},
+ penguin:{c:['#232c3e','#2b3648','#1e2836'],a:['#f4f1de','#ffb347','#ffe28a']},
+ beast:{c:['#b08954','#9a7a4e','#c9a06a','#8a6a44'],a:['#f4f1de','#6e5136','#3a2a1a']},
+ unicornbeast:{c:['#e8e2d4','#d8cfc0','#cbbfa8','#e4d8e2'],a:['#ffe28a','#c9a06a','#f4f1de']},
+ longear:{c:['#b08954','#9a7a4e','#c9b18a','#8a6a44'],a:['#f4f1de','#ff9db8','#3a2a1a']},
+ reptile:{c:['#6a9a4a','#7a8a3a','#8a7a3a','#5c8a44'],a:['#d8c98a','#4a6a34','#f4f1de']},
+ lizard:{c:['#6aa84f','#8aa83f','#a8893f','#5c9a5c'],a:['#d8c98a','#3f6a34','#ffe28a']},
+ crocodile:{c:['#5c7a3a','#4e6a34','#6a7a3a','#556b2f'],a:['#d8c98a','#3a4a26','#f4f1de']},
+ chameleon:{c:['#5ca84f','#4a9a6a','#6ab04a','#3f9a7a'],a:['#ffe28a','#ff9db8','#3fd8ff']},
+ jelly:{c:['#e8a8c8','#a8c8e8','#c8a8e0','#f0c8d8'],a:['#ffffff','#ffe28a','#8ef6ff']},
+ crustacean:{c:['#c9533a','#b04a34','#cd6a3a','#a8432e'],a:['#f4f1de','#ffe28a','#3a2a1a']},
+ shrimp:{c:['#e88a6a','#e07a5f','#eda07e','#d96f52'],a:['#f4f1de','#c9533a','#ffe28a']},
+ hermit:{c:['#d97a4a','#c96a3f','#e08a54'],a:['#c98f6a','#a8763f','#8a5a34']},
+ plant:{c:['#4a9a4e','#5ca854','#3f8a44'],a:['#ff8ab0','#ffe28a','#ff6b6b']},
+ flowercrown:{c:['#5ca854','#4a9a4e','#6ab04a'],a:['#ff8ab0','#ff6b6b','#ffe28a']},
+ pitcher:{c:['#4a9a4e','#5c9a44','#6a9a3f'],a:['#a83a4a','#c9533a','#d8c98a']},
+ amphibian:{c:['#5ca84f','#4a9a44','#6ab04a','#7aa83f'],a:['#f4f1de','#ffe28a','#3a2a1a']},
+ frog:{c:['#4fae4a','#5cb85c','#43a047','#6ab04a'],a:['#f4f1de','#ffe28a','#2e5c2e']},
+ mollusk:{c:['#b09a7a','#a88a68','#c0aa86','#9a8262'],a:['#f4f1de','#d8c98a','#8a6a4a']},
+ snail:{c:['#c9a06a','#b8905c','#d8b07e'],a:['#a85a3a','#c9733a','#8a6a34']},
+ squid:{c:['#c9738a','#b85c74','#d98aa0','#a85a6a'],a:['#f4f1de','#8ef6ff','#3a2a1a']},
+ crystal:{c:['#8ec9d8','#a8b8e0','#98d8c8','#b8a8d8'],a:['#ffffff','#ffe28a','#8ef6ff']},
+ gem:{c:['#7ab8d8','#b87ad8','#7ad8a8','#d87a9a'],a:['#ffffff','#ffe28a','#f4f1de']},
+ serpent:{c:['#5c9a44','#6aa84f','#8a7a3a','#4a8a5c'],a:['#d8c98a','#3a2a1a','#f4f1de']},
+ tsuchinoko:{c:['#8a7a4a','#7a6a3e','#9a8656','#6a5c34'],a:['#d8c98a','#f4f1de','#3a2a1a']},
+ turtle:{c:['#7a8a4a','#6a7a3e','#8a8656'],a:['#5c7a3a','#4a6a34','#6a8a44']},
+ seaturtle:{c:['#5c8a6a','#4e7a5e','#6a9a74'],a:['#7aa84f','#5c8a44','#d8c98a']},
+ bat:{c:['#6a5136','#7a5c40','#5c4a6a','#86644a'],a:['#d8c98a','#2b2233','#f4f1de']},
+ octopus:{c:['#c95a6a','#b84a5c','#d96a74','#a84352'],a:['#f4f1de','#ffe28a','#8ef6ff']},
+ seahorse:{c:['#d8a84a','#c9973f','#e0b45c','#c9853f'],a:['#f4f1de','#ff8ab0','#3a2a1a']},
+ spider:{c:['#5c4a38','#6a5136','#4e4238','#7a5c40'],a:['#c9533a','#d8c98a','#f4f1de']},
+ butterfly:{c:['#e8763a','#7a6ab0','#c9537a','#4a8ac9'],a:['#f4f1de','#ffe28a','#2b2233']},
+ fungus:{c:['#c9533a','#b85c3a','#d98a5c','#a8432e'],a:['#f4f1de','#ffffff','#d8c98a']},
+ tentacle:{c:['#7a6ab0','#8a5c9a','#6a5ca8','#9a6ab0'],a:['#f4f1de','#ff9db8','#8ef6ff']},
+ manta:{c:['#3a4453','#46525f','#323c47'],a:['#f4f1de','#d8e2ea','#8ef6ff']},
+ crab:{c:['#c9432e','#b83a28','#d94f33','#a83224'],a:['#f4f1de','#ffe28a','#3a2a1a']},
+ elephant:{c:['#9aa4ae','#8b95a1','#a5adb6','#939ea9'],a:['#f4f1de','#d8d2c4','#6a747e']},
+ tiger:{c:['#e8933a','#e0852f','#eda34a'],a:['#2b2118','#3a2a1a','#f4f1de']},
+ monkey:{c:['#9a7248','#8a6238','#a87f52'],a:['#e8cba8','#f4e3c8','#3a2a1a']},
+ lion:{c:['#d8a95c','#c9973f','#e0b45c'],a:['#8a5a26','#6e451e','#f4f1de']},
+ giraffe:{c:['#e8bc5c','#e0aa44','#edb95e'],a:['#9a6224','#8a5a26','#6e451e']},
+ hippo:{c:['#8d8296','#7e7389','#9a8fa3'],a:['#f4f1de','#d8cfd8','#5c5468']},
+ bear:{c:['#7a5130','#6a4526','#8a5f36','#54381f'],a:['#d8b98a','#3a2a1a','#f4f1de']},
+ rabbit:{c:['#e8e2d8','#d8cfc4','#efe9e0','#cbbfae'],a:['#ff9db8','#f4f1de','#8a6a4a']}
+};
+/* 型ごとに自然な模様。型らしくない模様は型の代表模様に読み替える */
+const PLAN_PATTERNS={
+ fish:['stripes','spots','belly','speckle','none'],deepfish:['speckle','spots','none'],
+ insect:['stripes','spots','speckle','none'],beetle:['speckle','none','belly'],
+ dragonfly:['none','speckle'],bird:['belly','spots','speckle','none','stripes'],
+ owl:['speckle','belly','none'],penguin:['belly','none'],
+ beast:['spots','speckle','belly','none'],unicornbeast:['none','speckle','belly'],
+ longear:['none','spots','belly','speckle'],reptile:['spots','stripes','speckle','diamond','belly'],
+ lizard:['spots','stripes','speckle','none'],crocodile:['speckle','spots','none'],
+ chameleon:['spots','speckle','stripes','none'],jelly:['spots','speckle','none','stars'],
+ crustacean:['stripes','spots','speckle','none'],shrimp:['stripes','speckle','none'],
+ hermit:['none','speckle'],plant:['none','spots','speckle'],flowercrown:['none','spots'],
+ pitcher:['none','speckle','stripes'],amphibian:['spots','speckle','belly','none'],
+ frog:['spots','speckle','belly','none'],mollusk:['none','speckle','stripes'],
+ snail:['none','speckle'],squid:['spots','speckle','none','stripes'],
+ crystal:['stars','speckle','none'],gem:['none','stars','speckle'],
+ serpent:['stripes','spots','diamond','speckle','belly','none'],tsuchinoko:['spots','speckle','none'],
+ turtle:['diamond','spots','speckle','none'],seaturtle:['spots','diamond','speckle','none'],
+ bat:['none','belly','speckle'],octopus:['spots','speckle','none'],
+ seahorse:['stripes','spots','speckle','none'],spider:['spots','speckle','none','stripes'],
+ butterfly:['spots','stripes','speckle','stars'],fungus:['spots','speckle','none'],
+ tentacle:['spots','speckle','none'],manta:['spots','speckle','none'],
+ crab:['spots','speckle','stripes','none'],elephant:['none','speckle'],
+ tiger:['stripes','none'],monkey:['belly','none','speckle'],lion:['none','belly','speckle'],
+ giraffe:['spots','speckle','none'],hippo:['none','speckle'],bear:['none','belly','speckle'],
+ rabbit:['none','belly','spots','speckle']
+};
+/* 型ごとの自然な大きさ（表示倍率）。虫・クモ・蝶などの小さい型は小さく、
+   象・キリン・カバなどの大きい型でも1.0を超えない */
+const PLAN_NATURAL_SCALE={
+ fish:.72,deepfish:.78,insect:.55,beetle:.58,dragonfly:.6,bird:.68,owl:.72,penguin:.78,
+ beast:.85,unicornbeast:.9,longear:.7,reptile:.8,lizard:.66,crocodile:.92,chameleon:.62,
+ jelly:.8,crustacean:.66,shrimp:.6,hermit:.64,plant:.7,flowercrown:.68,pitcher:.7,
+ amphibian:.62,frog:.6,mollusk:.6,snail:.58,squid:.74,crystal:.7,gem:.66,
+ serpent:.84,tsuchinoko:.7,turtle:.8,seaturtle:.88,bat:.66,octopus:.8,seahorse:.6,
+ spider:.52,butterfly:.55,fungus:.66,tentacle:.82,manta:.9,crab:.68,
+ elephant:1,giraffe:1,hippo:.96,bear:.92,tiger:.9,lion:.92,monkey:.72,rabbit:.64
+};
+function naturalScaleOf(sp){
+ const plan=(sp&&(sp.bodyPlan||(sp.parts&&sp.parts.body)))||'beast';
+ return PLAN_NATURAL_SCALE[plan]||.78;
+}
+/* 表示倍率: 型の自然な大きさ × 控えめな個体差（±8%程度）。
+   旧セーブの極端な scale 値でも大きすぎる表示にならない */
+function creatureDisplayScale(sp){
+ const raw=clamp((sp&&sp.scale)||1,.6,1.8);
+ const ind=.92+(raw-.6)/1.2*.16;
+ return clamp(naturalScaleOf(sp)*ind,.3,1.02);
+}
 function buildCreatureSpriteUncached(sp,frame){
  ensureBodyPlan(sp);
  const parts=sp.parts||{},planId=sp.bodyPlan||'beast',genome=sp.genome||{};
  const fr=(frame||0)+(genome.pose||0)*6;
  const def=bodyPlanById(planId),motion=sp.motion||def.motions[0];
- const C=creaturePalette(sp.color||'#7dff8a'),A=creaturePalette(sp.accent||'#ffe28a');
+ const nat=NATURAL_COLORS[planId];
+ let baseHex=sp.color||'#7dff8a',accentHex=sp.accent||'#ffe28a';
+ if(nat&&!sp.shiny){
+  const pickBySeed=(arr,salt)=>arr[hashStr('natural:'+salt+':'+(sp.id||sp.speciesId||sp.name||planId))%arr.length];
+  baseHex=pickBySeed(nat.c,'c');accentHex=pickBySeed(nat.a,'a');
+ }
+ const C=creaturePalette(baseHex),A=creaturePalette(accentHex);
  const ink='#14202b',cream='#fff3d6',white='#ffffff',pink='#ff9db8',gold='#ffe28a';
  const green=creaturePalette('#43a85c'),brown=creaturePalette('#8a5a34');
  const bellyCol=genome.belly===1?A.light:genome.belly===2?C.light:cream;
@@ -2110,25 +2238,30 @@ function buildCreatureSpriteUncached(sp,frame){
    [[-2,-1],[-1,-1],[1,-1],[2,-1],[-2,0],[-1,0],[0,0],[1,0],[2,0],[-1,1],[0,1],[1,1],[0,2]]
     .forEach(([dx,dy])=>put(cx+dx,cy+dy,A.base));
   }
-  if(!again&&genome.pattern2&&genome.pattern2!==kind&&kind!=='belly')
+  if(!again&&genome.pattern2&&genome.pattern2!==kind&&kind!=='belly'&&
+   ['spots','stripes','speckle'].includes(genome.pattern2)&&
+   (!PLAN_PATTERNS[planId]||PLAN_PATTERNS[planId].includes(genome.pattern2)))
    pattern(mask,genome.pattern2,true);
  };
- const bodyPattern=parts.pattern||'none';
+ /* 模様も型らしくないもの（ハート・チェッカー等）は斑点に読み替える */
+ let bodyPattern=['rings','checker','zigzag','heart'].includes(parts.pattern)?'speckle':(parts.pattern||'none');
+ if(PLAN_PATTERNS[planId]&&!PLAN_PATTERNS[planId].includes(bodyPattern))
+  bodyPattern=PLAN_PATTERNS[planId][0];
  const blink=(fr%96)>90;
  const eye=(cx,cy,scale)=>{
+  /* 目はデフォルメでよいが、型の顔つきを壊さない大きさに抑える。
+     白目の大きな丸目は使わず、瞳＋小さなハイライトで表現する */
   const type=parts.eyes||'dot',big=(genome.eye||1)*(scale||1)>=1.18,small=(genome.eye||1)*(scale||1)<=.8;
   if(blink||type==='sleepy'){dot(cx-1,cy,ink,3,1);return}
-  if(type==='big'||big){
-   ellipse(cx,cy,2,2,white);rect(cx-1,cy-1,2,3,ink,{outline:false,shade:false});dot(cx,cy-1,white);
-  }else if(type==='star'){star(cx,cy,ink)}
-  else if(type==='wink'){dot(cx-1,cy,ink,3,1);dot(cx,cy+1,ink)}
-  else if(type==='triple'){
-   rect(cx-1,cy-1,2,3,ink,{outline:false,shade:false});dot(cx,cy-1,white);dot(cx,cy-3,ink);
-  }else if(small){rect(cx-1,cy-1,2,2,ink,{outline:false,shade:false});dot(cx,cy-1,white)}
+  if(type==='wink'){dot(cx-1,cy,ink,3,1);dot(cx,cy+1,ink)}
+  else if(big){rect(cx-1,cy-1,3,3,ink,{outline:false,shade:false});dot(cx,cy-1,white);dot(cx-1,cy+1,white)}
+  else if(small){rect(cx-1,cy-1,2,2,ink,{outline:false,shade:false});dot(cx,cy-1,white)}
   else{rect(cx-1,cy-1,2,3,ink,{outline:false,shade:false});dot(cx,cy-1,white)}
  };
  const eyes=(cx,y,gap,scale)=>{eye(cx-gap,y,scale);eye(cx+gap,y,scale)};
- const cheek=(x,y)=>{if(genome.cheek===2)dot(x,y,A.base,2,1);
+ const CHEEK_PLANS=['beast','unicornbeast','longear','elephant','tiger','monkey','lion','giraffe','hippo','bear','rabbit','bird','owl','penguin','butterfly','fungus','flowercrown','plant','amphibian','frog'];
+ const cheek=(x,y)=>{if(!CHEEK_PLANS.includes(planId))return;
+  if(genome.cheek===2)dot(x,y,A.base,2,1);
   else if(genome.cheek===1)dot(x,y-1,pink,2,2);
   else dot(x,y,pink,2,1)};
  const cheeks=(cx,y,gap)=>{cheek(cx-gap-1,y);cheek(cx+gap-1,y)};
@@ -2254,15 +2387,18 @@ function buildCreatureSpriteUncached(sp,frame){
     dot(Math.round(cx+Math.cos(t)*4),Math.round(y-1+Math.sin(t)*2),gold)}
   }
  };
- const step=(Math.floor(fr/6)%2)?1:-1;
+ const stepRate=motion==='dart'?2:(motion==='crawl'&&(planId==='lizard'||planId==='chameleon'))?3:
+  motion==='crawl'||motion==='scuttle'?3:motion==='hop'?5:6;
+ const step=(Math.floor(fr/stepRate)%2)?1:-1;
  const flap=(Math.floor(fr/5)%3)-1;
  const sway=Math.round(Math.sin(fr/11));
  const bob=motion==='hop'?-Math.abs(Math.round(Math.sin(fr/7)*2)):
   motion==='fly'||motion==='drift'||motion==='hover'?Math.round(Math.sin(fr/9)):
   motion==='swim'?Math.round(Math.sin(fr/11)):
+  motion==='glide'?Math.round(Math.sin(fr/13)):
   motion==='walk'||motion==='scuttle'||motion==='crawl'?(Math.floor(fr/6)%2?-1:0):0;
- const gw=clamp(Math.round((genome.body||1)*4)-4,-1,1);
- const gh=clamp(Math.round((genome.height||1)*4)-4,-1,1);
+ const gw=(genome.body||1)>1.1?1:(genome.body||1)<.9?-1:0;
+ const gh=(genome.height||1)>1.1?1:(genome.height||1)<.9?-1:0;
  const headShape=parts.head||'round';
  const shapeAdj={
   flat:[1,-1],long:[0,1],pointy:[-1,1],wedge:[1,-1],dome:[0,1],bell:[1,0],
@@ -2338,8 +2474,8 @@ function buildCreatureSpriteUncached(sp,frame){
   const tailType=parts.tail||'fin';
   if(tailType==='curl')line([[7,14],[3,16],[3,11],[5,9]],2,A);
   else if(tailType==='long')line([[7,13],[3,15]],3,A);
-  else if(tailType==='fan')poly([[7,11],[2,6],[4,12],[2,18],[7,15]],A);
-  else poly([[7,12],[2,7],[3,12],[2,17],[7,15]],A);
+  else if(tailType==='fan')poly([[7,11],[2+sway,6],[4,12],[2+sway,18],[7,15]],A);
+  else poly([[7,12],[2+sway,7],[3,12],[2+sway,17],[7,15]],A);
   fin(11,17,-1,.8,A);
   const [rx,ry]=H(7,6);
   const body=ellipse(13,12,rx,ry,C);
@@ -2351,9 +2487,10 @@ function buildCreatureSpriteUncached(sp,frame){
   if(planId==='deepfish'){
    line([[16,6],[17,3],[19,3]],1,C.dark);
    glow(19,4,A.light);
-   dot(17,14,ink,4,1);
-   tri(17,15,2,2,white,'down',{outline:false,shade:false});
-   tri(20,15,2,2,white,'down',{outline:false,shade:false});
+   ellipse(19,14,3,2,ink,{outline:false,shade:false});
+   tri(17,13,2,2,white,'down',{outline:false,shade:false});
+   tri(20,13,2,2,white,'down',{outline:false,shade:false});
+   dot(18,15,pink,2,1);
   }else mouth(18,14,'o');
   eye(17,10);
   cheek(15,13);
@@ -2466,46 +2603,60 @@ function buildCreatureSpriteUncached(sp,frame){
    }
   });
  }else if(planId==='reptile'||planId==='lizard'){
-  decorX=16;decorY=5;
-  quad({
-   bodyX:6,bodyY:planId==='lizard'?13:12,bodyW:11,bodyH:planId==='lizard'?4:5,headCx:17,headCy:10,headRx:4,headRy:3,
-   tail:planId==='lizard'?'curl':(parts.tail==='curl'?'curl':'long'),eyeX:17,eyeY:9,headPattern:true,
-   afterBody:()=>{
-    spikesRow(11,12,4,10,3,A);
-    if(planId==='lizard')for(let i=0;i<3;i++)dot(8+i*3,14,A.dark,1,3);
-   },
-   afterHead:()=>{
-    line([[21,12],[22,12]],1,pink,{outline:false});
-    dot(22,11,pink);dot(22,13,pink);
-   }
-  });
+  /* 横向き・低姿勢。細長い胴、地面すれすれの短い脚、先細りの長い尾、
+     胴と同じ高さにある尖った頭。トカゲと一目で分かる形にする */
+  const liz=planId==='lizard';
+  const bodyY=liz?15:14,bodyRy=liz?3:4;
+  /* 遠い側の脚（暗く） */
+  rect(8,bodyY+bodyRy-1,2,3,C.dark);rect(16,bodyY+bodyRy-1,2,3,C.dark);
+  /* 尾: 根元は太く、先へ細く */
+  line([[6,bodyY],[3,bodyY-1]],3,C);
+  line([[3,bodyY-1],[1,bodyY-2+step]],1,C);
+  const lizBody=ellipse(12,bodyY,7,bodyRy,C);
+  pattern(lizBody,liz?'spots':'stripes');
+  rect(7,bodyY+bodyRy-1,10,1,bellyCol,{outline:false,shade:false});
+  if(!liz)spikesRow(11,bodyY-bodyRy,4,9,2,A.dark);
+  else for(let i=0;i<4;i++)dot(8+i*3,bodyY-2,A.dark);
+  /* 近い側の脚: 短く、歩行で前後に振れる */
+  rect(7+step,bodyY+bodyRy-1,2,3,C);rect(6+step,20,3,1,C);
+  rect(16-step,bodyY+bodyRy-1,2,3,C);rect(15-step,20,3,1,C);
+  /* 頭: 胴と同じ高さで、吻が尖る */
+  poly([[16,bodyY-2],[20,bodyY-1],[22,bodyY],[20,bodyY+2],[16,bodyY+2]],C);
+  dot(21,bodyY-1,ink);
+  eye(18,bodyY-1,.8);
+  dot(22,bodyY,pink);
  }else if(planId==='crocodile'){
-  decorX=15;decorY=5;
-  quad({
-   bodyX:5,bodyY:12,bodyW:11,bodyH:5,headCx:16,headCy:10,headRx:4,headRy:3,
-   tail:'point',muzzle:false,eyeX:16,eyeY:8,
-   afterBody:()=>spikesRow(10,12,4,10,3,A),
-   afterHead:()=>{
-    round(17,10,5,3,1,C);
-    for(let i=0;i<3;i++)tri(17+i*2,13,1,2,white,'down',{outline:false,shade:false});
-    ellipse(15,7,2,2,C);ellipse(19,7,2,2,C);
-    eye(15,7,.8);eye(19,7,.8);
-    dot(20,11,ink);
-   }
-  });
+  /* 横向き。水面から出す平たい体、長い吻と歯、背の鱗板、太く長い尾 */
+  rect(7,17,2,3,C.dark);rect(15,17,2,3,C.dark);
+  poly([[7,13],[1,15],[7,17]],C);
+  line([[4,14],[4,16]],1,C.dark,{outline:false});
+  const crocBody=ellipse(11,15,7,3,C);
+  pattern(crocBody,'speckle');
+  spikesRow(10,12,5,10,2,A.dark);
+  rect(6,17,2,3,C);rect(6,20,3,1,C);
+  rect(14,17,2,3,C);rect(14,20,3,1,C);
+  /* 長い吻 */
+  round(16,13,6,4,1,C);
+  line([[17,16],[22,16]],1,ink,{outline:false});
+  tri(18,17,1,2,white,'down',{outline:false,shade:false});
+  tri(20,17,1,2,white,'down',{outline:false,shade:false});
+  dot(21,13,ink);dot(22,14,ink);
+  /* 目は頭の上の隆起に付く */
+  ellipse(17,12,2,2,C);eye(17,11,.7);
+  ellipse(20,12,1,1,C);eye(20,11,.7);
  }else if(planId==='chameleon'){
-  decorX=16;decorY=4;
-  quad({
-   bodyX:7,bodyY:11,bodyW:10,bodyH:6,headCx:17,headCy:8,headRx:4,headRy:4,
-   tail:'curl',eyeX:17,eyeY:7,
-   afterBody:()=>crestRow(12,11,4,A),
-   beforeHead:()=>poly([[14,12],[13,4],[17,3],[18,8]],C),
-   afterHead:()=>{
-    ellipse(17,7,2,2,A);eye(17,7,.8);
-    line([[20,11],[22,13]],1,pink,{outline:false});
-    dot(22,13,pink);
-   }
-  });
+  /* 横向き。枝につかまり、渦巻き尾、高い背、三角の頭と眼球の突起 */
+  line([[2,19],[21,18]],2,brown);
+  spiral(5,16,3,C);
+  line([[9,16],[8,19]],2,C);line([[15,16],[16,18]],2,C);
+  const chamBody=ellipse(12,13,6,4,C);
+  pattern(chamBody,'spots');
+  crestRow(12,10,4,C.dark);
+  /* 兜状の頭と眼球突起 */
+  poly([[16,9],[19,10],[21,12],[20,14],[16,15]],C);
+  tri(16,6,4,4,C,'up');
+  ellipse(18,11,2,2,C.light);eye(18,11,.7);
+  line([[21,13],[22,13]],1,pink,{outline:false});dot(22,12,pink);
  }else if(planId==='jelly'){
   for(let i=0;i<6;i++){
    const x=6+i*2.4,s=Math.round(Math.sin(fr/10+i)*1);
@@ -2516,18 +2667,19 @@ function buildCreatureSpriteUncached(sp,frame){
    [17,13],[14,16],[10,13],[7,16]],C);
   pattern(dome,bodyPattern);
   face(12,10,3,13,'o');
-  glow(6,7,A.light);glow(18,7,A.light);
+  dot(6,7,A.light,2,1);dot(17,7,A.light,2,1);
  }else if(planId==='crustacean'){
   for(let i=0;i<3;i++){
    const y=14+i*2,o=i%2?step:-step;
    line([[7,y],[3,y+2+o]],1,ink);line([[17,y],[21,y+2-o]],1,ink);
   }
-  claw(6,12,-1,.9,A);claw(18,12,1,.9,A);
+  claw(6,12,-1,.9,C);claw(18,12,1,.9,C);
   const [rx,ry]=H(7,7);
   const body=ellipse(12,14,rx,ry,C);
   pattern(body,bodyPattern);
   for(let i=0;i<3;i++)line([[8+i*4,9],[8+i*4,19]],1,C.dark,{outline:false});
-  antenna(9,8,-5,-4);antenna(15,8,5,-4);
+  line([[9,8],[4,4]],1,C.dark);line([[15,8],[20,4]],1,C.dark);
+  dot(4,4,C.dark);dot(20,4,C.dark);
   if(parts.ears==='eyestalk'){
    stalkEye(9,9,-2,-4);stalkEye(15,9,2,-4);
    mouth(12,15,'smile');cheeks(12,14,5);
@@ -2538,7 +2690,8 @@ function buildCreatureSpriteUncached(sp,frame){
   poly([[6,13],[2,9],[3,14],[2,19],[7,16]],A);
   for(let i=0;i<4;i++){
    const x=8+i*3,y=15-Math.round(Math.sin(i/3*Math.PI)*3);
-   ellipse(x,y,3,3,i%2?A:C);
+   ellipse(x,y,3,3,C);
+   dot(x-1,y-2,A.dark);
   }
   const head=ellipse(17,11,4,4,C);
   pattern(head,bodyPattern==='spots'?'spots':'none');
@@ -2612,7 +2765,7 @@ function buildCreatureSpriteUncached(sp,frame){
    [17,18],[14,21],[10,18],[7,21]],C);
   pattern(body,bodyPattern);
   stalkEye(9,7,-2,-3);stalkEye(15,7,2,-3);
-  face(12,13,3,16,'smile');
+  mouth(12,16,'smile',3);cheeks(12,15,5);
  }else if(planId==='snail'){
   /* 横向き。殻は左、頭は右 */
   spiral(9,11,7,A);
@@ -2620,10 +2773,10 @@ function buildCreatureSpriteUncached(sp,frame){
   pattern(foot,bodyPattern==='stripes'?'stripes':'none');
   ellipse(17,14,4,5,C);
   stalkEye(15,10,-1,-5);stalkEye(18,10,1,-5);
-  eye(17,14);cheek(14,16);mouth(18,16,'smile',3);
+  mouth(18,16,'smile',3);
   decorX=16;decorY=4;
  }else if(planId==='squid'){
-  fin(8,8,-1,.8,A);fin(16,8,1,.8,A);
+  fin(8,8,-1,.8,C);fin(16,8,1,.8,C);
   for(let i=0;i<6;i++){
    const x=7+i*2,s=Math.round(Math.sin(fr/10+i)*1);
    tentacle([[x,17],[x+s,19],[x-s,20]],i%2?A:C,2,true);
@@ -2661,7 +2814,6 @@ function buildCreatureSpriteUncached(sp,frame){
   rect(11,10,2,6,cream,{outline:false,shade:false});
   const [rx,ry]=H(5,4);
   ellipse(12,7,rx,ry,C);
-  crestRow(12,5,3,A);
   face(12,7,3,10,'smile',.9);
   line([[12,11],[12,13]],1,pink,{outline:false});
   dot(11,14,pink);dot(13,14,pink);
@@ -2676,22 +2828,20 @@ function buildCreatureSpriteUncached(sp,frame){
   ellipse(9,20,3,1,C);ellipse(16,20,3,1,C);
   decorX=16;decorY=5;
  }else if(planId==='turtle'||planId==='seaturtle'){
-  /* 横向き。頭は右 */
+  /* 横向き。ドーム型の甲羅、横に突き出す頭、短い脚（海亀はヒレ） */
   if(planId==='seaturtle'){
-   fin(8,17,-1,1,A);fin(15,18,1,1,A);
+   poly([[15,17],[20,20],[13,20]],A);
+   poly([[7,18],[2,20],[8,21]],A);
   }else{
-   rect(7,17,3,3,C);rect(14,17,3,3,C);
-   ellipse(8,20,3,1,C);ellipse(15,20,3,1,C);
+   rect(6,19,3,2,C);rect(13,19,3,2,C);
   }
-  const shell=ellipse(11,13,8,6,A);
-  pattern(shell,bodyPattern);
-  ellipse(11,13,5,4,C,{outline:false});
-  line([[8,9],[8,17]],1,C.dark,{outline:false});
-  line([[14,9],[14,17]],1,C.dark,{outline:false});
-  line([[5,13],[17,13]],1,C.dark,{outline:false});
-  ellipse(19,11,2,3,C);
-  eye(19,10);cheek(16,13);mouth(20,13,'smile',3);
-  decorX=11;decorY=5;
+  const shell=poly([[3,18],[4,11],[7,7],[11,6],[15,7],[18,10],[19,18]],A);
+  const plates=poly([[6,16],[7,10],[11,8],[14,10],[16,16]],C);
+  pattern(plates,'diamond');
+  line([[11,8],[11,16]],1,A.dark,{outline:false});
+  rect(3,18,16,2,C.dark);
+  ellipse(20,13,2,3,C);
+  eye(20,12,.8);mouth(21,15,'smile',2);
  }else if(planId==='bat'){
   const wingShape=(side)=>{
    poly([[12+side*3,11],[12+side*9,5+flap],[12+side*9,12],
@@ -2718,7 +2868,7 @@ function buildCreatureSpriteUncached(sp,frame){
   face(12,11,3,14,'o');
  }else if(planId==='seahorse'){
   /* 横向き。管状の口は右、尾は下で巻く */
-  fin(8,13,-1,.9,A);
+  fin(8,13,-1,.9,C);
   line([[13,18],[16,19],[13,20],[11,18]],3,C);
   const body=poly([[9,20],[8,12],[11,7],[16,8],[17,15],[15,20]],C);
   pattern(body,bodyPattern);
@@ -2729,13 +2879,13 @@ function buildCreatureSpriteUncached(sp,frame){
   dot(21,6,ink,1,3);
   crestRow(13,5,3,A);
   eye(15,6);cheek(12,9);
-  fin(16,13,1,.6,A);
+  fin(16,13,1,.6,C);
   decorX=13;decorY=4;
  }else if(planId==='spider'){
   for(let i=0;i<4;i++){
-   const y=9+i*3,o=i%2?step:-step;
-   line([[8,y],[4,y-3+o],[3,y+2+o]],2,C);
-   line([[16,y],[19,y-3-o],[20,y+2-o]],2,C);
+   const y=8+i*3,o=i%2?step:-step;
+   line([[8,y],[3,y-3+o],[2,y+2+o]],2,C);
+   line([[16,y],[20,y-3-o],[21,y+2-o]],2,C);
   }
   const abdomen=ellipse(12,17,5,4,C);
   pattern(abdomen,bodyPattern);
@@ -2768,31 +2918,31 @@ function buildCreatureSpriteUncached(sp,frame){
   for(let i=0;i<4;i++)line([[8+i*3,13],[8+i*3,15]],1,C.dark,{outline:false});
   face(12,16,2,19,'smile',.9);
  }else if(planId==='tentacle'){
-  for(let i=0;i<8;i++){
-   const t=i/8*Math.PI*2,x=12+Math.cos(t)*5,y=12+Math.sin(t)*5;
-   const ex=12+Math.cos(t)*8,ey=12+Math.sin(t)*7+Math.round(Math.sin(fr/10+i));
-   tentacle([[x,y],[(x+ex)/2+sway,(y+ey)/2],[ex,ey]],i%2?A:C,3,true);
+  /* 丸い体の下側にだけ長い触手が垂れる（タコに近い有機的な形） */
+  for(let i=0;i<7;i++){
+   const x=6+i*2,s2=Math.round(Math.sin(fr/10+i*1.3)*1);
+   tentacle([[x,14],[x+s2,17],[x-s2,20]],i%2?C.dark:C,2,true);
   }
-  const [rx,ry]=H(6,6);
-  const body=ellipse(12,12,rx,ry,C);
+  const [rx,ry]=H(7,6);
+  const body=ellipse(12,10,rx,ry,C);
   pattern(body,bodyPattern);
-  face(12,11,3,14,'o');
+  face(12,9,3,12,'o');
  }else if(planId==='manta'){
-  line([[12,17],[11,19],[13,21]],1,C.dark,{outline:false});
-  const left=poly([[11,10],[3,6+flap],[3,14],[7,18],[11,16]],C);
-  const right=poly([[13,10],[21,6-flap],[21,14],[17,18],[13,16]],C);
-  pattern(left,bodyPattern);pattern(right,bodyPattern);
-  const [rx,ry]=H(5,5);
-  ellipse(12,12,rx,ry,C);
-  ellipse(12,15,3,3,bellyCol,{outline:false});
-  stalkEye(9,9,-2,-3);stalkEye(15,9,2,-3);
-  mouth(12,14,'smile');cheeks(12,13,4);
+  /* 上から見たエイ。菱形の平たい体、頭の小さな目と口、細く長い尾 */
+  line([[12,16],[12,21]],1,C.dark,{outline:false});
+  const left=poly([[11,9],[2,6+flap],[3,13],[8,17],[11,15]],C);
+  const right=poly([[13,9],[22,6-flap],[21,13],[16,17],[13,15]],C);
+  pattern(left,'spots');pattern(right,'spots');
+  ellipse(12,11,4,5,C);
+  poly([[8,7],[10,5],[11,8]],C);poly([[16,7],[14,5],[13,8]],C);
+  dot(9,8,ink,2,2);dot(14,8,ink,2,2);
+  dot(10,13,ink);dot(11,14,ink);dot(12,14,ink);dot(13,14,ink);dot(14,13,ink);
  }else if(planId==='crab'){
   for(let i=0;i<3;i++){
    const y=14+i*2,o=i%2?step:-step;
    line([[6,y],[3,y+2+o]],2,ink);line([[18,y],[20,y+2-o]],2,ink);
   }
-  claw(5,10,-1,1,A);claw(18,10,1,1,A);
+  claw(5,10,-1,1,C);claw(18,10,1,1,C);
   const [rx,ry]=H(8,6);
   const shell=ellipse(12,14,rx,ry,C);
   pattern(shell,bodyPattern);
@@ -2800,17 +2950,19 @@ function buildCreatureSpriteUncached(sp,frame){
   stalkEye(9,10,-1,-4);stalkEye(15,10,1,-4);
   mouth(12,16,'smile');cheeks(12,15,5);
  }else if(planId==='elephant'){
-  decorX=15;decorY=4;
-  quad({
-   bodyX:4,bodyY:11,bodyW:12,bodyH:6,headCx:16,headCy:9,headRx:5,headRy:5,
-   tail:'tuft',muzzle:false,eyeX:17,eyeY:8,
-   beforeHead:()=>ellipse(12,9,4,5,A),
-   afterHead:()=>{
-    ellipse(13,9,2,3,pink,{outline:false,shade:false});
-    line([[19,10],[20,15],[18,18]],3,C);
-    tri(18,13,3,3,cream,'down');
-   }
-  });
+  /* 横向き。大きな体、垂れる大きな耳、下へ曲がる長い鼻、柱のような脚 */
+  rect(7,15,3,6,C.dark);rect(14,15,3,6,C.dark);
+  line([[4,10],[3,15]],1,C);dot(3,16,A.dark,2,2);
+  const eleBody=ellipse(11,12,7,6,C);
+  pattern(eleBody,'speckle');
+  rect(6,16,3,5,C);rect(13,16,3,5,C);
+  rect(6,21,3,1,C.dark);rect(13,21,3,1,C.dark);
+  ellipse(17,10,4,5,C);
+  ellipse(15,10,3,4,C.dark);
+  line([[20,11],[21,15],[19,18]],3,C);
+  dot(19,18,C.dark,2,1);
+  tri(18,13,2,3,white,'down',{outline:false,shade:false});
+  eye(18,9,.8);
  }else if(planId==='tiger'){
   decorX=16;decorY=4;
   quad({
@@ -2851,37 +3003,36 @@ function buildCreatureSpriteUncached(sp,frame){
    afterHead:()=>{dot(20,10,pink,2,1)}
   });
  }else if(planId==='giraffe'){
-  decorX=17;decorY=4;
-  quad({
-   bodyX:4,bodyY:13,bodyW:11,bodyH:5,headCx:18,headCy:5,headRx:3,headRy:3,
-   tail:'tuft',eyeX:18,eyeY:4,muzzleW:2,
-   beforeHead:()=>{
-    poly([[12,14],[15,6],[18,6],[15,14]],C);
-    for(let i=0;i<3;i++)dot(14+i,11-i*2,A.base,2,2);
-   },
-   afterBody:()=>{
-    dot(6,14,A.base,2,2);dot(10,15,A.base,2,2);dot(12,13,A.base,2,2);
-   },
-   ear:()=>{
-    line([[16,4],[16,3]],2,brown);dot(16,1,brown,2,1);
-    line([[19,4],[19,3]],2,brown);dot(19,1,brown,2,1);
-    ellipse(15,4,2,1,C);
-   },
-   afterHead:()=>{dot(20,6,pink,2,1)}
-  });
+  /* 横向き。長い首と長い脚、体の斑点、頭の小さな角（オシコーン） */
+  rect(7,14,2,7,C.dark);rect(12,14,2,7,C.dark);
+  line([[4,11],[3,15]],1,C);dot(3,16,A.dark,2,2);
+  const girBody=ellipse(10,12,6,4,C);
+  pattern(girBody,'spots');
+  rect(6,14,2,7,C);rect(11,14,2,7,C);
+  dot(6,21,ink,2,1);dot(11,21,ink,2,1);
+  poly([[12,11],[17,3],[19,4],[15,12]],C);
+  dot(15,8,A.base,2,2);dot(14,10,A.base,2,2);
+  rect(16,1,1,2,A.dark);rect(19,1,1,2,A.dark);
+  dot(16,1,A.dark,2,1);dot(19,1,A.dark,2,1);
+  ellipse(19,4,3,2,C);
+  rect(20,4,3,2,bellyCol,{outline:false,shade:false});
+  dot(22,4,ink);
+  eye(18,3,.8);
+  ellipse(16,5,2,1,C);
  }else if(planId==='hippo'){
-  decorX=15;decorY=4;
-  quad({
-   bodyX:4,bodyY:11,bodyW:12,bodyH:6,headCx:16,headCy:9,headRx:5,headRy:4,
-   tail:'short',muzzle:false,eyeX:16,eyeY:7,
-   ear:()=>{ellipse(13,5,2,2,C);ellipse(13,5,1,1,pink,{outline:false,shade:false})},
-   afterHead:()=>{
-    round(16,9,6,5,1,C);
-    dot(18,11,ink);dot(20,11,ink);
-    dot(17,14,white,2,1);dot(20,14,white,1,1);
-    cheek(14,11);
-   }
-  });
+  /* 横向き。ずんぐりした大きな体、幅広い口の頭、短い脚 */
+  rect(7,15,3,5,C.dark);rect(13,15,3,5,C.dark);
+  line([[4,11],[3,13]],2,C);
+  const hipBody=ellipse(10,13,6,5,C);
+  pattern(hipBody,'speckle');
+  rect(6,16,3,4,C);rect(12,16,3,4,C);
+  round(14,9,8,8,2,C);
+  ellipse(15,8,2,2,C);dot(15,8,C.dark);
+  eye(16,11,.8);
+  dot(19,11,ink);dot(21,11,ink);
+  line([[15,15],[21,15]],1,ink,{outline:false});
+  rect(16,16,2,2,white,{outline:false,shade:false});
+  rect(20,16,1,2,white,{outline:false,shade:false});
  }else if(planId==='bear'){
   decorX=16;decorY=4;
   quad({
@@ -2910,9 +3061,8 @@ function buildCreatureSpriteUncached(sp,frame){
   front({});
  }
 
- /* 個体の装飾は骨格の上にドットパーツとして重ねる */
- decor(parts.decor,decorX,decorY);
- if(genome.decor2&&genome.decor2!==parts.decor)decor(genome.decor2,decorX,decorY);
+ /* ランダムな装飾（角・星・輪など）は型の判別を邪魔するので重ねない。
+    特徴パーツは各型の描画そのものに組み込んである */
  if(sp.shiny){
   sparkle(2,2,gold);sparkle(21,3,gold);sparkle(20,20,gold);sparkle(3,19,gold);
  }
@@ -2951,7 +3101,7 @@ function buildCreatureSprite(sp,frame){
 function drawCreature(ctx,sp,frame,w,h,opts){
  opts=opts||{};
  const sprite=buildCreatureSprite(sp,frame);
- const effScale=clamp(opts.scale||sp.scale||1,.62,1.18);
+ const effScale=opts.scale!=null?clamp(opts.scale,.3,1.05):creatureDisplayScale(sp);
  const fit=Math.min(w,h)*.98;
  let cell=Math.max(1,Math.floor(fit*effScale/CREATURE_SPRITE_SIZE));
  cell=Math.min(cell,Math.max(1,Math.floor(fit/CREATURE_SPRITE_SIZE)));
@@ -3862,7 +4012,13 @@ function startAnimation(){
    const sc=sceneCreatures[+cv.dataset.i];if(!sc)return;
    const btn=cv.parentElement;
    /* 揺れはcanvasだけに付け、ボタンの判定位置は固定する */
-   const dx=Math.sin(animFrame/55+sc.phase)*3,dy=Math.cos(animFrame/70+sc.phase)*2;
+   const sm=sc.sp.motion||'walk';
+   const sAmp=sm==='swim'?[6,2,38]:sm==='fly'?[5,4,30]:sm==='dart'?[6,1,11]:
+    sm==='hop'?[2,1,44]:sm==='drift'||sm==='hover'?[3,3,80]:sm==='glide'?[4,2,60]:
+    sm==='sway'||sm==='sleepy'?[1,1,90]:sm==='scuttle'?[4,1,26]:[3,1,55];
+   const dx=Math.sin(animFrame/sAmp[2]+sc.phase)*sAmp[0];
+   const dy=sm==='hop'?-Math.abs(Math.sin(animFrame/22+sc.phase))*4:
+    Math.cos(animFrame/(sAmp[2]+15)+sc.phase)*sAmp[1];
    btn.style.transform='';
    cv.style.transform='translate('+dx.toFixed(1)+'px,'+dy.toFixed(1)+'px)';
    if(drawNow)drawCreature(cv.getContext('2d'),Object.assign({},sc.sp,{shiny:sc.shiny,
@@ -3897,9 +4053,14 @@ function startAnimation(){
      if(best){pos.tx=best.tx;pos.ty=best.ty}
      pos.wait=300+Math.random()*460;
     }
-    const speed=c.motion==='fly'||c.motion==='dart'?.032:
+    const speed=c.motion==='dart'?.05:
+     c.motion==='fly'?.032:
+     c.motion==='scuttle'?.03:
+     c.motion==='hop'?.026:
      c.motion==='sleepy'||c.motion==='sway'?.006:
-     c.motion==='swim'||c.motion==='drift'||c.motion==='glide'||c.motion==='hover'?.014:.02;
+     c.motion==='glide'?.012:
+     c.motion==='crawl'?.016:
+     c.motion==='swim'||c.motion==='drift'||c.motion==='hover'?.014:.02;
     pos.x+=(pos.tx-pos.x)*speed*.85;
     pos.y+=(pos.ty-pos.y)*speed*.85;
    });
@@ -3990,7 +4151,8 @@ function makeRoomImage(roomId,creatures,frame){
   const lift=(bp==='bird'||bp==='bat'||bp==='butterfly'||c.motion==='fly')?.16:
    (bp==='jelly'||bp==='crystal'||bp==='tentacle'||bp==='manta')?.1:
    (bp==='fish'||bp==='octopus'||bp==='seahorse')?.04:0;
-  const size=Math.round(pos.size*clamp(c.scale||1,.82,1.18));
+  /* 大きさは drawCreature 内の型ごとの自然サイズで調整されるので、ここでは掛けない */
+  const size=Math.round(pos.size);
   return {c,x:pos.x,y:pos.y-layout.height*lift,size};
  }).sort((a,b)=>a.y-b.y);
  placed.forEach(({c,x,y,size},i)=>{
@@ -4315,5 +4477,5 @@ if(typeof document!=='undefined'){
 }
 if(typeof module!=='undefined'&&module.exports){
  module.exports={APP_VERSION,DISPLAY_VERSION,PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,STAR_PALETTES,STAR_NAME_A,STAR_NAME_MID,STAR_NAME_B,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,unlockedTrapCount,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
- registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,PLAN_BADGE_DEFS,SPECIAL_BADGE_DEFS,LEVEL_BADGE_TARGETS,PLANET_BADGE_TARGETS,PLAN_BADGE_TARGET,roomUnlocked,unlockedRooms,assignUnlockedRoom,fallbackRoomFor,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,makeRoomImage,roomImageLayout,roomPhotoLayout,bodyBase,BASE_BODY_PLAN_IDS,PLAN_ORDER,LEGACY_BODY_PLANS,CREATURE_ART_IDS:BODY_PLAN_IDS.slice(),CREATURE_SPRITE_SIZE,buildCreatureSprite,drawCreature,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
+ registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,PLAN_BADGE_DEFS,SPECIAL_BADGE_DEFS,LEVEL_BADGE_TARGETS,PLANET_BADGE_TARGETS,PLAN_BADGE_TARGET,roomUnlocked,unlockedRooms,assignUnlockedRoom,fallbackRoomFor,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,makeRoomImage,roomImageLayout,roomPhotoLayout,bodyBase,BASE_BODY_PLAN_IDS,PLAN_ORDER,LEGACY_BODY_PLANS,CREATURE_ART_IDS:BODY_PLAN_IDS.slice(),CREATURE_SPRITE_SIZE,buildCreatureSprite,drawCreature,creatureDisplayScale,naturalScaleOf,PLAN_NATURAL_SCALE,NATURAL_COLORS,PLAN_PATTERNS,PLAN_MOTIONS,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
 }
