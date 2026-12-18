@@ -520,3 +520,32 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--cyan);outline-of
 }
 .orbitPlanet .lockBadge{left:-13px;right:auto;top:-9px}
 @media(max-width:640px){.orbitPlanet .lockBadge{left:-10px;right:auto;top:-10px}}
+
+/* ============================================================
+   v15 クリック判定の根本修正
+   押下時に要素を移動させない。v14で後段に追加された
+   button:active の translate が、中央寄せ transform を持つ
+   惑星・生物・エリア・素材ボタンの判定を押下時にずらしていた。
+   押下フィードバックは影と明るさだけで表現する。
+   ============================================================ */
+html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,a,input,select,textarea,label{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active:not(:disabled){transform:none;box-shadow:1px 1px 0 rgba(0,0,0,.62);filter:brightness(1.22)}
+button.orbitPlanet:active:not(:disabled){transform:translate(-50%,-50%)}
+button.creatureBtn:active:not(:disabled){transform:translate(-50%,-85%)}
+button.areaNode:active:not(:disabled){transform:translate(-50%,-50%)}
+button.materialSpot:active:not(:disabled){transform:translate(-50%,-50%)}
+/* 装飾・通知がタップを奪わない */
+.scanlines,.toast,.habitatPlate,.sunInfo,.orbitPlanet .tag,.orbitPlanet .lockBadge,
+.orbitPlanet .hereBadge,.areaNode .tag,.materialSpot .tag,.creatureBtn .tag,
+.creatureBtn canvas,.orbitPlanet canvas,.areaNode .areaDot,.materialSpot canvas{pointer-events:none}
+/* 判定領域を確保しつつ隣と重ねない */
+.orbitPlanet{min-width:54px;min-height:54px}
+.creatureBtn{min-width:70px;min-height:70px}
+.areaNode{min-width:56px;min-height:56px}
+.materialSpot{min-width:52px;min-height:52px}
+@media(max-width:640px){
+ .orbitPlanet{width:54px;height:54px}
+ .materialSpot{width:52px;height:52px}
+ .materialSpot .tag{bottom:-14px}
+}
