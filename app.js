@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 3.2.0（資産v40） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 3.3.0（資産v41） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=40;
-const DISPLAY_VERSION='3.2.0';
+const APP_VERSION=41;
+const DISPLAY_VERSION='3.3.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -292,8 +292,28 @@ const STAR_PALETTES=[
  {core:'#ffffff',mid:'#cfe8ff',edge:'#6fb7ff',glow:'rgba(120,190,255,.35)',label:'青白い恒星',short:'青白恒星'},
  {core:'#ffe8d8',mid:'#ffb347',edge:'#e05a2b',glow:'rgba(255,120,60,.35)',label:'橙色の恒星',short:'橙色恒星'},
  {core:'#ffd8e8',mid:'#ff8ab0',edge:'#c73d6e',glow:'rgba(255,110,170,.32)',label:'赤い恒星',short:'赤色恒星'},
- {core:'#eaffea',mid:'#a8e063',edge:'#3d9e6e',glow:'rgba(140,255,170,.3)',label:'緑がかった恒星',short:'緑色恒星'}
+ {core:'#eaffea',mid:'#a8e063',edge:'#3d9e6e',glow:'rgba(140,255,170,.3)',label:'緑がかった恒星',short:'緑色恒星'},
+ {core:'#f7eaff',mid:'#c99cff',edge:'#7b4fd0',glow:'rgba(170,120,255,.34)',label:'紫色の恒星',short:'紫色恒星'},
+ {core:'#e6fffb',mid:'#63e6cf',edge:'#128c83',glow:'rgba(80,230,210,.32)',label:'青緑色の恒星',short:'青緑恒星'},
+ {core:'#ffffff',mid:'#e8edf5',edge:'#9aa9bd',glow:'rgba(220,230,245,.3)',label:'白金色の恒星',short:'白金恒星'},
+ {core:'#ffe3dc',mid:'#ff6b5e',edge:'#a81f2d',glow:'rgba(255,90,80,.34)',label:'紅色の恒星',short:'紅色恒星'},
+ {core:'#eef0ff',mid:'#8f9cff',edge:'#4656c9',glow:'rgba(130,145,255,.34)',label:'青紫色の恒星',short:'青紫恒星'}
 ];
+/* 恒星名は惑星名とは別の音節表から組み立て、星系名のバリエーションを広げる。 */
+const STAR_NAME_A=['アカ','アキ','アサ','アズ','アマ','アヤ','イカ','イサ','イチ','イナ','イユ','イリ','ウカ','ウサ','ウタ','ウミ','エカ','エサ','エナ','エミ','オカ','オサ','オト','オミ',
+ 'カイ','カエ','カオ','カス','カナ','カミ','カヤ','キア','キオ','キサ','キナ','キミ','キヨ','クア','クオ','クサ','クナ','クミ','ケイ','ケオ','ケサ','ケナ','ケミ','コイ',
+ 'コオ','コサ','コナ','コミ','サイ','サエ','サオ','サク','サナ','サミ','サヤ','シア','シオ','シサ','シナ','シミ','シヨ','スイ','スオ','スサ','スナ','スミ','セイ','セオ',
+ 'セサ','セナ','セミ','ソイ','ソオ','ソサ','ソナ','ソミ','タイ','タエ','タオ','タク','タナ','タミ','タヤ','チア','チオ','チサ','チナ','チミ','ツイ','ツオ','ツサ','ツナ',
+ 'ツミ','テイ','テオ','テサ','テナ','テミ','トイ','トオ','トサ','トナ','トミ','ナイ','ナエ','ナオ','ナク','ナミ','ナヤ','ニア','ニオ','ニサ','ニミ','ヌイ','ヌオ','ヌサ',
+ 'ヌナ','ヌミ','ネイ','ネオ','ネサ','ネナ','ネミ','ノイ','ノオ','ノサ','ノミ','ハイ','ハエ','ハオ','ハク','ハナ','ハミ','ハヤ','ヒア','ヒオ','ヒサ','ヒナ','ヒミ','ヒヨ'];
+const STAR_NAME_MID=['','ラ','リ','ル','レ','ロ','ナ','ニ','ヌ','ネ','ノ','マ','ミ','ム','メ','モ','ヤ','ユ','ヨ','ワ','フィ','ティ','シア','リア'];
+const STAR_NAME_B=['ア','オ','エ','イ','ウス','オス','イス','エス','アス','ウム','オム','イム','エム','アム','ウン','オン','イン','エン','アン','イラ','エラ','オラ','アラ','ウラ',
+ 'イリス','エリス','オリス','アリス','イオン','エオン','オオン','イード','エード','オード','イーナ','エーナ','オーナ','アーナ'];
+function starBaseName(g){
+ const a=g.pick(STAR_NAME_A),b=g.pick(STAR_NAME_B);let mid=g.pick(STAR_NAME_MID);
+ if(Array.from(a+mid+b).length>6)mid='';
+ return a+mid+b;
+}
 const ORBIT_RADII=[.215,.252,.289,.326,.363,.40];
 function systemCode(seed){
  return hashStr('system:'+seed).toString(36).toUpperCase().padStart(4,'0').slice(-4);
@@ -301,7 +321,7 @@ function systemCode(seed){
 function genStar(seed){
  const g=rngFrom('star:'+seed);
  const pal=g.pick(STAR_PALETTES);
- const baseName=g.pick(PLANET_A)+g.pick(PLANET_B);
+ const baseName=starBaseName(g);
  return {name:baseName+'恒星',baseName,systemName:baseName+'星系',label:pal.label,short:pal.short,
   core:pal.core,mid:pal.mid,edge:pal.edge,glow:pal.glow,
   radius:Math.round(g.rf(82,94)),flare:g.ri(5,9),spots:g.ri(3,8)};
@@ -2992,7 +3012,7 @@ function sidePanelHtml(){
  }else{
   cells=[['星系',system.star.systemName],['恒星',system.star.name],
   ['恒星タイプ',system.star.short||system.star.label],
-  ['惑星',system.planets.length],['現在地',screen==='ship'?roomById(state.room).name:'航行中'],
+  ['現在地',screen==='ship'?roomById(state.room).name:'航行中'],
   ['環境','安定','ok']];
  }
  return '<aside class="statusPanel sideLeft envConsole" aria-label="環境センサー"><div class="panelHead"><span>ENVIRONMENT</span><i class="led ledCyan"></i></div>'+
@@ -3052,9 +3072,8 @@ function universeHtml(){
  }).join('');
  return '<section class="panel"><h2>宇宙マップ <span class="systemName">'+esc(star.systemName)+'</span></h2>'+
  '<div class="solarWrap"><canvas id="universeCv" width="920" height="920"></canvas>'+planets+
- '<div class="sunInfo" aria-label="'+esc(star.systemName)+'、中心の恒星は'+esc(star.name)+'、惑星'+system.planets.length+'、'+esc(star.label)+'">'+
+ '<div class="sunInfo" aria-label="'+esc(star.systemName)+'、中心の恒星は'+esc(star.name)+'、'+esc(star.label)+'">'+
  '<span class="sunId">'+esc(star.name)+'</span>'+
- '<span>惑星 '+system.planets.length+'</span>'+
  '<span>'+esc(star.short||star.label)+'</span></div></div>'+
  '<div class="actions"><button data-act="anotherSystem">別の星系へ</button></div></section>';
 }
@@ -4043,6 +4062,6 @@ if(typeof document!=='undefined'){
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
- module.exports={APP_VERSION,DISPLAY_VERSION,PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,unlockedTrapCount,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
+ module.exports={APP_VERSION,DISPLAY_VERSION,PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,STAR_PALETTES,STAR_NAME_A,STAR_NAME_MID,STAR_NAME_B,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,unlockedTrapCount,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
  registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,PLAN_BADGE_DEFS,SPECIAL_BADGE_DEFS,LEVEL_BADGE_TARGETS,PLANET_BADGE_TARGETS,PLAN_BADGE_TARGET,roomUnlocked,unlockedRooms,assignUnlockedRoom,fallbackRoomFor,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,makeRoomImage,roomImageLayout,roomPhotoLayout,bodyBase,BASE_BODY_PLAN_IDS,BODY_SUBTYPES,CREATURE_ART_IDS:Object.keys(CREATURE_PAINT),drawCreature,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
 }
