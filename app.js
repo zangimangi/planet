@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v24 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v25 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1144,13 +1144,13 @@ function recordVisitedSystem(state,systemName){
   state.visitedSystems.push(systemName);
 }
 function defaultState(){
- return {v:24,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
+ return {v:25,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=24;delete out.shipFilter;delete out.shipPlanet;
+ const out=Object.assign(d,s);out.v=25;delete out.shipFilter;delete out.shipPlanet;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -2214,6 +2214,50 @@ const AudioSys={ctx:null,timer:null,step:0,planet:null,
 /* ---------- 状態と画面 ---------- */
 let state=defaultState(),screen='title',modal=null,selected=null,toastMsg='',animFrame=0,animId=null,sceneCreatures=[],shipPos={};
 let selectedMaterials=[],selectedBaitId=null,selectedTrapType='cage',trapTimer=null;
+/* タイトルを開くたびに、地球の仲間から届いた通信をランダムに表示する */
+const EARTH_MESSAGE_SENDERS=[
+ 'アオイ','ミナト','ハル','ソラ','ユイ','レン','ナギ','カイ','リン','ツバサ',
+ 'Maya','Leo','Nora','Eli','Iris','Jonah','Mina','Theo','Ava','Noah',
+ 'サクラ','ヒカリ','ダイチ','メイ','Kaito','Sena','Ruth','Owen'
+];
+const EARTH_MESSAGES=[
+ '地球は今日も青いよ。そちらの空はどんな色？',
+ '無理はしないで。新しい生物に出会えたら教えてね。',
+ 'こちらは雨上がり。船の窓からも星が見えますように。',
+ '記録、受け取ったよ。名前の付け方がいつも楽しみです。',
+ '帰ってきたら、みんなで図鑑を眺めよう。',
+ '地球の海は穏やかです。そちらの惑星も静かだといいね。',
+ 'ごはんは食べた？探索より先に、まず休んでね。',
+ '信号は届いているよ。今日も安全な航行を。',
+ 'こっちでは新しい花が咲いたよ。そちらにも春はある？',
+ '未知の生物を見つけたら、慌てずゆっくり近づいてね。',
+ '地球の夜空に月が出ているよ。同じ宇宙を見ているね。',
+ '船の部屋、にぎやかになってきた？写真が楽しみです。',
+ '今日の地球は風が強いです。そちらは穏やかでありますように。',
+ '無事の知らせが一番うれしい。焦らず進んでね。',
+ 'こちらでは朝焼けがきれいでした。良い一日を。',
+ '新しい星の話、帰ったらたくさん聞かせて。',
+ 'Earth is quiet tonight. Hope your ship feels like home.',
+ 'We received your signal. Take your time out there.',
+ 'The ocean looked silver this morning. What colors did you find?',
+ 'No need to rush. Every new creature is worth the wait.',
+ 'Thinking of you from Earth. Stay curious, stay safe.',
+ 'Your latest records made everyone smile here.',
+ 'It is raining softly at home. Hope your sky is clear.',
+ 'When you return, we will look through the encyclopedia together.',
+ 'A bright moon is over Earth tonight. Can you see distant light too?',
+ 'Please rest when you can. The stars will still be there.',
+ 'We planted new flowers today. Hope you find a gentle planet.',
+ 'Your signal came through clearly. Good hunting, explorer.',
+ 'Earth says hello. Tell the creatures we mean no harm.',
+ 'Home is waiting, but there is no hurry to come back.'
+];
+function randomEarthMessage(random){
+ const pick=typeof random==='function'?random:Math.random;
+ const at=list=>list[Math.min(list.length-1,Math.floor(Math.max(0,pick())*list.length))];
+ return {sender:at(EARTH_MESSAGE_SENDERS),message:at(EARTH_MESSAGES)};
+}
+let earthMessage=randomEarthMessage();
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}}
 function load(){
  try{
@@ -2356,6 +2400,9 @@ function render(){
 }
 function titleHtml(){
  return '<div class="title"><canvas id="logoCv" width="900" height="300" aria-label="PLANET"></canvas>'+
+ '<section class="earthMessage" aria-label="地球からのメッセージ">'+
+ '<div class="earthMessageHead"><span>地球からの通信</span><span>FROM '+esc(earthMessage.sender)+'</span></div>'+
+ '<p>'+esc(earthMessage.message)+'</p></section>'+
  '<div class="actions"><button class="primary" data-act="start">'+(state.started?'つづきから':'探索をはじめる')+'</button></div>'+
  '<button class="titleDex" data-act="nav" data-screen="dex">図鑑を見る</button></div>';
 }
@@ -3050,7 +3097,7 @@ function bind(root){
    else if(act==='confirmDeleteData'){
     try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem('return-window-collection-v9')}catch(e){}
     AudioSys.stop();if(trapTimer){clearTimeout(trapTimer);trapTimer=null}
-    state=defaultState();screen='title';modal=null;selected=null;sceneCreatures=[];shipPos={};
+    state=defaultState();screen='title';modal=null;selected=null;sceneCreatures=[];shipPos={};earthMessage=randomEarthMessage();
     selectedMaterials=[];selectedBaitId=null;selectedTrapType='cage';canvasCache.clear();
     render();toast('データを削除した。');
    }
@@ -3090,10 +3137,10 @@ function bind(root){
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=24')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=25')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
  module.exports={PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
- registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName};
+ registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
 }
