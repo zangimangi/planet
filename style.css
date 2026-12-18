@@ -288,3 +288,235 @@ button.areaNode:active{transform:translate(-50%,-50%)}
 button.materialSpot:active{transform:translate(-50%,-50%)}
 .heroScene .creatureBtn[data-i="0"] .tag{left:-8px;transform:none}
 .heroScene .creatureBtn[data-i="3"] .tag{left:auto;right:-8px;transform:none}
+
+/* ============================================================
+   v14 INDUSTRIAL SPACE CONSOLE
+   RETRO SCI-FI PIXEL ART / station control computer
+   ============================================================ */
+:root{
+ --void:#02050d;--hull:#0a1422;--panel:#0c1828;--panel2:#08111e;
+ --metal:#46586c;--metal-dark:#1b2838;--seam:#2a3d55;
+ --ink:#c7d8e8;--muted2:#7f96ad;--cyan:#59d7e8;--green:#63e58f;
+ --amber:#f2b84b;--red:#ff6257;--screen:#04101c;
+}
+html{background:var(--void)}
+body{background:
+ repeating-linear-gradient(0deg,rgba(89,215,232,.018) 0 2px,transparent 2px 6px),
+ repeating-linear-gradient(90deg,rgba(89,215,232,.012) 0 2px,transparent 2px 6px),
+ var(--void);
+ color:var(--ink);font-family:"DotGothic16",ui-monospace,SFMono-Regular,Menlo,monospace}
+p,.small,.rows b,.systemLog p{font-family:ui-monospace,SFMono-Regular,Menlo,"Hiragino Kaku Gothic ProN",sans-serif}
+#app{max-width:1520px;padding:8px 8px 18px}
+.scanlines{background:repeating-linear-gradient(0deg,rgba(140,225,245,.035) 0 1px,transparent 1px 4px);mix-blend-mode:screen}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges}
+/* --- machine chassis --- */
+.hull{background:
+ repeating-linear-gradient(0deg,rgba(255,255,255,.016) 0 2px,transparent 2px 5px),
+ repeating-linear-gradient(90deg,rgba(0,0,0,.16) 0 2px,transparent 2px 9px),
+ var(--hull);
+ border:4px solid var(--metal);outline:2px solid #050a12;
+ box-shadow:inset 0 0 0 3px var(--metal-dark),inset 0 0 0 5px var(--seam),8px 8px 0 rgba(0,0,0,.62);
+ padding:10px 18px 12px}
+.hull::before,.hull::after{width:12px;background:
+ repeating-linear-gradient(180deg,#31455e 0 8px,#16243a 8px 12px,#0a1422 12px 34px);
+ border-color:var(--metal-dark)}
+.hull::before{border-right:3px solid var(--metal-dark)}
+.hull::after{border-left:3px solid var(--metal-dark)}
+/* --- top system status --- */
+.systemStatus{display:grid;grid-template-columns:minmax(250px,1.15fr) minmax(360px,1.6fr) auto;gap:8px;align-items:stretch;
+ background:var(--panel2);border:3px solid var(--seam);box-shadow:inset 0 0 0 2px #050a12;padding:7px}
+.sysIdentity{display:flex;align-items:center;gap:11px;min-width:0;background:var(--screen);border:2px solid var(--metal-dark);padding:5px 9px}
+#headerWindow{display:block;width:132px;height:42px;flex:none;border:3px solid var(--metal);box-shadow:inset 0 0 0 2px #02050d;background:#02050d}
+.logoSmall{font-size:25px;line-height:1;letter-spacing:4px;color:#dff7ff;text-shadow:2px 2px 0 #12384a}
+.shipPlate{font-size:10px;letter-spacing:2.5px;color:var(--muted2);white-space:nowrap}
+.sysCells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.sysCell{min-width:0;background:var(--screen);border:2px solid var(--metal-dark);padding:5px 8px}
+.sysCell span{display:block;font-size:10px;letter-spacing:2px;color:var(--muted2);white-space:nowrap}
+.sysCell b{display:flex;align-items:center;gap:6px;font-weight:normal;font-size:15px;color:var(--cyan);
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 6px rgba(89,215,232,.45)}
+.sysCell b.ok{color:var(--green)}
+.led{display:inline-block;width:8px;height:8px;flex:none;background:var(--metal);box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
+.ledGreen{background:var(--green);box-shadow:0 0 7px rgba(99,229,143,.8);animation:ledPulse 2.8s steps(2,end) infinite}
+.ledCyan{background:var(--cyan);box-shadow:0 0 7px rgba(89,215,232,.75)}
+@keyframes ledPulse{0%,72%{opacity:1}73%,100%{opacity:.45}}
+.powerBtn{align-self:stretch;min-width:82px}
+/* --- climate LCD strip: always visible --- */
+.lcdStatus{grid-template-columns:repeat(8,minmax(0,1fr));gap:0;margin:7px 0 0;padding:0;
+ background:repeating-linear-gradient(0deg,rgba(89,215,232,.05) 0 1px,transparent 1px 4px),#03131b;
+ border:3px solid #24455a;box-shadow:inset 0 0 0 2px #020a10}
+.lcdCell{border-left:2px solid #17344a;padding:5px 8px 6px}
+.lcdCell:first-child{padding-left:8px}
+.lcdCell span{color:#5f93a8;letter-spacing:1.5px}
+.lcdCell b{color:#b9f4df;font-size:14px;text-shadow:0 0 6px rgba(99,229,143,.45)}
+/* --- station layout --- */
+.stationGrid{display:grid;grid-template-columns:204px minmax(0,1fr) 204px;gap:9px;align-items:start;margin-top:9px}
+.mainDisplay{min-width:0}
+.mainDisplay>.panel,.mainDisplay>.grid,.mainDisplay>.dexTabs,.mainDisplay>.planetGrid{margin-top:0}
+.mainDisplay>.panel{margin-bottom:9px}
+.statusPanel{position:sticky;top:8px;background:
+ repeating-linear-gradient(0deg,rgba(255,255,255,.014) 0 2px,transparent 2px 5px),var(--panel);
+ border:3px solid var(--seam);box-shadow:inset 0 0 0 2px #050a12,4px 4px 0 rgba(0,0,0,.5);padding:8px}
+.panelHead{display:flex;align-items:center;justify-content:space-between;gap:8px;
+ border-bottom:3px double var(--seam);padding:1px 1px 7px;margin-bottom:8px;
+ color:var(--cyan);font-size:12px;letter-spacing:2.5px}
+.sensorRows{margin:0;gap:0}
+.sensorRows div{padding:5px 1px;border-bottom:1px dotted #2b435f}
+.sensorRows span{color:var(--muted2);font-size:12px}
+.sensorRows b{color:#dff3ff;font-size:13px}
+.sensorRows .alertRow b{color:var(--amber)}
+.unlockText{margin:6px 1px;line-height:1.55}
+.radar{position:relative;height:132px;margin:2px 0 9px;overflow:hidden;background:#021019;
+ border:3px solid #1d4356;box-shadow:inset 0 0 0 2px #01070d}
+.radar::before{content:"";position:absolute;inset:12px;border:2px solid rgba(89,215,232,.34);border-radius:50%}
+.radar::after{content:"";position:absolute;inset:34px;border:2px solid rgba(89,215,232,.25);border-radius:50%;
+ box-shadow:0 0 0 22px rgba(89,215,232,.025)}
+.radarSweep{position:absolute;left:50%;top:50%;width:48%;height:3px;background:var(--cyan);
+ transform-origin:0 50%;box-shadow:0 0 9px rgba(89,215,232,.8);animation:radarTurn 7s steps(28,end) infinite}
+@keyframes radarTurn{to{transform:rotate(360deg)}}
+.radarDot{position:absolute;width:7px;height:7px;background:var(--green);box-shadow:0 0 8px rgba(99,229,143,.9)}
+.radarDot.d1{left:66%;top:30%}.radarDot.d2{left:34%;top:64%;background:var(--amber);box-shadow:0 0 8px rgba(242,184,75,.9)}
+.radarDot.d3{left:76%;top:72%}
+.waveform{display:flex;align-items:flex-end;gap:3px;height:38px;margin-top:10px;padding:6px;
+ background:#021019;border:2px solid #1d4356}
+.waveform i{flex:1;background:var(--cyan);min-height:4px;animation:waveStep 1.8s steps(3,end) infinite alternate}
+.waveform i:nth-child(3n){height:58%}.waveform i:nth-child(3n+1){height:34%;animation-delay:.25s}
+.waveform i:nth-child(3n+2){height:82%;animation-delay:.5s}.waveform i:nth-child(5n){background:var(--green)}
+@keyframes waveStep{from{transform:scaleY(.55)}to{transform:scaleY(1)}}
+/* --- panels and physical controls --- */
+.panel,.cardItem,.modalCard,.listRow,.materialRow{background:
+ repeating-linear-gradient(0deg,rgba(255,255,255,.013) 0 2px,transparent 2px 5px),var(--panel);
+ border:3px solid var(--seam);box-shadow:inset 0 0 0 2px #050a12,4px 4px 0 rgba(0,0,0,.52)}
+.panel{padding:11px}
+.panel h2,.panel h3,.modalCard h2{color:#dff7ff;letter-spacing:2px;text-shadow:2px 2px 0 #12384a}
+.panel h2{border-left:8px solid var(--cyan);padding-left:9px}
+.panel h3{border-left:5px solid var(--seam);padding-left:7px}
+.cardItem{border-width:2px}
+.cardItem canvas,.listRow canvas,.creatureCard canvas{border:3px solid var(--metal-dark);background:#02050d}
+button{background:#14243a;color:#dff3ff;border:3px solid;border-color:#5a718c #101c2c #101c2c #5a718c;
+ box-shadow:3px 3px 0 rgba(0,0,0,.62);letter-spacing:1px}
+button:hover:not(:disabled){border-color:#8feaff #17344a #17344a #8feaff;color:#fff}
+button:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 rgba(0,0,0,.62);filter:none}
+button.on{background:#0b3542;border-color:var(--cyan) #0a2533 #0a2533 var(--cyan);color:#eaffff;
+ box-shadow:inset 0 0 0 2px rgba(89,215,232,.24),2px 2px 0 rgba(0,0,0,.62)}
+button.primary{background:#0d3d24;border-color:#7ee8a3 #071f12 #071f12 #7ee8a3;color:#eaffef}
+button:disabled{opacity:.42}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+input,select,textarea{background:#020b14;color:#dff7ff;border:3px solid #24455a;
+ box-shadow:inset 3px 3px 0 rgba(0,0,0,.55)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--cyan);outline-offset:1px}
+.chip,.eventChip{background:#0a1a2b;border:2px solid var(--seam);box-shadow:2px 2px 0 rgba(0,0,0,.55);color:var(--ink)}
+.eventChip,.eventBanner{border-color:var(--amber);background:#241a08;color:#ffe1a3;box-shadow:3px 3px 0 rgba(0,0,0,.55)}
+.eventBanner b{color:var(--amber)}.eventBanner span{color:#d8c39a}
+.bar{height:14px;background:#020b14;border:3px solid var(--metal-dark);box-shadow:inset 2px 2px 0 rgba(0,0,0,.6)}
+.bar i{background:repeating-linear-gradient(90deg,var(--green) 0 8px,#1d7a48 8px 11px)}
+.rows div{border-bottom-color:#2b435f}.rows span{color:var(--muted2)}
+.muted{color:var(--muted2)}.warn{color:var(--amber)}.ok{color:var(--green)}.rare{color:var(--amber)}
+/* --- main displays --- */
+.sceneWrap,.solarWrap,.areaMapWrap,.titleScene{background:#02050d;border:4px solid var(--metal);
+ outline:2px solid #050a12;box-shadow:inset 0 0 0 3px var(--metal-dark),5px 5px 0 rgba(0,0,0,.58)}
+.habitatPlate{background:#071522;border:2px solid var(--metal);color:var(--cyan);letter-spacing:2px}
+.areaTabs,.roomTabs,.dexTabs{background:#050d18;border:2px solid var(--seam);padding:5px}
+.corridor{background:#050d18;border-color:var(--seam)}
+.corridor button{background:#14243a;border-color:#5a718c #101c2c #101c2c #5a718c}
+.corridor button::before{background:#31455e}
+.corridor button.on::before{background:var(--green);box-shadow:0 0 7px rgba(99,229,143,.8)}
+.creatureBtn .tag,.orbitPlanet .tag,.areaNode .tag,.materialSpot .tag{background:rgba(2,8,15,.92);
+ border:2px solid #2b435f;color:#eaffff}
+.orbitPlanet.locked canvas{opacity:.55}
+.orbitPlanet .lockBadge{background:#2a1405;border-color:var(--amber);color:#ffe1a3}
+.orbitPlanet .hereBadge{background:#0d3d24;border-color:var(--green);color:#eaffef}
+.orbitPlanet.current::after{border-color:var(--green)}
+.sunInfo{background:rgba(4,16,24,.78);border:2px solid rgba(89,215,232,.55);color:#eaffff;text-shadow:1px 1px 0 #000}
+.areaNode .areaDot{background:#071522;border-color:var(--cyan);box-shadow:0 0 8px rgba(89,215,232,.65)}
+.areaNode.on .areaDot{background:var(--amber);border-color:#ffe1a3;box-shadow:0 0 12px rgba(242,184,75,.85)}
+.areaNode.on .tag{border-color:var(--amber);color:#ffe1a3}
+.materialSpot{background:rgba(3,12,20,.62);border-color:rgba(89,215,232,.7)}
+.creatureBtn.selected::before,.creatureBtn.tap-feedback::before,.orbitPlanet.tap-feedback::before{border-color:var(--cyan);
+ box-shadow:0 0 0 3px rgba(89,215,232,.28),0 0 13px rgba(89,215,232,.75)}
+.creatureBtn.tap-feedback canvas,.orbitPlanet.tap-feedback canvas{filter:drop-shadow(0 0 8px var(--cyan)) brightness(1.16)}
+/* --- bottom command / log --- */
+.commandDeck{display:grid;grid-template-columns:minmax(430px,1.25fr) minmax(280px,.9fr);gap:8px;margin-top:9px;
+ background:var(--panel2);border:3px solid var(--seam);box-shadow:inset 0 0 0 2px #050a12;padding:7px}
+.commandDeck .nav{margin:0;padding:0;background:transparent;border:0;box-shadow:none;gap:5px}
+.commandDeck .nav button{display:flex;align-items:center;justify-content:center;gap:6px;background:#14243a}
+.commandDeck .nav .lamp{width:8px;height:8px;flex:none;background:#31455e;box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
+.commandDeck .nav button.on .lamp{background:var(--green);box-shadow:0 0 8px rgba(99,229,143,.85)}
+.systemLog{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:9px;align-items:center;min-width:0;
+ background:#020b14;border:2px solid #1d4356;padding:6px 9px}
+.systemLog>span{color:var(--green);font-size:11px;letter-spacing:2.5px}
+.systemLog>b{font-weight:normal;color:var(--cyan);white-space:nowrap}
+.systemLog p{margin:0;min-width:0;color:#a9c4d8;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.cursorBlock{display:inline-block;width:8px;height:14px;margin-left:6px;vertical-align:-2px;background:var(--cyan);
+ animation:cursorBlink 1.1s steps(2,end) infinite}
+@keyframes cursorBlink{0%,55%{opacity:1}56%,100%{opacity:0}}
+.toast{background:#071522;border:3px solid var(--green);color:#eaffef;box-shadow:4px 4px 0 rgba(0,0,0,.62)}
+.modal{background:rgba(1,4,10,.86)}
+.modalCard{border-color:var(--cyan)}
+.title{padding-top:10px}
+.title .actions button{min-height:52px}
+/* --- responsive reconfiguration --- */
+@media(max-width:1120px){
+ .stationGrid{grid-template-columns:176px minmax(0,1fr) 176px}
+ .systemStatus{grid-template-columns:minmax(230px,1fr) minmax(330px,1.45fr) auto}
+ #headerWindow{width:104px}
+}
+@media(max-width:920px){
+ .stationGrid{grid-template-columns:1fr 1fr;grid-template-areas:"main main" "left right"}
+ .mainDisplay{grid-area:main}.sideLeft{grid-area:left}.sideRight{grid-area:right}
+ .statusPanel{position:static}
+ .radar{height:104px}
+ .commandDeck{grid-template-columns:1fr}
+ .systemStatus{grid-template-columns:minmax(220px,1fr) auto}
+ .sysCells{grid-column:1/-1;order:3}
+}
+@media(max-width:640px){
+ #app{padding:4px 4px 12px}
+ .hull{padding:7px 13px 9px;border-width:3px}
+ .systemStatus{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:6px}
+ #headerWindow{display:none}
+ .logoSmall{font-size:20px;letter-spacing:3px}
+ .shipPlate{font-size:9px;letter-spacing:1.4px}
+ .powerBtn{min-width:68px;padding:8px 6px}
+ .sysCells{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .sysCell{padding:4px 5px}.sysCell span{font-size:9px;letter-spacing:1px}.sysCell b{font-size:12px}
+ .lcdStatus{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .lcdCell{padding:4px 6px}.lcdCell b{font-size:11.5px}
+ .stationGrid{gap:7px;margin-top:7px}
+ .statusPanel{padding:7px}
+ .panelHead{font-size:10px;letter-spacing:1.5px}
+ .radar{height:82px}.radar::before{inset:8px}.radar::after{inset:24px}
+ .sensorRows span{font-size:11px}.sensorRows b{font-size:12px}
+ .waveform{display:none}
+ .commandDeck{position:sticky;bottom:4px;z-index:70;padding:6px;gap:6px}
+ .commandDeck .nav{gap:4px}
+ .commandDeck .nav button{font-size:13px;padding:8px 1px;gap:3px}
+ .commandDeck .nav .lamp{width:6px;height:6px}
+ .systemLog{grid-template-columns:auto minmax(0,1fr);gap:6px;padding:5px 7px}
+ .systemLog>b{display:none}.systemLog p{font-size:12px}
+ .panel{padding:9px}
+}
+@media(max-width:430px){
+ .stationGrid{grid-template-columns:1fr 1fr}
+ .sensorRows div{gap:7px}
+ .sysCells{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lcdCell b{word-break:break-all}
+}
+@media(prefers-reduced-motion:reduce){
+ .ledGreen,.radarSweep,.waveform i,.cursorBlock,.orbitPlanet.current::after{animation:none}
+}
+
+/* v14 visual fixes */
+.radar{width:min(150px,100%);height:auto;aspect-ratio:1;margin-left:auto;margin-right:auto}
+.toast{bottom:96px}
+@media(max-width:640px){
+ .hull{padding-bottom:124px}
+ .radar{width:min(96px,100%)}
+ .orbitPlanet .tag{font-size:10px;padding:0 3px}
+ .orbitPlanet .tagLeft{transform:translateX(-8%)}
+ .orbitPlanet .tagRight{transform:translateX(-92%)}
+ .orbitPlanet .lockBadge{top:-19px;right:-3px;font-size:10px}
+ .systemLog p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .toast{bottom:122px}
+}
+.orbitPlanet .lockBadge{left:-13px;right:auto;top:-9px}
+@media(max-width:640px){.orbitPlanet .lockBadge{left:-10px;right:auto;top:-10px}}

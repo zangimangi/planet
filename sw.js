@@ -1,11 +1,11 @@
-const CACHE = 'planet-v13';
+const CACHE = 'planet-v14';
 const ASSETS = [
   './',
-  './index.html?v=13',
-  './style.css?v=13',
-  './app.js?v=13',
-  './icon.svg?v=13',
-  './manifest.webmanifest?v=13'
+  './index.html?v=14',
+  './style.css?v=14',
+  './app.js?v=14',
+  './icon.svg?v=14',
+  './manifest.webmanifest?v=14'
 ];
 
 self.addEventListener('install', (event) => {
