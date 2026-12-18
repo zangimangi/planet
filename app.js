@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v27 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v28 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,7 +19,14 @@ const ROOMS=[
  {id:'crystal',name:'結晶の部屋',level:5,sky:'#10233f',far:'#274b73',ground:'#3d6e9e',accent:'#8ef6ff'},
  {id:'mushroom',name:'菌類の部屋',level:6,sky:'#1d2b12',far:'#35551d',ground:'#4a6e2e',accent:'#d8ff7a'},
  {id:'starlight',name:'星空の部屋',level:7,sky:'#0a1430',far:'#1d3a6e',ground:'#274b73',accent:'#ffe8b8'},
- {id:'prism',name:'プリズムの部屋',level:8,sky:'#12233f',far:'#3d6e9e',ground:'#5b3a9e',accent:'#ff9de2'}
+ {id:'prism',name:'プリズムの部屋',level:8,sky:'#12233f',far:'#3d6e9e',ground:'#5b3a9e',accent:'#ff9de2'},
+ {id:'abyss',name:'深海の部屋',level:9,sky:'#020a1a',far:'#06283d',ground:'#0a3d5c',accent:'#3fd8ff'},
+ {id:'cloudsea',name:'雲海の部屋',level:10,sky:'#0d2e4a',far:'#1d5c8f',ground:'#7fb2d9',accent:'#ffffff'},
+ {id:'garden',name:'花園の部屋',level:11,sky:'#1d2b12',far:'#2e5c46',ground:'#4a7d2e',accent:'#ff9de2'},
+ {id:'cave',name:'洞窟の部屋',level:12,sky:'#0a1226',far:'#1d2b3d',ground:'#333d52',accent:'#8ef6ff'},
+ {id:'moonlight',name:'月明かりの部屋',level:13,sky:'#101a33',far:'#274b73',ground:'#2e5c46',accent:'#ffe8b8'},
+ {id:'magnetic',name:'磁気の部屋',level:14,sky:'#1a0d2e',far:'#571d6e',ground:'#3b1d6e',accent:'#ff9de2'},
+ {id:'rainbow',name:'虹の部屋',level:15,sky:'#12233f',far:'#3d6e9e',ground:'#5b3a9e',accent:'#ffe28a'}
 ];
 const roomById=id=>ROOMS.find(r=>r.id===id)||ROOMS[0];
 /* id,name,reqLevel,room,sky,far,ground,accent,habitat,areas,desc */
@@ -47,10 +54,24 @@ const TYPE_ROWS=[
  ['crystalcave','結晶洞窟惑星',7,'crystal','#0a1226','#1d3a6e','#3d6e9e','#c792ff','rock',['洞窟入口','水晶の大広間','地下湖','光る回廊'],'地表は静かで、地下に結晶の世界が広がる。'],
  ['magnetic','磁気嵐惑星',7,'crystal','#1a0d2e','#571d6e','#8f3db8','#ff9de2','float',['磁石の原','砂鉄の丘','嵐の目','浮遊する岩'],'磁気が砂鉄を踊らせ、空が紫に光る。'],
  ['ember','残り火惑星',7,'volcano','#1a0d08','#3d1d0d','#571d14','#ffb347','rock',['灰の平原','残り火の谷','黒曜石の森','煙の泉'],'燃え尽きた大地に、小さな火が残る。'],
- ['prism','プリズム惑星',8,'crystal','#12233f','#3d6e9e','#8ef6ff','#ff9de2','float',['虹の平原','光の塔','色の湖','万華鏡の谷'],'光が七色に分かれ、風景が刻々と変わる。']
+ ['prism','プリズム惑星',8,'crystal','#12233f','#3d6e9e','#8ef6ff','#ff9de2','float',['虹の平原','光の塔','色の湖','万華鏡の谷'],'光が七色に分かれ、風景が刻々と変わる。'],
+ ['abyssgarden','深淵庭園惑星',9,'abyss','#020a1a','#06283d','#0a3d5c','#7dffc8','water',['深淵の庭','発光珊瑚の森','海底の泉','静かな海溝'],'深い海の底に、光る庭園のような生態系が広がる。'],
+ ['cloudsea','雲海惑星',9,'cloudsea','#0d2e4a','#1d5c8f','#a8d8f0','#ffffff','float',['雲海の波','白い浮島','霧の滝','風の回廊'],'雲が海のように広がり、浮島がゆっくり漂う。'],
+ ['flower','花園惑星',10,'garden','#1d2b12','#2e5c46','#4a7d2e','#ff9de2','forest',['花の丘','蜜の泉','蝶の回廊','色づく林'],'一面の花畑と甘い香り。花に集まる生物が多い。'],
+ ['caveworld','洞窟惑星',10,'cave','#0a1226','#1d2b3d','#333d52','#8ef6ff','rock',['洞窟の入口','地下の大河','光る石筍','深い裂け目'],'地表は静かで、地下に広大な洞窟網が広がる。'],
+ ['moonlight','月明かり惑星',11,'moonlight','#101a33','#274b73','#2e5c46','#ffe8b8','forest',['月の丘','銀色の湖','夜光の森','石の祭壇'],'大きな月が夜を明るく照らし、夜の生物が活発になる。'],
+ ['magneticsea','磁気海惑星',11,'magnetic','#0a1a2e','#1d3a6e','#274b73','#ff9de2','water',['磁気の入り江','砂鉄の浜','紫の潮','浮く岩礁'],'磁気を帯びた海が紫に光り、砂鉄が模様を描く。'],
+ ['rainbow','虹惑星',12,'rainbow','#12233f','#3d6e9e','#7fb2d9','#ffe28a','float',['虹の橋','色の雲海','光の滝','七色の平原'],'空に常時虹がかかり、風景が七色に染まる。'],
+ ['crystalforest','結晶森惑星',12,'crystal','#10233f','#1d4a3d','#2e6e5c','#8ef6ff','forest',['結晶の木立','光る葉の森','水晶の泉','鏡の小道'],'木々が結晶化し、森全体がきらめく。'],
+ ['tide','潮汐惑星',13,'aquarium','#06283d','#0b4a6e','#1d6e8f','#7dffc8','water',['潮の満ちる浜','干潟','潮溜まり','貝殻の島'],'大きな潮の満ち引きで、浜の姿が刻々と変わる。'],
+ ['ashforest','灰森惑星',13,'volcano','#1a1208','#3d2b1d','#571d14','#ffb347','rock',['灰の森','残り火の木立','黒曜石の丘','煙の谷'],'灰に覆われた森に、新芽と残り火が同居する。'],
+ ['starfall','星降る惑星',14,'starlight','#0a1430','#1d3a6e','#274b73','#ffe8b8','float',['星屑の平原','流星の丘','光粒の谷','夜空の湖'],'星屑が常に降り注ぎ、地表が淡く光る。'],
+ ['prismsea','プリズム海惑星',14,'prism','#0a1a33','#274b73','#3d6e9e','#ff9de2','water',['虹色の海','光の浅瀬','万華鏡の入り江','色づく波'],'海面がプリズムのように光を分け、波が七色に光る。'],
+ ['genesis','始原惑星',15,'rainbow','#06281c','#14532d','#2e7d46','#ffe28a','forest',['始まりの森','命の泉','巨木の広場','星明かりの丘'],'生命の源のような豊かな森。あらゆる生物が集まる。'],
+ ['eternity','永遠惑星',15,'rainbow','#0a0d2e','#241243','#3b1d6e','#c792ff','float',['永遠の雲海','時の回廊','星の庭','静寂の浮島'],'時がゆっくり流れるような静かな空。星が近くに見える。']
 ];
 const BASE_PLANET_TYPES=TYPE_ROWS.map(r=>({id:r[0],baseId:r[0],variant:0,name:r[1],reqLevel:r[2],room:r[3],pal:{sky:r[4],far:r[5],ground:r[6],accent:r[7]},habitat:r[8],areas:r[9],desc:r[10]}));
-/* 惑星タイプは基本24種×亜種3種=96種。亜種は名前・気候・エリア・風景・生物傾向が変わる */
+/* 惑星タイプは基本38種×亜種3種=152種。亜種は名前・気候・エリア・風景・生物傾向が変わる。解放はLv15まで続く */
 const HABITAT_VARIANTS={
  forest:[
   {prefix:'霧深い',climate:'霧が多い',desc:'霧が木々の間を流れ、音が柔らかく響く。',shift:.8,accentMix:'#7dffc8',pattern:'clouds',tendency:'霧に棲む生物が多い',humidity:18},
@@ -90,7 +111,7 @@ function planetVariantTypes(base){
  return (HABITAT_VARIANTS[base.habitat]||[]).map((v,i)=>({
   id:base.id+'-v'+(i+1),baseId:base.id,variant:i+1,
   name:v.prefix+base.name,
-  reqLevel:Math.min(8,base.reqLevel+(i===2&&base.reqLevel<8?1:0)),
+  reqLevel:Math.min(15,base.reqLevel+(i===2&&base.reqLevel<15?1:0)),
   room:base.room,habitat:base.habitat,
   pal:{sky:shade(base.pal.sky,v.shift),far:shade(base.pal.far,v.shift),
    ground:shade(base.pal.ground,v.shift),accent:mixColor(base.pal.accent,v.accentMix,.38)},
@@ -101,7 +122,7 @@ function planetVariantTypes(base){
 }
 const PLANET_TYPES=BASE_PLANET_TYPES.flatMap(b=>[b,...planetVariantTypes(b)]);
 
-/* 惑星の種類は96種を土台に、シードから無限に生成する。
+/* 惑星の種類は152種を土台に、シードから無限に生成する。
    生成した種類は、その惑星オブジェクトにだけ compact に持たせる。
    未訪問の全種類を保存することはない。旧セーブの惑星は従来表示のまま。 */
 const KIND_MODIFIERS={
@@ -152,7 +173,7 @@ function planetKindFor(seed,type){
  return {
   code,label:modifier+type.name+'・'+form+' '+code,
   modifier,form,baseTypeId:type.id,
-  reqLevel:Math.min(8,type.reqLevel+(g.chance(.28)?1:0)),
+  reqLevel:Math.min(15,type.reqLevel+(g.chance(.28)?1:0)),
   climate:g.pick(KIND_CLIMATES[type.habitat]||KIND_CLIMATES.forest),
   tendency:(type.tendency||'多様な生物が棲む')+'。特に'+focusNames+'型の生物が多く、'+
    g.pick(['朝に活発になる','夜に姿を見せる','餌の香りに敏感','静かな場所を好む','群れで移動する','単独で暮らす','光に集まる','水辺や影に隠れる'])+'傾向がある',
@@ -449,6 +470,101 @@ const BODY_PLANS={
   adaptations:['幅広い甲羅と大きなはさみで身を守り、横歩きで素早く逃げる','眼柄を伸ばして水面の上を見回す','はさみで貝を割り、泡を吹いて呼吸する'],
   traits:['はさみを上げて威嚇する','泡を吹くのが得意','横歩き競争に自信がある','脱皮した甲羅を飾る']}
 };
+
+/* 体型は基本22種×4=88種。各基本体型に有機的な亜型を3種ずつ加える。
+   亜型は名前・色・模様・目・声・生態・出現しやすい環境と、
+   描画時の特徴パーツ（発光・膜・眼柄・触手・冠など）が変わる。
+   機械型・幽霊型のような生物らしくない形は入れない。 */
+/* [id, 名前, 出やすい環境, 特徴パーツ, 生態の一文] */
+const BODY_SUBTYPES={
+ fish:[['deepfish','深海魚型','water','glow','暗い深みで体の発光器官を光らせ、獲物と仲間を引き寄せる'],
+  ['flyingfish','飛魚型','water','fin','大きな胸ビレを広げて水面すれすれを滑空し、敵から逃げる'],
+  ['riverfish','川魚型','water','stripe','流れの速い川で岩陰に身を寄せ、流れてくる餌を待つ']],
+ insect:[['beetle','甲虫型','forest','shell','硬い鞘翅で体を守り、角で木の実や倒木を押しのける'],
+  ['dragonfly','蜻蛉型','water','membrane','透き通る翅を高速で震わせ、水辺を自在に飛び回る'],
+  ['cicada','蝉型','forest','crest','腹を震わせて大きな声で鳴き、木の幹に張り付いて樹液を吸う']],
+ bird:[['owl','フクロウ型','forest','eyestalk','大きな目と静かな羽音で、夜の森を音もなく飛ぶ'],
+  ['penguin','ペンギン型','snow','stripe','翼をヒレのように使い、冷たい水を泳いで魚を追う'],
+  ['hummingbird','ハチドリ型','forest','fin','翅を高速で震わせて花の前で静止し、蜜を吸う']],
+ beast:[['unicornbeast','一角獣型','forest','horn','額の一本角で木の実を落とし、群れの先頭を歩く'],
+  ['longear','長耳型','desert','eyestalk','大きな耳で遠くの音を聞き分け、跳ねて素早く逃げる'],
+  ['roundbeast','丸獣型','snow','spots','丸い体と厚い毛皮で寒さをしのぎ、転がるように移動する']],
+ reptile:[['lizard','トカゲ型','desert','stripe','細い体と長い尾で岩場を素早く駆け、壁も登る'],
+  ['crocodile','ワニ型','water','spikes','水辺で目と鼻だけを出して待ち、大きな顎で獲物を捕らえる'],
+  ['chameleon','カメレオン型','forest','eyestalk','左右別々に動く目と長い舌で、枝の上から虫を捕る']],
+ jelly:[['moonjelly','月クラゲ型','water','glow','月のように丸い傘を光らせ、潮の流れに身を任せる'],
+  ['sailjelly','帆クラゲ型','float','membrane','帆のような膜を風に受け、空や水面を漂って移動する'],
+  ['starjelly','星クラゲ型','float','star','傘の星模様が光り、暗い場所で仲間への合図になる']],
+ crustacean:[['shrimp','エビ型','water','tentacle','長い触角と曲がった体で、後ろ向きに素早く跳ねて逃げる'],
+  ['hermit','ヤドカリ型','water','shell','空の殻を背負って暮らし、成長すると大きな殻へ引っ越す'],
+  ['barnacle','フジツボ型','rock','spikes','岩に張り付いて殻の蓋を開け、羽毛のような脚で餌を集める']],
+ plant:[['flowercrown','花冠型','forest','crest','頭の花冠から甘い香りを放ち、虫や小鳥を呼び寄せる'],
+  ['vine','蔦巻型','forest','tentacle','長い蔦を木や岩に巻き付け、光と水の場所へ伸びていく'],
+  ['pitcher','捕虫型','forest','glow','壺のような葉に甘い蜜をため、小さな虫を捕らえる']],
+ amphibian:[['frog','カエル型','water','spots','発達した後脚で跳ね、長い舌で虫を捕らえる'],
+  ['salamander','サンショウウオ型','water','stripe','冷たい渓流の岩陰に棲み、湿った皮膚で呼吸する'],
+  ['newt','イモリ型','water','crest','鮮やかな腹の色で敵を驚かせ、池と陸地を行き来する']],
+ mollusk:[['slug','ナメクジ型','forest','eyestalk','殻のない柔らかい体で、湿った落ち葉の下を滑って進む'],
+  ['snail','カタツムリ型','forest','shell','渦巻きの殻を背負い、眼柄を伸ばして周囲を見回す'],
+  ['squid','イカ型','water','fin','筒状の体から水を噴き出して泳ぎ、10本の腕で獲物を捕らえる']],
+ crystal:[['quartz','水晶型','rock','spikes','透明な水晶の体で光を集め、洞窟の暗闇を照らす'],
+  ['gem','宝石型','rock','star','宝石のような多面体が七色に輝き、光の角度で色が変わる'],
+  ['icecrystal','氷晶型','snow','glow','氷の結晶でできた体が冷気を放ち、雪原で淡く光る']],
+ serpent:[['seaserpent','ウミヘビ型','water','fin','尾を平たくして泳ぎ、珊瑚や岩礁の間をくねって進む'],
+  ['tsuchinoko','ツチノコ型','forest','spots','太く短い体で跳ねるように進み、木の実を丸呑みする'],
+  ['hornserpent','角蛇型','desert','horn','頭の角で砂を掘り、昼の熱を避けて地中に潜む']],
+ turtle:[['seaturtle','海亀型','water','fin','大きな前ヒレで海を泳ぎ、砂浜に上がって休む'],
+  ['landturtle','陸亀型','desert','shell','高い甲羅と太い脚で乾いた大地をゆっくり歩く'],
+  ['rockturtle','岩亀型','rock','spikes','岩のような甲羅で身を隠し、苔や小石を背負って暮らす']],
+ bat:[['nightwing','夜翼型','forest','membrane','大きな膜の翼で夜空を滑空し、反響で獲物を見つける'],
+  ['cavebat','洞窟コウモリ型','rock','eyestalk','洞窟の天井に群れてぶら下がり、夕方に一斉に飛び立つ'],
+  ['fruitbat','果実コウモリ型','forest','spots','大きな目と鋭い嗅覚で熟れた果物を見つけ、蜜も舐める']],
+ octopus:[['earedopus','耳タコ型','water','fin','耳のようなヒレを羽ばたかせ、深い海を漂って泳ぐ'],
+  ['stripedopus','縞タコ型','water','stripe','体の縞模様を変えて岩や砂に溶け込み、獲物を待つ'],
+  ['glowopus','発光タコ型','water','glow','腕の吸盤が光り、暗い海で仲間と合図を交わす']],
+ seahorse:[['crownseahorse','冠海馬型','water','crest','頭の冠のような突起が個性で、海草につかまって休む'],
+  ['leafseahorse','葉海馬型','water','leaf','葉のような付属肢で海草に溶け込み、敵の目を逃れる'],
+  ['stripeseahorse','縞海馬型','water','stripe','体の縞模様で珊瑚の影に溶け込み、小さな生物を吸い込む']],
+ spider:[['webspider','網張り型','forest','ring','大きな円網を張り、糸の振動で獲物の位置を知る'],
+  ['jumpingspider','跳蛛型','forest','eyestalk','大きな目で距離を測り、跳んで獲物に飛びかかる'],
+  ['crabspider','蟹蛛型','forest','spots','カニのように横歩きし、花の上で待ち伏せする']],
+ butterfly:[['moth','蛾型','forest','spots','羽毛のような触角と地味な翅で、夜に花の蜜を吸う'],
+  ['swallowtail','揚羽型','forest','stripe','尾状の突起のある大きな翅で、花畑を優雅に飛ぶ'],
+  ['whitebutterfly','紋白型','forest','spots','白い翅に黒い紋があり、昼の草原をひらひらと舞う']],
+ fungus:[['capfungus','傘茸型','forest','crest','大きな傘を開いて胞子を放ち、湿った倒木のそばで暮らす'],
+  ['sporefungus','胞子茸型','forest','spots','体から胞子を雲のように放ち、風に乗せて仲間を増やす'],
+  ['glowfungus','発光茸型','rock','glow','傘の裏が淡く光り、暗い洞窟や森を照らす']],
+ tentacle:[['eyestalk','眼柄型','water','eyestalk','長い眼柄を伸ばして周囲を見回し、触手で餌をつかむ'],
+  ['sucker','吸盤型','rock','tentacle','吸盤のある触手で岩や木に張り付き、器用に移動する'],
+  ['glowtentacle','発光触手型','water','glow','触手の先が光り、暗い場所で獲物をおびき寄せる']],
+ manta:[['ray','エイ型','water','membrane','平たい体と大きな胸ビレを波打たせ、海底近くを泳ぐ'],
+  ['sailwing','帆翼型','float','crest','背中の帆のような膜で風を受け、雲の上を滑空する'],
+  ['starmembrane','星膜型','float','star','膜の星模様が光り、夜空に溶け込むように漂う']],
+ crab:[['bigclaw','大鋏型','water','spikes','片方だけ大きなはさみを振って、仲間へ合図を送る'],
+  ['smallcrab','小蟹型','water','spots','小さな体で岩陰や潮溜まりを素早く横歩きする'],
+  ['rockcrab','岩蟹型','rock','shell','岩のような甲羅で身を隠し、海岸の岩場で暮らす']]
+};
+const BASE_BODY_PLAN_IDS=Object.keys(BODY_PLANS);
+Object.entries(BODY_SUBTYPES).forEach(([baseId,subs])=>{
+ const base=BODY_PLANS[baseId];
+ base.basePlan=baseId;base.variant=0;base.trait=null;base.habitatAffinity=null;
+ subs.forEach((sub,i)=>{
+  const id=sub[0];
+  BODY_PLANS[id]=Object.assign({},base,{
+   name:sub[1],basePlan:baseId,variant:i+1,trait:sub[3],habitatAffinity:sub[2],
+   colors:base.colors.map(c=>shiftHue(c,(i+1)*42,1,0)),
+   patterns:base.patterns.slice(i+1).concat(base.patterns.slice(0,i+1)),
+   eyes:base.eyes.slice(i+1).concat(base.eyes.slice(0,i+1)),
+   sizes:base.sizes.slice(i+1).concat(base.sizes.slice(0,i+1)),
+   personalities:base.personalities.slice(i+1).concat(base.personalities.slice(0,i+1)),
+   voice:Object.assign({},base.voice,{base:base.voice.base.map(v=>Math.round(v*(1+(i-1)*.14)))}),
+   adaptations:[sub[4]].concat(base.adaptations),
+   traits:[sub[4]+'姿が特徴的'].concat(base.traits)
+  });
+ });
+});
+function bodyBase(id){const d=BODY_PLANS[id];return d&&d.basePlan?d.basePlan:(id||'beast')}
+
 /* 色・模様・目・大きさの幅を広げ、同じ体型でも姿が大きく変わるようにする */
 Object.values(BODY_PLANS).forEach(def=>{
  def.colors=[...new Set(def.colors.concat(['#ff6b6b','#4ecdc4','#ffe66d','#a78bfa']))];
@@ -512,7 +628,23 @@ function bodyPlanWeights(env){
  if(/月|夜|星|影|霧/.test(area)){add('bat',10);add('manta',12);add('spider',6)}
  if(/砂|岩|石|谷/.test(area)){add('serpent',10);add('spider',6)}
  if(Array.isArray(env.focus))env.focus.forEach((id,i)=>add(LEGACY_BODY_PLANS[id]||id,34-i*7));
- return w;
+ /* 基本22種の重みを亜型へ配分する。環境に合う亜型は出やすく、
+    合わない亜型も最低限の重みで出現しうる */
+ const expanded={};
+ BASE_BODY_PLAN_IDS.forEach(baseId=>{
+  const bw=Math.max(.4,w[baseId]||.4);
+  expanded[baseId]=bw*.34;
+  (BODY_SUBTYPES[baseId]||[]).forEach(sub=>{
+   const affinity=sub[2]===habitat?1.7:.55;
+   expanded[sub[0]]=Math.max(.4,bw*.22*affinity);
+  });
+ });
+ return expanded;
+}
+function addPlanWeight(weights,id,n){
+ const base=bodyBase(LEGACY_BODY_PLANS[id]||id);
+ weights[base]=(weights[base]||0)+n*.34;
+ (BODY_SUBTYPES[base]||[]).forEach(sub=>{weights[sub[0]]=(weights[sub[0]]||0)+n*.22});
 }
 function pickBodyPlan(weights,g,slot){
  /* 先頭スロットは環境の主役が出やすく、それ以外は加重抽選で混ざる */
@@ -530,6 +662,7 @@ function pickBodyPlan(weights,g,slot){
  return BODY_PLAN_IDS[BODY_PLAN_IDS.length-1];
 }
 function planParts(plan,pg){
+ plan=bodyBase(plan);
  const options={
   fish:{head:['stream','round','flat'],ears:['gills','fin','crest'],limbs:['fin'],tail:['fin','fin','long','curl']},
   insect:{head:['round','pointy'],ears:['antenna','antenna','horn','none'],limbs:['sixlegs','wings','shellwings'],tail:['none','sting','leaf']},
@@ -741,7 +874,21 @@ const MATERIAL_TYPE_SPECIAL={
  twinmoon:[['月明かりの花','光る','#ffe8b8'],['夜の蜜','甘い','#c792ff']],
  storm:[['雷の実','光る','#ffe28a'],['雨の雫','みずみずしい','#8ef6ff']],
  wetland:[['泥の団子','みずみずしい','#a8e063'],['葦の穂','香ばしい','#ffe28a']],
- moss:[['苔の団子','みずみずしい','#7dff8a'],['泉の蜜','甘い','#b8ff8a']]
+ moss:[['苔の団子','みずみずしい','#7dff8a'],['泉の蜜','甘い','#b8ff8a']],
+ abyssgarden:[['発光珊瑚','光る','#7dffc8'],['深海の蜜','甘い','#3fd8ff']],
+ cloudsea:[['雲の綿菓子','甘い','#ffffff'],['虹色の雫','みずみずしい','#8ef6ff']],
+ flower:[['花の蜜','甘い','#ff9de2'],['花粉団子','香ばしい','#ffe28a']],
+ caveworld:[['光る石筍片','光る','#8ef6ff'],['地下の泉水','みずみずしい','#3fd8ff']],
+ moonlight:[['月明かりの花','光る','#ffe8b8'],['夜の蜜','甘い','#c792ff']],
+ magneticsea:[['磁石砂','光る','#ff9de2'],['鉄の実','塩気','#c9d6e8']],
+ rainbow:[['虹の欠片','光る','#ffe28a'],['色づく雫','甘い','#ff9de2']],
+ crystalforest:[['結晶の葉','光る','#8ef6ff'],['甘い樹液','甘い','#ffb347']],
+ tide:[['貝の身','塩気','#f4f1de'],['潮の塩','塩気','#ffffff']],
+ ashforest:[['残り火の実','香ばしい','#ffb347'],['灰の塩','塩気','#c9d6e8']],
+ starfall:[['星屑','光る','#ffe8b8'],['光粒の実','甘い','#ffe28a']],
+ prismsea:[['虹色の貝','光る','#ff9de2'],['色づく藻','みずみずしい','#7dffc8']],
+ genesis:[['命の木の実','甘い','#ffe28a'],['泉の蜜','甘い','#b8ff8a']],
+ eternity:[['星の雫','光る','#c792ff'],['雲蜜','甘い','#ffe28a']]
 };
 function materialsForArea(planet,areaIndex){
  const type=typeById(planet.typeId);
@@ -765,23 +912,23 @@ function materialsForArea(planet,areaIndex){
 }
 /* ---------- 惑星イベント ---------- */
 const PLANET_EVENTS=[
- {id:'meteor',name:'流星群',types:['crystal','rock','twinmoon','magnetic','prism','aurora'],night:true,
+ {id:'meteor',name:'流星群',types:['crystal','rock','twinmoon','magnetic','prism','aurora','starfall','eternity','rainbow'],night:true,
   plans:['crystal','tentacle','jelly','bird'],trait:'光る',desc:'流れ星の欠片が光る素材を増やす'},
- {id:'tide',name:'大潮',types:['ocean','coral','wetland','deepsea'],plans:['fish','crab','octopus','turtle'],
+ {id:'tide',name:'大潮',types:['ocean','coral','wetland','deepsea','abyssgarden','magneticsea','tide','prismsea'],plans:['fish','crab','octopus','turtle'],
   trait:'塩気',desc:'潮が満ち、水辺の生物と素材が集まる'},
- {id:'spore',name:'胞子の舞う日',types:['fungal','moss','jungle','wetland'],plans:['plant','fungus','butterfly','insect'],
+ {id:'spore',name:'胞子の舞う日',types:['fungal','moss','jungle','wetland','flower','genesis','crystalforest'],plans:['plant','fungus','butterfly','insect'],
   trait:'香ばしい',desc:'胞子が舞い、森の生物が活発になる'},
- {id:'aurora',name:'オーロラ',types:['ice','aurora','twinmoon'],night:true,plans:['beast','bird','crystal'],
+ {id:'aurora',name:'オーロラ',types:['ice','aurora','twinmoon','moonlight','starfall'],night:true,plans:['beast','bird','crystal'],
   trait:'光る',desc:'光の帯の下で生物が集まる'},
- {id:'bloom',name:'花の開く日',types:['jungle','moss','twinmoon','skyisland'],plans:['butterfly','insect','plant','bird'],
+ {id:'bloom',name:'花の開く日',types:['jungle','moss','twinmoon','skyisland','flower','genesis','moonlight'],plans:['butterfly','insect','plant','bird'],
   trait:'甘い',desc:'花が開き、甘い香りに生物が寄る'},
  {id:'rain',name:'虹色の雨',types:['wetland','prism','skyisland','ocean'],plans:['amphibian','plant','fish'],
   trait:'みずみずしい',desc:'雨上がりの水辺に生物が出てくる'},
- {id:'wind',name:'追い風',types:['gas','storm','skyisland','gravity'],plans:['bird','jelly','insect'],
+ {id:'wind',name:'追い風',types:['gas','storm','skyisland','gravity','cloudsea','rainbow','eternity'],plans:['bird','jelly','insect'],
   trait:'甘い',desc:'風に乗って空の生物が集まる'},
- {id:'ember',name:'残り火の舞い',types:['volcano','ember'],plans:['reptile','crystal','insect'],
+ {id:'ember',name:'残り火の舞い',types:['volcano','ember','ashforest'],plans:['reptile','crystal','insect'],
   trait:'香ばしい',desc:'火の粉に誘われて生物が顔を出す'},
- {id:'magnetic',name:'磁気のうねり',types:['magnetic','prism','crystal','crystalcave'],plans:['crystal','tentacle','jelly','bird'],
+ {id:'magnetic',name:'磁気のうねり',types:['magnetic','prism','crystal','crystalcave','magneticsea','prismsea','crystalforest','caveworld'],plans:['crystal','tentacle','jelly','bird'],
   trait:'光る',desc:'磁気が光る素材と生物を引き寄せる'},
  {id:'snow',name:'雪明かり',types:['ice','aurora'],plans:['beast','bird','fish'],
   trait:'みずみずしい',desc:'雪の反射で足跡と生物が見つけやすい'}
@@ -895,7 +1042,7 @@ function attemptTrap(state,planet,sp,baitId,trapId){
 }
 const COLORS=['#7dff8a','#3fd8ff','#ffb347','#ff8ab0','#c792ff','#ffe28a','#2fe8c8','#ff7a3d','#a8e063','#8ef6ff','#f4f1de','#e07a5f'];
 
-/* 生物の姿は22体型を土台に、シード由来のゲノムで無限に変える。
+/* 生物の姿は88体型を土台に、シード由来のゲノムで無限に変える。
    ゲノムは捕まえた生物と、その種の図鑑記録にだけ保存する。 */
 function hexToHsl(hex){
  const n=parseInt(hex.slice(1),16),r=((n>>16)&255)/255,g=((n>>8)&255)/255,b=(n&255)/255;
@@ -942,7 +1089,7 @@ function genSpecies(planet,areaIndex,daypart,slot,event,playerLevel){
  const areaName=(planet.areas&&planet.areas[areaIndex]&&planet.areas[areaIndex].name)||'';
  const kind=planetKind(planet);
  const weights=bodyPlanWeights({typeId:planet.typeId,habitat:type.habitat,room:type.room,areaName,focus:kind.focus});
- if(event&&(slot===2||slot>=7))event.plans.forEach(id=>{weights[id]=(weights[id]||0)+55});
+ if(event&&(slot===2||slot>=7))event.plans.forEach(id=>addPlanWeight(weights,id,55));
  const plan=pickBodyPlan(weights,g,slot);
  const def=bodyPlanById(plan);
  /* 旧生成と同じ順序で乱数を消費し、種名などの安定性を保つ */
@@ -1154,13 +1301,13 @@ function recordVisitedSystem(state,systemName){
   state.visitedSystems.push(systemName);
 }
 function defaultState(){
- return {v:27,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
+ return {v:28,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=27;delete out.shipFilter;delete out.shipPlanet;
+ const out=Object.assign(d,s);out.v=28;delete out.shipFilter;delete out.shipPlanet;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -1313,7 +1460,7 @@ function migrateV9(collection){
  syncBadges(state);
  return state;
 }
-function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:27,state},null,2)}
+function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:28,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -1548,7 +1695,7 @@ function paintMaterialIcons(root){
 }
 function drawCreature(ctx,sp,frame,w,h,opts){
  opts=opts||{};ensureBodyPlan(sp);
- const parts=sp.parts||{},plan=sp.bodyPlan||'beast',color=sp.color||'#7dff8a',accent=sp.accent||'#ffe28a';
+ const parts=sp.parts||{},planId=sp.bodyPlan||'beast',plan=bodyBase(planId),subDef=bodyPlanById(planId),color=sp.color||'#7dff8a',accent=sp.accent||'#ffe28a';
  const fr=frame||0,motion=sp.motion||bodyPlanById(plan).motions[0];
  const genome=sp.genome||{};
  const effScale=clamp(opts.scale||sp.scale||1,.62,1.18);
@@ -2112,6 +2259,53 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  else{
   blob(0,0,.32,.26,color);pattern(0,0,.22,.18);eye(-.1,-.04,1);eye(.1,-.04,1);
  }
+
+ /* 亜型の特徴パーツ（発光・膜・眼柄・触手・冠など）。描画範囲内に収める */
+ const subTrait=subDef.trait;
+ if(subTrait==='glow'){
+  for(let i=0;i<6;i++){const a=i/6*Math.PI*2+fr/30;
+   blob(Math.cos(a)*.34,Math.sin(a)*.26-.04,.035,.035,accent)}
+  blob(0,-.42,.045,.045,'#fff3c4');
+ }else if(subTrait==='fin'){
+  P([[-.3,-.05],[-.54,-.26],[-.46,.12]],accent);
+  P([[.3,-.05],[.54,-.26],[.46,.12]],accent);
+ }else if(subTrait==='membrane'){
+  ctx.globalAlpha=.75;
+  P([[-.14,-.16],[-.54,-.4],[-.4,.02]],'#cfefff');
+  P([[.14,-.16],[.54,-.4],[.4,.02]],'#e8fbff');
+  ctx.globalAlpha=1;
+ }else if(subTrait==='eyestalk'){
+  const sw2=Math.sin(fr/14)*.02;
+  L([[-.1,-.34],[-.18+sw2,-.5]],color,.03);
+  L([[.1,-.34],[.18-sw2,-.5]],color,.03);
+  blob(-.19+sw2,-.52,.045,.045,ink);blob(.19-sw2,-.52,.045,.045,ink);
+  B(-.205+sw2,-.54,.02,.02,'#fff');B(.175-sw2,-.54,.02,.02,'#fff');
+ }else if(subTrait==='tentacle'){
+  for(let i=0;i<4;i++){const x=-.24+i*.16,sw2=Math.sin(fr/11+i*1.5)*.04;
+   L([[x,.22],[x+sw2,.36],[x-sw2,.46]],accent,.04);
+   blob(x-sw2,.47,.032,.032,accent)}
+ }else if(subTrait==='crest'){
+  for(let i=0;i<5;i++)B(-.16+i*.08,-.52-Math.sin(i/4*Math.PI)*.06,.04,.14,accent);
+ }else if(subTrait==='horn'){
+  P([[-.04,-.4],[0,-.58],[.05,-.4]],accent);
+ }else if(subTrait==='spikes'){
+  for(let i=0;i<5;i++)P([[-.3+i*.15,-.3],[-.24+i*.15,-.46],[-.17+i*.15,-.3]],accent);
+ }else if(subTrait==='shell'){
+  blob(-.3,-.18,.16,.16,accent);blob(-.3,-.18,.1,.1,shade(accent,.75));blob(-.3,-.18,.05,.05,cream);
+ }else if(subTrait==='leaf'){
+  blob(-.3,-.3,.13,.07,'#2e7d46');blob(.3,-.3,.13,.07,'#35965a');
+  blob(-.38,.05,.11,.06,'#2e7d46');blob(.38,.05,.11,.06,'#35965a');
+ }else if(subTrait==='stripe'){
+  for(let i=0;i<3;i++)B(-.3+i*.26,-.34,.05,.62,accent);
+ }else if(subTrait==='spots'){
+  [[-.34,-.26],[.34,-.26],[-.4,.1],[.4,.1],[0,-.44]].forEach(([x,y])=>blob(x,y,.055,.055,accent));
+ }else if(subTrait==='star'){
+  [[-.36,-.3],[.36,-.3],[0,-.48]].forEach(([x,y])=>{
+   B(x-.06,y-.015,.12,.03,'#ffe28a');B(x-.015,y-.06,.03,.12,'#fff3c4')});
+ }else if(subTrait==='ring'){
+  ctx.strokeStyle=accent;ctx.lineWidth=Math.max(3,s*.028);
+  ctx.beginPath();ctx.ellipse(cx,cy-s*.02,s*.46,s*.3,0,0,Math.PI*2);ctx.stroke();
+ }
  /* 装飾パーツ: 同じ体型でも姿が変わる */
  const decorY={fish:-.34,insect:-.42,bird:-.44,beast:-.5,reptile:-.3,jelly:-.46,crustacean:-.42,plant:-.58,
   amphibian:-.36,mollusk:-.48,crystal:-.56,serpent:-.42,turtle:-.36,bat:-.52,octopus:-.46,seahorse:-.52,
@@ -2338,8 +2532,9 @@ function spawnScene(){
  sceneCreatures=visibleSpecies().map((sp,i)=>{
   const ev=currentEvent();
   const shiny=g.chance((sp.rarity==='legendary'?.08:.025)+(ev?ev.shinyBonus||0:0));
-  const yBase=(sp.bodyPlan==='bird'||sp.bodyPlan==='bat'||sp.bodyPlan==='butterfly')?54:(sp.bodyPlan==='jelly'||sp.bodyPlan==='crystal'||sp.bodyPlan==='tentacle'||sp.bodyPlan==='manta')?58:
-   sp.motion==='fly'?58:(sp.bodyPlan==='fish'||sp.bodyPlan==='octopus'||sp.bodyPlan==='seahorse')?78:sp.bodyPlan==='amphibian'?74:76;
+  const bp=bodyBase(sp.bodyPlan);
+  const yBase=(bp==='bird'||bp==='bat'||bp==='butterfly')?54:(bp==='jelly'||bp==='crystal'||bp==='tentacle'||bp==='manta')?58:
+   sp.motion==='fly'?58:(bp==='fish'||bp==='octopus'||bp==='seahorse')?78:bp==='amphibian'?74:76;
   return{sp,shiny,x:16.7+i*33.3+g.rf(-0.6,0.6),y:yBase+g.rf(-2,2),phase:g.rf(0,6.28),id:sp.id+'-'+i};
  });
  sceneCreatures.forEach(sc=>registerEncounter(state,p,sc.sp));
@@ -2531,8 +2726,9 @@ function shipHtml(){
  const inRoom=state.creatures.filter(c=>c.room===state.room);
  const btns=inRoom.map((c,i)=>{
   ensureBodyPlan(c);
-  const yBase=(c.bodyPlan==='bird'||c.bodyPlan==='bat'||c.bodyPlan==='butterfly')?42:(c.bodyPlan==='jelly'||c.bodyPlan==='crystal'||c.bodyPlan==='tentacle'||c.bodyPlan==='manta')?48:
-   c.motion==='fly'?48:(c.bodyPlan==='fish'||c.bodyPlan==='octopus'||c.bodyPlan==='seahorse')?62:(c.bodyPlan==='plant'||c.bodyPlan==='fungus')?80:78;
+  const bp=bodyBase(c.bodyPlan);
+  const yBase=(bp==='bird'||bp==='bat'||bp==='butterfly')?42:(bp==='jelly'||bp==='crystal'||bp==='tentacle'||bp==='manta')?48:
+   c.motion==='fly'?48:(bp==='fish'||bp==='octopus'||bp==='seahorse')?62:(bp==='plant'||bp==='fungus')?80:78;
   const x=14+(i%5)*18+(c.perch||0)*2,y=yBase-Math.floor(i/5)*24;
   return '<button class="creatureBtn" data-act="creatureCard" data-id="'+c.id+'" data-x="'+clamp(x,13,89)+'" data-y="'+clamp(y,30,86)+'" style="left:'+clamp(x,13,89)+'%;top:'+clamp(y,30,86)+'%" aria-label="'+esc(c.name)+'（'+esc(c.bodyPlanName||'')+'）">'+
   '<canvas class="shipCreature" width="128" height="128" data-id="'+c.id+'"></canvas><span class="tag">'+esc(c.name)+'</span></button>';
@@ -2548,6 +2744,7 @@ function shipHtml(){
  (nextRoom?'<p class="small muted nextRoomLine">次の部屋: Lv '+nextRoom.level+'で「'+esc(nextRoom.name)+'」が解放</p>':'')+
  '<div class="sceneWrap habitat"><div class="habitatPlate">'+esc(room.name)+' ／ HABITAT</div>'+
  '<canvas id="roomScene" width="960" height="520"></canvas>'+btns+'</div>'+
+ '<div class="actions roomImageActions"><button data-act="saveRoomImage" '+(inRoom.length?'':'disabled')+'>この部屋の生物をまとめて画像保存（'+inRoom.length+'匹）</button></div>'+
  (inRoom.length?'':'<p class="muted">この部屋にはまだ生物がいない。</p>')+
  '</section><section class="panel"><h3>船の生物</h3>'+list+'</section>';
 }
@@ -2581,7 +2778,7 @@ function settingsHtml(){
  return '<section class="panel"><h2>設定</h2><div class="actions">'+
  '<button data-act="mute">音 '+(state.muted?'OFF':'ON')+'</button>'+
  '<button data-act="export">セーブを書き出す</button>'+
- '<button data-act="shareDex">図鑑画像を共有</button></div>'+
+ '</div>'+
  '<h3>セーブの読み込み</h3><textarea id="importText" placeholder="書き出したJSONを貼る"></textarea>'+
  '<div class="actions"><button data-act="import">読み込む</button>'+
  '<label style="flex:1 1 130px"><input type="file" id="importFile" accept=".json,application/json" style="display:none"><button data-act="importFileBtn" type="button">ファイルから読み込む</button></label></div>'+
@@ -2628,8 +2825,8 @@ function badgeGridHtml(){
  return '<div class="badgeSection"><div class="badgeHead"><h3>バッジ（体型別）</h3><span>合計 Lv '+totalLv+' / '+(list.length*BADGE_TIERS.length)+'</span></div>'+
  '<div class="badgeGrid">'+list.map(b=>
   '<div class="badgeItem'+(b.earned?' earned':' locked')+'" title="'+esc(b.condition)+'">'+
-  badgeIconHtml(b,b.earned)+'<b>'+esc(b.name)+'</b>'+
-  '<span>Lv '+b.level+'・'+b.count+(b.nextTarget?' / '+b.nextTarget:'種')+'</span></div>').join('')+
+  badgeIconHtml(b,b.earned)+'<b>'+esc(b.name.replace(/型$/,''))+'</b>'+
+  '<span>Lv'+b.level+'・'+b.count+(b.nextTarget?'/' +b.nextTarget:'種')+'</span></div>').join('')+
  '</div></div>';
 }
 function modalHtml(){
@@ -2939,10 +3136,11 @@ function startAnimation(){
     if(pos.hold)return;
     pos.wait-=2;
     if(pos.wait<=0){
-     const yRange=c.bodyPlan==='bird'||c.motion==='fly'?[34,58]:
-      c.bodyPlan==='jelly'||c.bodyPlan==='crystal'?[38,66]:
-      c.bodyPlan==='fish'||c.room==='aquarium'?[44,82]:
-      c.bodyPlan==='plant'?[76,84]:[60,84];
+     const bp=bodyBase(c.bodyPlan);
+     const yRange=bp==='bird'||c.motion==='fly'?[34,58]:
+      bp==='jelly'||bp==='crystal'?[38,66]:
+      bp==='fish'||c.room==='aquarium'?[44,82]:
+      bp==='plant'?[76,84]:[60,84];
      let best=null,bestDist=-1;
      for(let k=0;k<8;k++){
       const tx=13+Math.random()*74,ty=yRange[0]+Math.random()*(yRange[1]-yRange[0]);
@@ -2998,6 +3196,62 @@ function startAnimation(){
 function downloadBlob(blob,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+
+/* 部屋の生物をまとめて1枚の画像にする配置計算（純粋関数） */
+function roomImageLayout(count){
+ const n=Math.max(1,count||0);
+ const cols=n<=1?1:n<=4?2:n<=9?3:n<=16?4:n<=25?5:6;
+ const rows=Math.ceil(n/cols),cell=260,header=150,footer=70;
+ return {cols,rows,cell,header,footer,width:cols*cell+80,height:header+rows*(cell+80)+footer};
+}
+function makeRoomImage(roomId,creatures){
+ const room=roomById(roomId),list=(creatures||[]).slice();
+ const layout=roomImageLayout(list.length);
+ const cv=document.createElement('canvas');cv.width=layout.width;cv.height=layout.height;
+ const ctx=cv.getContext('2d');
+ px(ctx,0,0,layout.width,layout.height,'#07101f');
+ drawStars(ctx,layout.width,layout.height,'roomimg:'+roomId,90);
+ px(ctx,24,24,layout.width-48,layout.height-48,'#0b1626');
+ ctx.strokeStyle='#3fd8ff';ctx.lineWidth=6;ctx.strokeRect(24,24,layout.width-48,layout.height-48);
+ ctx.fillStyle='#ffe28a';ctx.font='52px DotGothic16, monospace';ctx.textAlign='center';
+ ctx.fillText(room.name,layout.width/2,92);
+ ctx.fillStyle='#9fc6e8';ctx.font='30px DotGothic16, monospace';
+ ctx.fillText('船の生物 '+list.length+'匹',layout.width/2,134);
+ list.forEach((c,i)=>{
+  ensureBodyPlan(c);
+  const col=i%layout.cols,row=Math.floor(i/layout.cols);
+  const x=40+col*layout.cell,y=layout.header+row*(layout.cell+80);
+  const scene=document.createElement('canvas');scene.width=layout.cell-16;scene.height=layout.cell-16;
+  drawScene(scene.getContext('2d'),null,0,'day',layout.cell-16,layout.cell-16,roomId);
+  ctx.drawImage(scene,x+8,y);
+  const tmp=document.createElement('canvas');tmp.width=layout.cell-16;tmp.height=layout.cell-16;
+  drawCreature(tmp.getContext('2d'),c,24+i*7,layout.cell-16,layout.cell-16,{});
+  ctx.drawImage(tmp,x+8,y);
+  ctx.fillStyle='#e6eef8';ctx.font=((c.name||'').length>7?'24px':'30px')+' DotGothic16, monospace';ctx.textAlign='center';
+  ctx.fillText((c.name||'未命名')+(c.shiny?' ／ 色違い':''),x+layout.cell/2,y+layout.cell+28);
+  ctx.fillStyle='#9fc6e8';ctx.font='24px DotGothic16, monospace';
+  ctx.fillText(c.bodyPlanName||bodyPlanById(c.bodyPlan).name,x+layout.cell/2,y+layout.cell+58);
+ });
+ ctx.fillStyle='#7dff8a';ctx.font='36px DotGothic16, monospace';ctx.textAlign='center';
+ ctx.fillText('PLANET',layout.width/2,layout.height-36);
+ return cv;
+}
+async function shareCanvasImage(cv,filename,toastMsg){
+ cv.toBlob(async blob=>{
+  if(!blob)return;
+  const file=new File([blob],filename,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   try{await navigator.share({files:[file],title:'PLANET'});return}catch(e){}
+  }
+  downloadBlob(blob,file.name);toast(toastMsg);
+ },'image/png');
+}
+async function shareRoomImage(roomId){
+ const list=state.creatures.filter(c=>c.room===roomId);
+ if(!list.length){toast('この部屋にはまだ生物がいない。');return}
+ const cv=makeRoomImage(roomId,list);
+ await shareCanvasImage(cv,'planet-'+roomById(roomId).name+'.png','部屋の生物の画像を保存した。');
 }
 async function shareCreatureImage(c){
  const cv=makeDexCardImage(c);
@@ -3125,7 +3379,7 @@ function bind(root){
     else toast('保存した。')}
    else if(act==='release'){state.creatures=state.creatures.filter(x=>x.id!==el.dataset.id);modal=null;save();render();toast('惑星へ帰した。')}
    else if(act==='shareCreature'){const c=state.creatures.find(x=>x.id===el.dataset.id);if(c)shareCreatureImage(c)}
-   else if(act==='shareDex'){const c=state.creatures[0];if(c)shareCreatureImage(c);else toast('共有できる生物がまだいない。')}
+   else if(act==='saveRoomImage'){shareRoomImage(state.room)}
    else if(act==='dexTab'){state.dexTab=el.dataset.tab;save();render()}
    else if(act==='export'){const text=exportState(state);
     downloadBlob(new Blob([text],{type:'application/json'}),'planet-save.json');
@@ -3146,10 +3400,10 @@ function bind(root){
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=27')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=28')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
  module.exports={PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,unlockedTrapCount,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
- registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
+ registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,makeRoomImage,roomImageLayout,bodyBase,BASE_BODY_PLAN_IDS,BODY_SUBTYPES,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
 }
