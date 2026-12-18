@@ -768,3 +768,125 @@ button.materialSpot:active:not(:disabled){transform:translate(-50%,-50%)}
  .planetSide .captureTop{grid-template-columns:76px minmax(0,1fr)}
  .planetSide .captureTop .bigCreature{width:76px}
 }
+
+/* ============================================================
+   v19 ポップアップを1画面に収める / EXPLORERパネル削除
+   ============================================================ */
+/* 右パネルをなくし、メイン（生物情報）を広く使う */
+.stationGrid{grid-template-columns:204px minmax(0,1fr)}
+.planetLayout{grid-template-columns:minmax(0,1.02fr) minmax(360px,.98fr)}
+.mainDisplay>.grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+@media(max-width:1120px){
+ .stationGrid{grid-template-columns:176px minmax(0,1fr)}
+ .planetLayout{grid-template-columns:minmax(0,1fr) minmax(330px,.92fr)}
+}
+@media(max-width:920px){
+ .stationGrid{grid-template-columns:1fr;grid-template-areas:"main" "left"}
+ .mainDisplay{grid-area:main}.sideLeft{grid-area:left}
+ .screen-universe .stationGrid{grid-template-columns:1fr;grid-template-areas:"main"}
+ .planetLayout{grid-template-columns:1fr}
+ .planetSide.focused{width:min(344px,86vw)}
+}
+@media(max-width:640px){
+ .planetSide.focused{width:min(344px,88vw)}
+ .mainDisplay>.grid{grid-template-columns:1fr 1fr}
+}
+
+/* ポップアップ共通: 画像は画面高さ連動、情報は2列、余白と文字を詰める */
+.modal{padding:8px}
+.modalCard{width:min(680px,100%);max-width:680px;max-height:calc(100dvh - 16px);
+ padding:12px 14px;font-size:14px;line-height:1.4;overflow:auto;overscroll-behavior:contain}
+.modalCard canvas{display:block;width:auto;max-width:100%;height:auto;max-height:32dvh;margin:0 auto}
+.modalCard h2{font-size:clamp(19px,3.2dvh,24px);line-height:1.2;margin:6px 0 2px}
+.modalCard .muted{font-size:13px;line-height:1.35}
+.modalCard p{margin:6px 0}
+.modalCard .small{font-size:12.5px;line-height:1.4}
+.modalCard .rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ column-gap:20px;row-gap:0;margin:7px 0;text-align:left}
+.modalCard .rows div{display:flex;flex-direction:row;align-items:baseline;justify-content:space-between;
+ gap:9px;padding:3px 0;min-width:0}
+.modalCard .rows span{flex:none;font-size:12px;line-height:1.3}
+.modalCard .rows b{font-size:13.5px;line-height:1.3;text-align:right;overflow-wrap:anywhere}
+.modalCard .actions{margin-top:8px;gap:7px}
+.modalCard .actions button{min-height:42px;padding:7px 10px}
+
+/* 惑星情報・着陸・惑星プレビュー */
+.planetModalCard{max-width:700px}
+.planetModalCard canvas{max-height:27dvh}
+.planetModalCard .small{text-align:left}
+.planetPreviewCard canvas{max-width:100%}
+.planetPreviewCard .rows{font-size:inherit}
+.planetPreviewCard .rows div{flex-direction:row}
+.planetPreviewCard .rows b{text-align:right}
+
+/* 生物詳細（図鑑）: 広く取り、編集欄と操作を横に並べる */
+.creatureCard{max-width:780px}
+.creatureCard canvas{max-width:100%;max-height:30dvh}
+.creatureEcology{text-align:left}
+.creatureEdit{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 76px;
+ gap:8px;margin-top:7px;text-align:left}
+.creatureEdit label{display:grid;gap:3px;min-width:0;font-size:12px;line-height:1.3}
+.creatureEdit input,.creatureEdit select{min-height:40px;padding:6px 8px;font-size:14px}
+.creatureActions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.creatureActions button{flex:none;min-width:0}
+
+/* その他ポップアップ */
+.shipDetailCard{max-width:600px;text-align:left}
+.shipDetailCard h2{text-align:center}
+.nameModalCard{max-width:520px}
+.nameModalCard canvas{max-height:42dvh}
+.nameModalCard .nameInput{max-width:360px;min-height:44px;margin:7px auto 2px;padding:7px 10px;font-size:18px}
+.levelModalCard{max-width:540px}
+.trapCard,.trapResultCard{max-width:660px}
+.trapCard canvas,.trapResultCard canvas{max-height:42dvh}
+.trapCard #trapStatus{margin:4px 0 0}
+
+@media(max-width:640px){
+ .modal{padding:6px}
+ .modalCard{padding:9px 10px;max-height:calc(100dvh - 12px);font-size:13px}
+ .modalCard canvas{max-height:25dvh}
+ .modalCard h2{font-size:19px;margin-top:5px}
+ .modalCard .muted{font-size:12.5px}
+ .modalCard .small{font-size:12px;line-height:1.35}
+ .modalCard .rows{column-gap:13px;margin:6px 0}
+ .modalCard .rows div{gap:6px;padding:2.5px 0}
+ .modalCard .rows span{font-size:11.5px}
+ .modalCard .rows b{font-size:12.5px}
+ .modalCard .actions{gap:6px;margin-top:7px}
+ .modalCard .actions button{min-height:40px;padding:6px 8px}
+ .planetModalCard canvas{max-height:23dvh}
+ .creatureCard canvas{max-height:24dvh}
+ .creatureEdit{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 64px;gap:6px;margin-top:6px}
+ .creatureEdit label{font-size:11.5px}
+ .creatureEdit input,.creatureEdit select{min-height:38px;padding:5px 6px;font-size:13px}
+ .creatureActions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .nameModalCard canvas{max-height:36dvh}
+ .trapCard canvas,.trapResultCard canvas{max-height:38dvh}
+}
+
+/* v19 クリック／フォーカス時の影を出さない。選択表示はリングのみ */
+button.creatureBtn,button.orbitPlanet,button.areaNode,
+button.creatureBtn:active:not(:disabled),button.orbitPlanet:active:not(:disabled),
+button.areaNode:active:not(:disabled),button.materialPick:active:not(:disabled){
+ box-shadow:none}
+button.creatureBtn:focus-visible,button.orbitPlanet:focus-visible,button.areaNode:focus-visible{
+ outline:none;box-shadow:none}
+.creatureBtn:focus-visible::before,.orbitPlanet:focus-visible::before{
+ border-color:var(--cyan);box-shadow:none}
+.creatureBtn.selected::before,.creatureBtn.tap-feedback::before,.orbitPlanet.tap-feedback::before{
+ box-shadow:none}
+.creatureBtn.selected canvas,.creatureBtn.tap-feedback canvas,
+.orbitPlanet:hover canvas,.orbitPlanet:focus-visible canvas,.orbitPlanet.tap-feedback canvas{
+ filter:brightness(1.12)}
+.orbitPlanet.locked:hover canvas,.orbitPlanet.locked:focus-visible canvas,
+.orbitPlanet.locked.tap-feedback canvas{filter:grayscale(.45) brightness(1.08)}
+.areaNode .areaDot,.areaNode.on .areaDot,.areaNode.tap-feedback .areaDot,
+.areaNode:focus-visible .areaDot{box-shadow:none}
+.areaNode:focus-visible .areaDot{border-color:var(--cyan)}
+.planetModalCard{width:min(700px,100%)}
+.creatureCard{width:min(780px,100%)}
+@media(max-width:640px){
+ .shipStatusPanel{grid-template-columns:.82fr 1.12fr 1fr 1.18fr}
+ .shipStatusPanel .sysCell{padding:3px 4px}
+ .shipStatusPanel .sysCell b{font-size:11px;letter-spacing:0}
+}

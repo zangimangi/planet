@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v18 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v19 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -692,13 +692,13 @@ const UNLOCKS={
  8:['プリズム惑星']
 };
 function defaultState(){
- return {v:18,shipFilter:'all',shipPlanet:'',xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,
+ return {v:19,shipFilter:'all',shipPlanet:'',xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=18;
+ const out=Object.assign(d,s);out.v=19;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -839,7 +839,7 @@ function migrateV9(collection){
  state.level=levelFromXp(state.xp).level;
  return state;
 }
-function exportState(state){return JSON.stringify({app:'PLANET',v:18,state},null,2)}
+function exportState(state){return JSON.stringify({app:'PLANET',v:19,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -1575,38 +1575,25 @@ function headerHtml(){
  '<span class="shipXpBar" aria-hidden="true"><i style="width:'+Math.round(lv.into/lv.next*100)+'%"></i></span></button>'+
  '<button class="powerBtn" data-act="mute" aria-label="音の切り替え">'+(state.muted?'音 OFF':'音 ON')+'</button></header>';
 }
-function sidePanelHtml(side){
- const p=currentPlanet(),system=ensureSystem(),lv=levelFromXp(state.xp);
- if(side==='left'){
-  let cells;
-  if(p){const pl=planetWithParams(p),ev=currentEvent();
-   cells=[['星系',p.systemName||system.star.systemName],['惑星',p.name],
-   ['種別',typeById(p.typeId).name],['エリア',p.areas[state.areaIndex].name],
-   ['気候',p.climate],['気温',p.temp+'℃'],['湿度',pl.humidity+'%'],
-   ['重力',p.gravity+'G'],['酸素',p.oxygen+'%'],['大気',pl.atmosphere],
-   ['時刻',(state.daypart==='day'?'昼':'夜')+'・1日'+pl.dayLength+'h'],
-   ['環境',ev?ev.name:'安定',ev?'warn':'ok']];
-  }else{
-   cells=[['星系',system.star.systemName],['恒星',system.star.name],
-   ['恒星タイプ',system.star.short||system.star.label],
-   ['惑星',system.planets.length],['現在地',screen==='ship'?roomById(state.room).name:'航行中'],
-   ['環境','安定','ok']];
-  }
-  return '<aside class="statusPanel sideLeft envConsole" aria-label="環境センサー"><div class="panelHead"><span>ENVIRONMENT</span><i class="led ledCyan"></i></div>'+
-  '<div class="envScreen"><div class="radar" aria-hidden="true"><i class="radarSweep"></i><i class="radarDot d1"></i><i class="radarDot d2"></i><i class="radarDot d3"></i></div>'+
-  '<div class="envCells">'+cells.map(c=>'<div class="envCell"><span>'+esc(c[0])+'</span><b'+(c[2]?' class="'+c[2]+'"':'')+'>'+esc(c[1])+'</b></div>').join('')+'</div></div></aside>';
+function sidePanelHtml(){
+ const p=currentPlanet(),system=ensureSystem();
+ let cells;
+ if(p){const pl=planetWithParams(p),ev=currentEvent();
+  cells=[['星系',p.systemName||system.star.systemName],['惑星',p.name],
+  ['種別',typeById(p.typeId).name],['エリア',p.areas[state.areaIndex].name],
+  ['気候',p.climate],['気温',p.temp+'℃'],['湿度',pl.humidity+'%'],
+  ['重力',p.gravity+'G'],['酸素',p.oxygen+'%'],['大気',pl.atmosphere],
+  ['時刻',(state.daypart==='day'?'昼':'夜')+'・1日'+pl.dayLength+'h'],
+  ['環境',ev?ev.name:'安定',ev?'warn':'ok']];
+ }else{
+  cells=[['星系',system.star.systemName],['恒星',system.star.name],
+  ['恒星タイプ',system.star.short||system.star.label],
+  ['惑星',system.planets.length],['現在地',screen==='ship'?roomById(state.room).name:'航行中'],
+  ['環境','安定','ok']];
  }
- const next=UNLOCKS[state.level+1];
- return '<aside class="statusPanel sideRight" aria-label="探索状況"><div class="panelHead"><span>EXPLORER</span><i class="led ledGreen"></i></div>'+
- '<div class="rows sensorRows"><div><span>レベル</span><b>Lv '+state.level+'</b></div>'+
- '<div><span>XP</span><b>'+lv.into+' / '+lv.next+'</b></div></div>'+
- '<div class="bar" aria-hidden="true"><i style="width:'+Math.round(lv.into/lv.next*100)+'%"></i></div>'+
- '<div class="rows sensorRows"><div><span>船の生物</span><b>'+state.creatures.length+'匹</b></div>'+
- '<div><span>生物図鑑</span><b>'+namedSpeciesDexEntries(state).length+'種</b></div>'+
- '<div><span>惑星図鑑</span><b>'+Object.keys(state.planetDex).length+'惑星</b></div>'+
- '<div><span>部屋</span><b>'+esc(roomById(state.room).name)+'</b></div>'+
- (next?'<div><span>次回解放</span><b>Lv '+(state.level+1)+'</b></div><p class="small muted unlockText">'+esc(next.join('、'))+'</p>':'<div><span>解放</span><b class="ok">全解放</b></div>')+
- '</div><div class="waveform" aria-hidden="true">'+'<i></i>'.repeat(18)+'</div></aside>';
+ return '<aside class="statusPanel sideLeft envConsole" aria-label="環境センサー"><div class="panelHead"><span>ENVIRONMENT</span><i class="led ledCyan"></i></div>'+
+ '<div class="envScreen"><div class="radar" aria-hidden="true"><i class="radarSweep"></i><i class="radarDot d1"></i><i class="radarDot d2"></i><i class="radarDot d3"></i></div>'+
+ '<div class="envCells">'+cells.map(c=>'<div class="envCell"><span>'+esc(c[0])+'</span><b'+(c[2]?' class="'+c[2]+'"':'')+'>'+esc(c[1])+'</b></div>').join('')+'</div></div></aside>';
 }
 function commandHtml(){
  const labels={universe:'宇宙マップ',planet:'惑星探索',ship:'船内区画',dex:'図鑑記録',settings:'システム設定'};
@@ -1630,7 +1617,7 @@ function render(){
   else if(screen==='dex')content=dexHtml();
   else if(screen==='settings')content=settingsHtml();
   h='<div class="hull stationShell screen-'+screen+'">'+headerHtml()+
-   '<div class="stationGrid">'+sidePanelHtml('left')+'<main class="mainDisplay">'+content+'</main>'+sidePanelHtml('right')+'</div>'+
+   '<div class="stationGrid">'+sidePanelHtml()+'<main class="mainDisplay">'+content+'</main></div>'+
    commandHtml()+'</div>';
  }
  if(modal)h+=modalHtml();
@@ -1848,7 +1835,7 @@ function modalHtml(){
  const m=modal;if(!m)return'';
  if(m.kind==='landing'||m.kind==='planetInfo'||m.kind==='planetPreview'){
   const p=m.planet,t=typeById(p.typeId);
-  return '<div class="modal"><div class="modalCard'+(m.kind==='planetPreview'?' planetPreviewCard':'')+'"><canvas id="landingCv" width="560" height="380"></canvas>'+
+  return '<div class="modal"><div class="modalCard planetModalCard '+m.kind+'Card'+(m.kind==='planetPreview'?' planetPreviewCard':'')+'"><canvas id="landingCv" width="560" height="380"></canvas>'+
   '<h2>'+esc(p.name)+'</h2><div class="muted">'+esc(t.name)+'</div>'+
   '<div class="rows">'+(p.systemName?'<div><span>星系</span><b>'+esc(p.systemName)+(p.starName?'（'+esc(p.starName)+'）':'')+'</b></div>':'')+
   '<div><span>気候</span><b>'+esc(p.climate)+'</b></div>'+
@@ -1863,13 +1850,13 @@ function modalHtml(){
   '<p class="small">'+esc(t.desc)+'</p>'+planetModalActions(m,p,t)+'</div></div>';
  }
  if(m.kind==='name'){
-  return '<div class="modal"><div class="modalCard"><canvas id="nameCv" width="320" height="320"></canvas>'+
+  return '<div class="modal"><div class="modalCard nameModalCard"><canvas id="nameCv" width="320" height="320"></canvas>'+
   '<h2>捕まえた</h2><div class="muted">'+esc(m.sp.bodyPlanName||'')+'</div>'+(m.individual.shiny?'<p class="shiny">色違い</p>':'')+
   '<input class="nameInput" id="nameInput" maxlength="16" value="" placeholder="名前をつける（空欄なら未命名）">'+
   '<div class="actions"><button class="primary" data-act="confirmName">名前を決める</button></div></div></div>';
  }
  if(m.kind==='level'){
-  return '<div class="modal"><div class="modalCard"><h2>レベル '+state.level+'</h2>'+
+  return '<div class="modal"><div class="modalCard levelModalCard"><h2>レベル '+state.level+'</h2>'+
   '<p>解放: '+m.unlocked.map(esc).join('、')+'</p>'+
   '<div class="actions"><button class="primary" data-act="closeModal">つづける</button></div></div></div>';
  }
@@ -1879,7 +1866,7 @@ function modalHtml(){
   '<p id="trapStatus">様子を見ている…</p></div></div>';
  }
  if(m.kind==='trapResult'){
-  return '<div class="modal"><div class="modalCard"><canvas id="trapCv" width="640" height="400"></canvas>'+
+  return '<div class="modal"><div class="modalCard trapResultCard"><canvas id="trapCv" width="640" height="400"></canvas>'+
   '<h2>'+(m.outcome==='badTrap'?'警戒して逃げた':m.outcome==='noBite'?'寄ってこなかった':'反応なし')+'</h2><p>'+esc(m.reason)+'</p>'+
   '<div class="actions"><button class="primary" data-act="closeModal">つづける</button></div></div></div>';
  }
@@ -1914,11 +1901,11 @@ function modalHtml(){
   '<div><span>部屋</span><b>'+esc(roomById(c.room).name)+'</b></div>'+
   '<div><span>捕まえた場所</span><b>'+esc(c.planetName)+(c.areaName?'・'+esc(c.areaName):'')+'</b></div>'+
   '<div><span>捕獲日</span><b>'+esc(c.caughtAt)+'</b></div></div>'+
-  '<p class="small muted">'+esc(c.ecology)+'</p>'+
-  '<label class="small muted">名前<input id="renameInput" maxlength="16" value="'+esc(c.name)+'"></label>'+
+  '<p class="small muted creatureEcology">'+esc(c.ecology)+'</p>'+
+  '<div class="creatureEdit"><label class="small muted">名前<input id="renameInput" maxlength="16" value="'+esc(c.name)+'"></label>'+
   '<label class="small muted">部屋<select id="roomSelect">'+roomOptions+'</select></label>'+
-  '<label class="small muted">配置<select id="perchSelect">'+[0,1,2].map(i=>'<option value="'+i+'" '+(c.perch===i?'selected':'')+'>'+['左','中央','右'][i]+'</option>').join('')+'</select></label>'+
-  '<div class="actions"><button class="primary" data-act="saveCreature" data-id="'+c.id+'">保存</button>'+
+  '<label class="small muted">配置<select id="perchSelect">'+[0,1,2].map(i=>'<option value="'+i+'" '+(c.perch===i?'selected':'')+'>'+['左','中央','右'][i]+'</option>').join('')+'</select></label></div>'+
+  '<div class="actions creatureActions"><button class="primary" data-act="saveCreature" data-id="'+c.id+'">保存</button>'+
   '<button data-act="shareCreature" data-id="'+c.id+'">画像を共有</button>'+
   '<button data-act="release" data-id="'+c.id+'">惑星へ帰す</button>'+
   '<button data-act="closeModal">閉じる</button></div></div></div>';
@@ -2325,7 +2312,7 @@ function bind(root){
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=18')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=19')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
