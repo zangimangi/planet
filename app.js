@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v25 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v26 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -635,7 +635,9 @@ const TRAP_DEFS=[
 ];
 function trapById(id){return TRAP_DEFS.find(t=>t.id===id)||TRAP_DEFS[0]}
 /* 相性: 通常の惑星では「相性の悪い罠」が1種、必要レベルの高い惑星
-   （必要レベル5以上）では2種。
+   （必要レベル5以上）では2種。ただし解放済みの罠が1種類だけの段階では、
+   苦手な罠を持つ生物は出現させず、捕獲不可能な生物が出ないようにする。
+   罠が2種類以上解放された後は通常どおり苦手な罠を持つ生物も出現する。
    餌は素材を最大3つ組み合わせ、味への好みの合計が50を超えると食いつく。
    50ちょうどでは食いつかない。50を超えて食いついても、苦手な罠では
    餌だけ食べられて捕まえられない。好みのヒントは表示しない。 */
@@ -680,10 +682,16 @@ function baitScore(sp,bait){
  return traits.reduce((sum,t)=>{const key=t==='ねばる'?'甘い':t;return sum+(taste[key]!=null?taste[key]:20)},0);
 }
 function badTrapCountForReqLevel(reqLevel){return (reqLevel||1)>=HIGH_LEVEL_REQ?2:1}
-function ensureCompatibility(entity,reqLevel){
+function unlockedTrapCount(level){return TRAP_DEFS.filter(t=>t.level<=(level||1)).length}
+function ensureCompatibility(entity,reqLevel,playerLevel){
  if(!entity||typeof entity!=='object')return entity;
- const req=reqLevel!=null?reqLevel:(entity.typeId?typeById(entity.typeId).reqLevel:1);
- const badCount=badTrapCountForReqLevel(req);
+ const cur=entity.captureCompatibility||{};
+ const req=reqLevel!=null?reqLevel:(cur.reqLevel!=null?cur.reqLevel:
+  (entity.typeId?typeById(entity.typeId).reqLevel:1));
+ /* 罠が1種類だけの段階では苦手な罠なし。playerLevel未指定時は、
+    既存データの「苦手な罠なし」を後付け生成で上書きしない。 */
+ const noBadTraps=playerLevel!=null?unlockedTrapCount(playerLevel)<2:!!cur.noBadTraps;
+ const badCount=noBadTraps?0:badTrapCountForReqLevel(req);
  const seedKey=entity.speciesId||entity.id||entity.speciesName||entity.name||'creature';
  const g=rngFrom('compat:'+seedKey);
  if(!entity.baitPreference||!BAIT_TRAITS.includes(entity.baitPreference.main)||
@@ -694,15 +702,15 @@ function ensureCompatibility(entity,reqLevel){
   entity.baitPreference={main,sub:g.pick(BAIT_TRAITS.filter(t=>t!==main))};
  }
  const pref=entity.baitPreference;
- const cur=entity.captureCompatibility||{};
  const kept=[...(Array.isArray(cur.badTraps)?cur.badTraps:[]),cur.badTrap]
   .filter((id,i,a)=>TRAP_DEFS.some(t=>t.id===id)&&a.indexOf(id)===i);
  const shuffled=g.shuffle(TRAP_DEFS.map(t=>t.id));
- const badTraps=kept.concat(shuffled.filter(id=>!kept.includes(id))).slice(0,badCount);
- const badTrap=badTraps[0];
+ const badTraps=noBadTraps?[]:
+  kept.concat(shuffled.filter(id=>!kept.includes(id))).slice(0,badCount);
+ const badTrap=badTraps[0]||null;
  const dislikedChoices=BAIT_TRAITS.filter(t=>t!==pref.main&&t!==pref.sub);
  const dislikedTrait=dislikedChoices.includes(cur.dislikedTrait)?cur.dislikedTrait:g.pick(dislikedChoices);
- entity.captureCompatibility={badTrap,badTraps,dislikedTrait,reqLevel:req};
+ entity.captureCompatibility={badTrap,badTraps,dislikedTrait,reqLevel:req,noBadTraps};
  ensureTastePreference(entity,pref,dislikedTrait);
  return entity.captureCompatibility;
 }
@@ -846,11 +854,11 @@ function baitsNewestFirst(baits){
 function trapTypes(level){
  return TRAP_DEFS.filter(t=>t.level<=level).map(t=>Object.assign({},t));
 }
-function baitMatch(sp,bait){
- const compat=ensureCompatibility(sp);
+function baitMatch(sp,bait,playerLevel){
+ const compat=ensureCompatibility(sp,null,playerLevel);
  const score=baitScore(sp,bait);
  return {score,bites:score>BAIT_BITE_THRESHOLD,
-  badTrap:compat.badTrap,badTraps:compat.badTraps||[compat.badTrap]};
+  badTrap:compat.badTrap,badTraps:compat.badTraps||(compat.badTrap?[compat.badTrap]:[])};
 }
 /* 捕獲できなかった時の文章で、餌がどれくらい好みの味だったか分かるようにする。
    合計50ちょうどは食いつかないので「興味はありそうだ」に含める。 */
@@ -865,11 +873,12 @@ function attemptTrap(state,planet,sp,baitId,trapId){
  const baitState=ensureBaitState(state,planet);
  const bait=baitState.baits.find(b=>b.id===baitId);
  if(!bait)return{ok:false,reason:'餌を選ぼう。現地素材で作れる。'};
- const trap=trapTypes(state.level).find(t=>t.id===trapId)||trapTypes(state.level)[0];
- const match=baitMatch(sp,bait);
+ const trap=trapTypes(state.level||1).find(t=>t.id===trapId)||trapTypes(state.level||1)[0];
+ const match=baitMatch(sp,bait,state.level||1);
  /* 好みの合計が50を超えると食いつく。50ちょうどでは寄ってこない。
     食いついても苦手な罠（通常1種・高レベル惑星2種）では、
-    餌だけ食べられて捕まえられない */
+    餌だけ食べられて捕まえられない。罠が1種類だけの段階では
+    苦手な罠を持つ生物自体が出現しない */
  let outcome='capture';
  if(!match.bites)outcome='noBite';
  else if(match.badTraps.includes(trap.id))outcome='badTrap';
@@ -924,7 +933,7 @@ function creatureGenome(g,def){
   scale:Math.round(g.rf(.72,1.3)*1000)/1000
  };
 }
-function genSpecies(planet,areaIndex,daypart,slot,event){
+function genSpecies(planet,areaIndex,daypart,slot,event,playerLevel){
  const type=typeById(planet.typeId);
  const key=[planet.seed,planet.typeId,areaIndex,daypart,slot,event&&(slot===2||slot>=7)?event.id:''].join(':');
  const g=rngFrom('species:'+key);
@@ -981,14 +990,15 @@ function genSpecies(planet,areaIndex,daypart,slot,event){
   typeId:planet.typeId,areaIndex,daypart,bodyPlan:plan,bodyPlanName:def.name,adaptation,parts,color,accent,personality,favorite,size,rarity,
   rarityName:(RARITIES.find(r=>r[0]===rarity)||RARITIES[0])[1],ecology,habitat:type.habitat,room:type.room,
   motion,voice,trait,baitPreference,genome,temperament,scale:genome.scale};
- ensureCompatibility(sp,planetReqLevel(planet));
+ ensureCompatibility(sp,planetReqLevel(planet),
+  playerLevel!=null?playerLevel:planetReqLevel(planet));
  return sp;
 }
-function speciesForArea(planet,areaIndex,daypart,event){
+function speciesForArea(planet,areaIndex,daypart,event,playerLevel){
  /* 一場面の生物は最大3匹まで。昼夜どちらにも出る種を1つ混ぜる */
- return [genSpecies(planet,areaIndex,daypart,0,event),
-  genSpecies(planet,areaIndex,daypart,1,event),
-  genSpecies(planet,areaIndex,'both',7+areaIndex,event)];
+ return [genSpecies(planet,areaIndex,daypart,0,event,playerLevel),
+  genSpecies(planet,areaIndex,daypart,1,event,playerLevel),
+  genSpecies(planet,areaIndex,'both',7+areaIndex,event,playerLevel)];
 }
 function makeIndividual(sp,opts){
  ensureBodyPlan(sp);
@@ -1144,13 +1154,13 @@ function recordVisitedSystem(state,systemName){
   state.visitedSystems.push(systemName);
 }
 function defaultState(){
- return {v:25,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
+ return {v:26,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=25;delete out.shipFilter;delete out.shipPlanet;
+ const out=Object.assign(d,s);out.v=26;delete out.shipFilter;delete out.shipPlanet;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -1303,7 +1313,7 @@ function migrateV9(collection){
  syncBadges(state);
  return state;
 }
-function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:23,state},null,2)}
+function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:26,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -2320,7 +2330,7 @@ function goAnotherSystem(){
 }
 function visibleSpecies(){
  const p=currentPlanet();if(!p)return[];
- return speciesForArea(p,state.areaIndex,state.daypart,currentEvent());
+ return speciesForArea(p,state.areaIndex,state.daypart,currentEvent(),state.level);
 }
 function spawnScene(){
  const p=currentPlanet();if(!p){sceneCreatures=[];return}
@@ -3137,10 +3147,10 @@ function bind(root){
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=25')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=26')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
- module.exports={PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
+ module.exports={PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,unlockedTrapCount,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
  registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
 }
