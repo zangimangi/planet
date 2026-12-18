@@ -662,3 +662,5 @@ button.materialSpot:active:not(:disabled){transform:translate(-50%,-50%)}
 .titleShell .actions button{min-height:56px;font-size:18px}
 .titleDex{min-height:42px;padding:7px 16px}
 @media(max-width:640px){.titleShell{padding-bottom:22px}.titleShell .title{min-height:66vh}}
+
+/* v17 観察・相性ヒント削除: 捕獲パネルは餌と罠の選択のみ */
