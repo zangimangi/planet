@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 1.34.0（資産v35） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 1.35.0（資産v36） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=35;
-const DISPLAY_VERSION='1.34.0';
+const APP_VERSION=36;
+const DISPLAY_VERSION='1.35.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -3304,15 +3304,17 @@ function downloadBlob(blob,name){
 function roomPhotoLayout(count){
  const n=Math.max(1,count||0);
  const width=1200,height=680;
- const size=n<=3?300:n<=6?240:n<=10?200:n<=16?164:n<=25?132:104;
+ /* 名前プレートを生物の下に置く分、生物は少し小さく・上寄せに配置する */
+ const size=n<=3?264:n<=6?212:n<=10?178:n<=16?136:n<=25?100:84;
  const cols=Math.max(1,Math.ceil(Math.sqrt(n*1.7)));
  const rows=Math.ceil(n/cols);
+ const topY=rows>=4?.24:rows===3?.26:.28,spanY=rows>=4?.44:.4;
  const positions=[];
  for(let i=0;i<n;i++){
   const col=i%cols,row=Math.floor(i/cols);
   const inRow=Math.min(cols,n-row*cols);
   const x=width*(col+1)/(inRow+1);
-  const y=rows===1?height*.58:height*(.34+.5*(row/(rows-1||1)));
+  const y=rows===1?height*.5:height*(topY+spanY*(row/(rows-1||1)));
   positions.push({x:Math.round(x),y:Math.round(y),size});
  }
  return {width,height,size,cols,rows,positions};
@@ -3343,18 +3345,19 @@ function makeRoomImage(roomId,creatures,frame){
   drawCreature(tmp.getContext('2d'),c,(frame||24)+i*11,320,320,{});
   ctx.drawImage(tmp,Math.round(x-size/2),Math.round(y-size/2),size,size);
  });
- /* 各生物の名前プレート（部屋拡大表示と写真の両方に入る） */
+ /* 各生物の名前プレート（部屋拡大表示と写真の両方に入る）。
+    小さめにして、生物の姿に被らないよう足元より下に置く */
  placed.forEach(({c,x,y,size})=>{
   const name=c.name||'未命名';
-  let fs=Math.round(clamp(size*.13,20,34));
+  let fs=Math.round(clamp(size*.1,15,25));
   ctx.font=fs+'px DotGothic16, monospace';
-  const maxW=Math.max(120,Math.min(300,size*1.5));
-  while(ctx.measureText(name).width>maxW-20&&fs>14){fs-=2;ctx.font=fs+'px DotGothic16, monospace'}
-  const tw=Math.ceil(ctx.measureText(name).width)+22,th=fs+14;
+  const maxW=Math.max(96,Math.min(230,size*1.25));
+  while(ctx.measureText(name).width>maxW-14&&fs>12){fs-=1;ctx.font=fs+'px DotGothic16, monospace'}
+  const tw=Math.ceil(ctx.measureText(name).width)+14,th=fs+8;
   const lx=Math.round(clamp(x-tw/2,8,layout.width-tw-8));
-  const ly=Math.round(clamp(y+size*.34,8,layout.height-th-78));
-  px(ctx,lx,ly,tw,th,'rgba(2,8,15,.88)');
-  ctx.strokeStyle='rgba(63,216,255,.75)';ctx.lineWidth=2;ctx.strokeRect(lx,ly,tw,th);
+  const ly=Math.round(clamp(y+size*.46+3,8,layout.height-th-8));
+  px(ctx,lx,ly,tw,th,'rgba(2,8,15,.78)');
+  ctx.strokeStyle='rgba(63,216,255,.55)';ctx.lineWidth=1.5;ctx.strokeRect(lx,ly,tw,th);
   ctx.fillStyle='#dff7ff';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText(name,lx+tw/2,ly+th/2+1);
  });
