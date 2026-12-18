@@ -147,7 +147,7 @@ canvas.pixel{image-rendering:pixelated;image-rendering:crisp-edges;display:block
 .modal-back{position:fixed;inset:0;z-index:70;background:rgba(2,4,10,.84);display:flex;align-items:center;justify-content:center;padding:12px}
 .modal{width:min(680px,100%);max-height:calc(100dvh - 24px);overflow-y:auto;padding:14px}
 .modal h2{margin:0;font-family:var(--dot);font-weight:400;font-size:26px;color:#fff;letter-spacing:.05em}
-.planet-visual{position:relative;border:2px solid var(--line);background:#02030a;aspect-ratio:16/8;overflow:hidden;margin:10px 0}
+.planet-visual{position:relative;border:2px solid var(--line);background:#02030a;aspect-ratio:16/6.8;overflow:hidden;margin:10px 0}
 .planet-visual canvas{position:absolute;inset:0}
 .planet-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
 .pstat{border:1px solid var(--line);background:#0b1428;padding:7px 9px;min-width:0}
@@ -190,4 +190,27 @@ canvas.pixel{image-rendering:pixelated;image-rendering:crisp-edges;display:block
   .modal h2{font-size:22px}
   .term-body{font-size:11.5px;height:168px}
   .shelter-box{aspect-ratio:16/9.4}
+}
+/* v4: AP / tabs / loot / signal */
+.ap-pips{display:inline-flex;gap:4px;vertical-align:middle;margin:0 2px}
+.ap-pips i{width:16px;height:16px;border:2px solid var(--line2);background:#101c33;display:inline-block}
+.ap-pips i.on{background:var(--teal);border-color:var(--teal)}
+.tab-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 4px}
+.tab{min-height:44px;padding:6px 2px;border:2px solid var(--line2);background:#0d1a33;font-family:var(--dot);font-size:15px;color:var(--muted)}
+.tab.sel{border-color:var(--teal);background:#0b2f38;color:#eafffb}
+.loot-grid{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.loot-item{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:7px 12px;border:2px solid var(--line2);background:#0d1a33;font-family:var(--dot);font-size:15px;color:var(--text)}
+.loot-item i{width:11px;height:11px;flex:none;box-shadow:inset -2px -2px 0 rgba(0,0,0,.35)}
+.loot-item.sel{border-color:var(--teal);background:#0b2f38;color:#eafffb}
+.signal-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.signal-stage{border:2px solid var(--line);background:#0b1428;padding:7px 10px;display:flex;flex-direction:column;gap:2px}
+.signal-stage .t{font-family:var(--dot);font-size:15px;color:var(--muted)}
+.signal-stage .d{font-size:11px;color:var(--muted);line-height:1.45}
+.signal-stage.current{border-color:var(--amber)}
+.signal-stage.current .t{color:#fff}
+.signal-stage.done{border-color:var(--teal);background:#0b2f38}
+.signal-stage.done .t{color:#eafffb}
+@media (max-width:480px){
+  .tab{font-size:13px}
+  .loot-item{font-size:14px;padding:6px 9px}
 }

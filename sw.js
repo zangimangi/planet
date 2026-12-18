@@ -1,11 +1,11 @@
-const CACHE = 'return-window-v3';
+const CACHE = 'return-window-v4';
 const ASSETS = [
   './',
-  './index.html?v=3',
-  './style.css?v=3',
-  './app.js?v=3',
-  './icon.svg?v=3',
-  './manifest.webmanifest?v=3'
+  './index.html?v=4',
+  './style.css?v=4',
+  './app.js?v=4',
+  './icon.svg?v=4',
+  './manifest.webmanifest?v=4'
 ];
 
 self.addEventListener('install', (event) => {
