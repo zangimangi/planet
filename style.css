@@ -94,9 +94,6 @@ body{background:#02040a}
 .corridor button::before{content:"";position:absolute;top:5px;left:50%;transform:translateX(-50%);
  width:26px;height:5px;background:#274b73}
 .corridor button.on::before{background:#7dff8a;box-shadow:0 0 8px #7dff8a}
-.filterChips{align-items:center}
-.filterChips button{min-height:38px;padding:6px 10px}
-.filterChips select{width:auto;min-height:38px;flex:0 1 190px}
 .creatureCard canvas{max-width:560px;border:3px solid #33517a;background:#050b18}
 .modalCard{border-color:#3fd8ff}
 .chip{background:#0d1a2c;border-color:#33517a}
@@ -106,8 +103,7 @@ button.primary{background:linear-gradient(180deg,#1a5c33,#0f3d22)}
  #headerWindow{display:none}
  .hull{padding:8px 12px 14px}
  .console{gap:8px;padding:7px 8px}
- .filterChips select{flex:1 1 150px}
-}
+ }
 
 .rows span{flex:none}
 .console{flex-wrap:nowrap}
@@ -890,3 +886,12 @@ button.creatureBtn:focus-visible,button.orbitPlanet:focus-visible,button.areaNod
  .shipStatusPanel .sysCell{padding:3px 4px}
  .shipStatusPanel .sysCell b{font-size:11px;letter-spacing:0}
 }
+
+/* v20 レベルの意義は惑星と部屋 / 惑星まわりのフィルター削除 */
+.roomTabs{flex-wrap:wrap;overflow-x:visible}
+.roomTabs button{flex:1 1 auto}
+.nextRoomLine{margin:2px 0 8px}
+.levelModalCard .unlockRows{text-align:left}
+.levelModalCard .unlockRows span{color:var(--cyan)}
+.roomTabs button{flex:1 1 17%}
+@media(max-width:640px){.roomTabs button{flex:1 1 29%}}
