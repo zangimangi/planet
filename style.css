@@ -1064,3 +1064,59 @@ button.danger{background:#3d1010;border-color:#ff8a7a #2a0808 #2a0808 #ff8a7a;co
  .shipDetailCard{padding:7px 8px}
  .shipDetailCard h2{font-size:18px;margin:2px 0}
 }
+
+/* v29 バッジ難易度低下（体型15種＋レベル/惑星の節目）/ 部屋の写真 / 図鑑リスト */
+.badgeSpecialGrid{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.badgeSubHead{margin-top:5px;color:var(--cyan);font-size:11px;letter-spacing:1.5px}
+.shipDetailCard .shipSummaryRows div{padding:1.5px 0}
+.nextUnlockBox{padding:4px 8px 0}
+.badgeSection{margin-top:5px}
+.dexFilter{margin:8px 0}
+.dexFilter label{display:flex;align-items:center;gap:8px}
+.dexFilter select{flex:1;min-width:0;min-height:42px;padding:6px 8px;font-size:14px;
+ background:#050d18;color:#dff7ff;border:2px solid var(--metal-dark)}
+.dexList{display:grid;gap:6px}
+button.listRow{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;
+ box-shadow:none}
+button.listRow:active:not(:disabled){transform:none;box-shadow:none}
+button.listRow:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px;box-shadow:none}
+.dexRow canvas{width:64px;height:64px;flex:none}
+.dexRow .grow,.creatureListRow .grow{min-width:0;overflow-wrap:anywhere}
+@media(max-width:640px){
+ .badgeSpecialGrid{gap:2px}
+ .badgeSubHead{font-size:10px;margin-top:4px}
+ .dexRow canvas{width:54px;height:54px}
+ .dexFilter select{min-height:40px;font-size:13px}
+ /* スマホでは惑星の見た目を小さくして重なりを減らす。
+    ボタン自体の大きさ（タップ判定）は変えない */
+ .screen-universe .orbitPlanet canvas{width:68%;height:68%;margin:16% auto 0}
+ .screen-universe .orbitPlanet .tag{bottom:-4px}
+ .screen-universe .orbitPlanet .tagUp{bottom:auto;top:-4px}
+ .screen-universe .orbitPlanet .lockBadge{top:-14px}
+ .screen-universe .orbitPlanet .hereBadge{top:-16px}
+}
+
+/* v29 部屋タイトルから拡大表示 / 小さい画面のバッジ圧縮 */
+button.habitatPlate{font:inherit;cursor:pointer;box-shadow:none}
+button.habitatPlate:active:not(:disabled){transform:none;box-shadow:none}
+button.habitatPlate:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px;box-shadow:none}
+.roomZoomHint{margin-left:8px;color:var(--cyan);font-size:11px;letter-spacing:1px}
+.roomZoomCard{width:min(1120px,100%);max-width:1120px;text-align:center}
+.roomZoomCard canvas{width:100%;height:auto;max-height:calc(100dvh - 170px);object-fit:contain}
+.roomZoomActions{justify-content:center}
+.roomZoomActions button{flex:1 1 180px;max-width:320px}
+@media(max-width:640px){
+ .shipDetailCard{padding:6px 7px}
+ .shipDetailCard h2{font-size:17px;margin:1px 0}
+ .shipDetailCard .rows div{padding:1px 0}
+ .badgeGrid{gap:2px}
+ .badgeItem{padding:1px 0}
+ .badgeIcon{width:14px;height:14px}
+ .badgeItem b{font-size:7.5px}
+ .badgeItem span{font-size:7px}
+ .badgeHead h3,.nextUnlockBox h3{font-size:12px}
+ .roomZoomCard{padding:8px}
+ .roomZoomCard canvas{max-height:calc(100dvh - 150px)}
+ /* スマホの宇宙マップ: ラベルも小さくして重なりを減らす */
+ .screen-universe .orbitPlanet .tag{font-size:9px;max-width:62px;padding:0 2px}
+}

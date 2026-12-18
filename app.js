@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v28 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v29 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -29,6 +29,18 @@ const ROOMS=[
  {id:'rainbow',name:'虹の部屋',level:15,sky:'#12233f',far:'#3d6e9e',ground:'#5b3a9e',accent:'#ffe28a'}
 ];
 const roomById=id=>ROOMS.find(r=>r.id===id)||ROOMS[0];
+function roomUnlocked(roomId,level){return roomById(roomId).level<=(level||1)}
+function unlockedRooms(level){return ROOMS.filter(r=>r.level<=(level||1))}
+function fallbackRoomFor(creature,level){
+ const habitat=creature&&creature.habitat;
+ const preferred=habitat==='water'?'aquarium':habitat==='desert'||habitat==='rock'?'desert':'forest';
+ return roomUnlocked(preferred,level)?preferred:unlockedRooms(level)[0].id;
+}
+function assignUnlockedRoom(creature,level){
+ if(!creature)return creature;
+ if(!roomUnlocked(creature.room,level))creature.room=fallbackRoomFor(creature,level);
+ return creature;
+}
 /* id,name,reqLevel,room,sky,far,ground,accent,habitat,areas,desc */
 const TYPE_ROWS=[
  ['jungle','密林惑星',1,'forest','#06281c','#0b3d2a','#14532d','#2fe8c8','forest',['林の入口','川辺','巨木の根元','霧の奥地'],'湿った空気と巨木の影。葉の擦れる音が絶えない。'],
@@ -1206,15 +1218,25 @@ function cumulativeXpForLevel(level){
  let total=0;for(let lv=1;lv<level;lv++)total+=xpForLevel(lv);return total;
 }
 
-/* ---------- バッジ（体型別・レベル制） ---------- */
-/* 体型ごとに、その体型の生物を15種・50種・100種集めるごとに
-   バッジのレベルが上がる。数えるのは命名して図鑑登録された異なる種で、
-   同じ種の重複は数えない。 */
-const BADGE_TIERS=[15,50,100];
+/* ---------- バッジ ---------- */
+/* 体型バッジは、その体型の生物を15種（命名して図鑑登録された異なる種）
+   集めると体型ごとに1つ獲得できる。加えてレベル到達と訪れた惑星数の
+   節目バッジがある。レベルは解放上限15を超えても上がり続けるため、
+   Lv50・Lv100も到達可能な長期目標として表示する。 */
+const BADGE_TIERS=[15];
+const PLAN_BADGE_TARGET=15;
+const LEVEL_BADGE_TARGETS=[5,15,50,100];
+const PLANET_BADGE_TARGETS=[10,50,100];
 const BADGE_COLORS=['#3fd8ff','#7dff8a','#ffb347','#ff8ab0','#c792ff','#2fe8c8','#ffe28a','#8ef6ff'];
-const BADGE_DEFS=BODY_PLAN_IDS.flatMap((plan,pi)=>BADGE_TIERS.map((target,i)=>({
- id:'plan-'+plan+'-'+(i+1),name:bodyPlanById(plan).name+'バッジ Lv'+(i+1),
- plan,level:i+1,target,icon:'creature',color:BADGE_COLORS[pi%BADGE_COLORS.length]})));
+const PLAN_BADGE_DEFS=BODY_PLAN_IDS.map((plan,pi)=>({
+ id:'plan-'+plan+'-1',name:bodyPlanById(plan).name+'バッジ',category:'plan',
+ plan,target:PLAN_BADGE_TARGET,icon:'creature',color:BADGE_COLORS[pi%BADGE_COLORS.length]}));
+const SPECIAL_BADGE_DEFS=[
+ ...LEVEL_BADGE_TARGETS.map((target,i)=>({id:'level-'+target,name:'レベル'+target+'バッジ',
+  category:'level',target,icon:'sparkle',color:BADGE_COLORS[(i+2)%BADGE_COLORS.length]})),
+ ...PLANET_BADGE_TARGETS.map((target,i)=>({id:'planets-'+target,name:'惑星'+target+'バッジ',
+  category:'planets',target,icon:'planet',color:BADGE_COLORS[(i+5)%BADGE_COLORS.length]}))];
+const BADGE_DEFS=[...SPECIAL_BADGE_DEFS,...PLAN_BADGE_DEFS];
 function visitedPlanetCount(state){
  const ids=new Set();
  Object.keys(state.visited||{}).forEach(id=>{if(state.visited[id])ids.add(id)});
@@ -1241,7 +1263,8 @@ function badgeMetrics(state){
  return {planets:visitedPlanetCount(state),
   species:namedSpeciesDexEntries(state).length,
   shiny:shinySpeciesCount(state),
-  systems:visitedSystemNames(state).length};
+  systems:visitedSystemNames(state).length,
+  level:state.level||levelFromXp(state.xp||0).level};
 }
 /* 体型ごとの「命名して図鑑登録された異なる種」の数 */
 function bodyPlanSpeciesCounts(state){
@@ -1254,12 +1277,23 @@ function bodyPlanSpeciesCounts(state){
  const counts={};BODY_PLAN_IDS.forEach(id=>{counts[id]=sets[id].size});
  return counts;
 }
-function badgeLevelForCount(count){
- let lv=0;BADGE_TIERS.forEach(t=>{if(count>=t)lv++});return lv;
+function badgeLevelForCount(count){return count>=PLAN_BADGE_TARGET?1:0}
+function badgeValueFor(state,def,counts,metrics){
+ if(def.category==='plan')return counts[def.plan]||0;
+ if(def.category==='level')return metrics.level;
+ if(def.category==='planets')return metrics.planets;
+ return 0;
+}
+function badgeConditionFor(def){
+ if(def.category==='plan')return bodyPlanById(def.plan).name+'の生物 '+def.target+'種';
+ if(def.category==='level')return 'レベル'+def.target+'に到達';
+ if(def.category==='planets')return '惑星を'+def.target+'個訪れる';
+ return '';
 }
 function ensureBadgeState(state){
  if(!Array.isArray(state.badges))state.badges=[];
  const valid=new Set(BADGE_DEFS.map(b=>b.id));
+ /* 旧仕様の体型バッジLv2・Lv3（-2/-3）は廃止。Lv1（15種）はそのまま引き継ぐ */
  state.badges=[...new Set(state.badges.filter(id=>valid.has(id)))];
  if(!Array.isArray(state.visitedSystems))state.visitedSystems=[];
  state.visitedSystems=[...new Set(state.visitedSystems.filter(x=>typeof x==='string'&&x))];
@@ -1269,30 +1303,28 @@ function ensureBadgeState(state){
  return state;
 }
 /* 条件を満たしたバッジを付与し、新しく得た分だけ返す。
-   既存データでは読み込み時に現在の図鑑記録から判定する。 */
+   既存データでは読み込み時に現在の記録から判定する。 */
 function syncBadges(state){
  ensureBadgeState(state);
- const counts=bodyPlanSpeciesCounts(state),earned=new Set(state.badges),fresh=[];
+ const counts=bodyPlanSpeciesCounts(state),metrics=badgeMetrics(state),
+  earned=new Set(state.badges),fresh=[];
  BADGE_DEFS.forEach(b=>{
-  if(counts[b.plan]>=b.target&&!earned.has(b.id)){
+  if(badgeValueFor(state,b,counts,metrics)>=b.target&&!earned.has(b.id)){
    earned.add(b.id);state.badges.push(b.id);
-   fresh.push(Object.assign({},b,{condition:bodyPlanById(b.plan).name+'の生物 '+b.target+'種'}));
+   fresh.push(Object.assign({},b,{condition:badgeConditionFor(b)}));
   }
  });
  return fresh;
 }
 function badgeProgress(state){
  ensureBadgeState(state);
- const counts=bodyPlanSpeciesCounts(state);
- return BODY_PLAN_IDS.map((plan,pi)=>{
-  const count=counts[plan],level=badgeLevelForCount(count);
-  const nextTarget=level<BADGE_TIERS.length?BADGE_TIERS[level]:null;
-  return {id:'plan-'+plan,plan,name:bodyPlanById(plan).name,count,level,
-   value:count,target:nextTarget||BADGE_TIERS[BADGE_TIERS.length-1],nextTarget,
-   earned:level>0,max:level>=BADGE_TIERS.length,icon:'creature',
-   color:BADGE_COLORS[pi%BADGE_COLORS.length],
-   condition:bodyPlanById(plan).name+'の生物 '+count+'種'+
-    (nextTarget?'（次は '+nextTarget+'種で Lv'+(level+1)+'）':'（Lv'+BADGE_TIERS.length+' 到達）')};
+ const counts=bodyPlanSpeciesCounts(state),metrics=badgeMetrics(state);
+ return BADGE_DEFS.map(b=>{
+  const value=badgeValueFor(state,b,counts,metrics),earned=value>=b.target;
+  return Object.assign({},b,{
+   name:b.category==='plan'?bodyPlanById(b.plan).name:b.name,
+   count:value,value,level:earned?1:0,earned,max:earned,nextTarget:earned?null:b.target,
+   condition:badgeConditionFor(b)+'（現在 '+value+' / '+b.target+'）'});
  });
 }
 function recordVisitedSystem(state,systemName){
@@ -1301,13 +1333,13 @@ function recordVisitedSystem(state,systemName){
   state.visitedSystems.push(systemName);
 }
 function defaultState(){
- return {v:28,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
+ return {v:29,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
-  creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
+  creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',dexPlanFilter:'all',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=28;delete out.shipFilter;delete out.shipPlanet;
+ const out=Object.assign(d,s);out.v=29;delete out.shipFilter;delete out.shipPlanet;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -1353,7 +1385,8 @@ function normalizeState(s){
   /* 保存するのは捕まえた生物だけ。遭遇しただけの種は残さない */
   if(!e||!e.species||!e.caughtAt){delete out.speciesDex[id];return}
   ensureBodyPlan(e.species);
-  const owned=out.creatures.find(c=>c.speciesId===e.species.id);
+  e.species.id=id;
+  const owned=out.creatures.find(c=>c.speciesId===id);
   const rawName=e.playerName||(owned&&owned.name);
   const playerName=isPlayerNamed(rawName)?rawName:null;
   e.species.name=playerName||'未知の生物';
@@ -1365,6 +1398,10 @@ function normalizeState(s){
  out.eventCycle=Math.max(0,+s.eventCycle||0);
  ensureBaitState(out,out.currentPlanet||null);
  out.xp=Math.max(0,+s.xp||0);out.level=levelFromXp(out.xp).level;
+ /* 未解放の部屋にいる生物は、解放済みの部屋へ移す */
+ out.creatures.forEach(c=>assignUnlockedRoom(c,out.level));
+ if(!roomUnlocked(out.room,out.level))out.room='forest';
+ if(out.dexPlanFilter!=='all'&&!BODY_PLAN_IDS.includes(out.dexPlanFilter))out.dexPlanFilter='all';
  /* 既存データでも、訪れた惑星・生物・色違い・星系の記録からバッジを判定する */
  syncBadges(out);
  return out;
@@ -1385,7 +1422,7 @@ function namedSpeciesDexEntries(state){
 function registerNamedCreature(state,creature){
  if(!creature||!isPlayerNamed(creature.name))return false;
  const prev=state.speciesDex[creature.speciesId]||{};
- const species=Object.assign({},prev.species||creature,{name:creature.name,playerName:creature.name,unnamed:false});
+ const species=Object.assign({},prev.species||creature,{id:creature.speciesId,name:creature.name,playerName:creature.name,unnamed:false});
  ensureBodyPlan(species);
  state.speciesDex[creature.speciesId]={species,playerName:creature.name,
   seenAt:prev.seenAt||creature.caughtAt,caughtAt:creature.caughtAt,
@@ -1396,6 +1433,8 @@ function registerNamedCreature(state,creature){
 }
 function applyCapture(state,sp,individual,baitId){
  ensureBodyPlan(sp);ensureBodyPlan(individual);
+ /* 未解放の部屋には入れない。解放済みの部屋へ自動配置する */
+ assignUnlockedRoom(individual,state.level);
  if(baitId&&state.bait)state.bait.baits=(state.bait.baits||[]).filter(b=>b.id!==baitId);
  const isNew=!state.speciesDex[sp.id]||!state.speciesDex[sp.id].caughtAt;
  const hasNormal=state.creatures.some(c=>c.speciesId===sp.id&&!c.shiny);
@@ -1457,10 +1496,11 @@ function migrateV9(collection){
   state.xp+=30;
  });
  state.level=levelFromXp(state.xp).level;
+ state.creatures.forEach(c=>assignUnlockedRoom(c,state.level));
  syncBadges(state);
  return state;
 }
-function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:28,state},null,2)}
+function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:29,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -2733,34 +2773,43 @@ function shipHtml(){
   return '<button class="creatureBtn" data-act="creatureCard" data-id="'+c.id+'" data-x="'+clamp(x,13,89)+'" data-y="'+clamp(y,30,86)+'" style="left:'+clamp(x,13,89)+'%;top:'+clamp(y,30,86)+'%" aria-label="'+esc(c.name)+'（'+esc(c.bodyPlanName||'')+'）">'+
   '<canvas class="shipCreature" width="128" height="128" data-id="'+c.id+'"></canvas><span class="tag">'+esc(c.name)+'</span></button>';
  }).join('');
- const list=state.creatures.length?'<div class="list">'+state.creatures.map(c=>
-  '<div class="listRow"><canvas class="thumbCreature" width="140" height="140" data-id="'+c.id+'"></canvas><div class="grow"><b>'+esc(c.name)+'</b> <span class="muted">'+(c.shiny?'色違い':'')+'</span><br>'+
-  '<span class="small muted">'+esc(c.bodyPlanName||'')+' ／ '+esc(c.planetName)+' ／ '+esc(roomById(c.room).name)+'</span></div>'+
-  '<button data-act="creatureCard" data-id="'+c.id+'">見る</button></div>').join('')+'</div>'
-  :'<p class="muted">まだ生物がいない。惑星で捕まえよう。</p>';
+ const list=inRoom.length?'<div class="list">'+inRoom.map(c=>
+  '<button class="listRow creatureListRow" data-act="creatureCard" data-id="'+c.id+'"><canvas class="thumbCreature" width="140" height="140" data-id="'+c.id+'"></canvas><span class="grow"><b>'+esc(c.name)+'</b> <span class="muted">'+(c.shiny?'色違い':'')+'</span><br>'+
+  '<span class="small muted">'+esc(c.bodyPlanName||'')+' ／ '+esc(c.planetName)+'</span></span></button>').join('')+'</div>'
+  :'<p class="muted">この部屋にはまだ生物がいない。</p>';
  const nextRoom=ROOMS.find(r=>r.level>state.level);
  return '<section class="panel shipPanel"><h2>宇宙船</h2>'+
  '<div class="roomTabs corridor">'+tabs+'</div>'+
  (nextRoom?'<p class="small muted nextRoomLine">次の部屋: Lv '+nextRoom.level+'で「'+esc(nextRoom.name)+'」が解放</p>':'')+
- '<div class="sceneWrap habitat"><div class="habitatPlate">'+esc(room.name)+' ／ HABITAT</div>'+
+ '<div class="sceneWrap habitat"><button class="habitatPlate roomTitleBtn" data-act="roomZoom" aria-label="'+esc(room.name)+'を拡大表示">'+esc(room.name)+' ／ HABITAT<span class="roomZoomHint">拡大</span></button>'+
  '<canvas id="roomScene" width="960" height="520"></canvas>'+btns+'</div>'+
  '<div class="actions roomImageActions"><button data-act="saveRoomImage" '+(inRoom.length?'':'disabled')+'>この部屋の生物をまとめて画像保存（'+inRoom.length+'匹）</button></div>'+
  (inRoom.length?'':'<p class="muted">この部屋にはまだ生物がいない。</p>')+
- '</section><section class="panel"><h3>船の生物</h3>'+list+'</section>';
+ '</section><section class="panel"><h3>船の生物（'+esc(room.name)+'）</h3>'+list+'</section>';
 }
 function dexHtml(){
  const tabs='<div class="dexTabs"><button data-act="dexTab" data-tab="planets" class="'+(state.dexTab==='planets'?'on':'')+'">惑星図鑑</button>'+
  '<button data-act="dexTab" data-tab="creatures" class="'+(state.dexTab==='creatures'?'on':'')+'">生物図鑑</button></div>';
  if(state.dexTab==='creatures'){
-  const entries=namedSpeciesDexEntries(state);
-  if(!entries.length)return tabs+'<section class="panel"><p class="muted">名前をつけた生物がまだいない。</p></section>';
-  return tabs+'<div class="grid">'+entries.map(e=>{
-   const sp=e.species,owned=state.creatures.find(c=>c.speciesId===sp.id);
-   return '<div class="cardItem"><canvas class="dexCreature" width="280" height="240" data-sp="'+sp.id+'"></canvas>'+
-   '<h3>'+esc(sp.name)+(e.shinySeen?' <span class="shiny">色違い確認</span>':'')+'</h3>'+
-   '<div class="small muted">'+esc(sp.bodyPlanName||'')+' ／ '+esc(sp.rarityName)+' ／ '+esc(sp.personality)+' ／ 好物 '+FOOD_NAME[sp.favorite]+'</div>'+
-   '<div class="small">'+esc(e.planetName||'')+' ／ 捕獲 '+esc(e.caughtAt)+'</div>'+
-   (owned?'<div class="actions"><button data-act="creatureCard" data-id="'+owned.id+'">「'+esc(owned.name)+'」を見る</button></div>':'')+'</div>';
+  const all=namedSpeciesDexEntries(state);
+  const counts={};all.forEach(e=>{ensureBodyPlan(e.species);
+   const plan=LEGACY_BODY_PLANS[e.species.bodyPlan]||e.species.bodyPlan;
+   counts[plan]=(counts[plan]||0)+1});
+  const filter=state.dexPlanFilter||'all';
+  const options='<option value="all"'+(filter==='all'?' selected':'')+'>すべての型（'+all.length+'種）</option>'+
+   BODY_PLAN_IDS.filter(id=>counts[id]).map(id=>
+    '<option value="'+id+'"'+(filter===id?' selected':'')+'>'+esc(bodyPlanById(id).name)+'（'+counts[id]+'種）</option>').join('');
+  const filterHtml='<div class="dexFilter"><label class="small muted">型で絞る<select id="dexPlanFilter" aria-label="生物図鑑を型で絞る">'+options+'</select></label></div>';
+  if(!all.length)return tabs+filterHtml+'<section class="panel"><p class="muted">名前をつけた生物がまだいない。</p></section>';
+  const entries=filter==='all'?all:all.filter(e=>(LEGACY_BODY_PLANS[e.species.bodyPlan]||e.species.bodyPlan)===filter);
+  if(!entries.length)return tabs+filterHtml+'<section class="panel"><p class="muted">この型の生物はまだいない。</p></section>';
+  return tabs+filterHtml+'<div class="list dexList">'+entries.map(e=>{
+   const sp=e.species;
+   return '<button class="listRow dexRow" data-act="dexCreature" data-sp="'+sp.id+'" aria-label="'+esc(sp.name)+'の詳細を見る">'+
+   '<canvas class="dexCreature" width="140" height="140" data-sp="'+sp.id+'"></canvas>'+
+   '<span class="grow"><b>'+esc(sp.name)+'</b>'+(e.shinySeen?' <span class="shiny">色違い確認</span>':'')+'<br>'+
+   '<span class="small muted">'+esc(sp.bodyPlanName||bodyPlanById(sp.bodyPlan).name)+' ／ '+esc(sp.rarityName)+' ／ '+esc(sp.personality)+' ／ 好物 '+FOOD_NAME[sp.favorite]+'</span><br>'+
+   '<span class="small muted">'+esc(e.planetName||'')+' ／ 捕獲 '+esc(e.caughtAt)+'</span></span></button>';
   }).join('')+'</div>';
  }
  const entries=Object.values(state.planetDex);
@@ -2821,12 +2870,18 @@ function badgeAwardHtml(badges){
  badges.map(b=>'<span>'+badgeIconHtml(b,true)+'<b>'+esc(b.name)+'</b></span>').join('')+'</div></div>';
 }
 function badgeGridHtml(){
- const list=badgeProgress(state),totalLv=list.reduce((a,b)=>a+b.level,0);
- return '<div class="badgeSection"><div class="badgeHead"><h3>バッジ（体型別）</h3><span>合計 Lv '+totalLv+' / '+(list.length*BADGE_TIERS.length)+'</span></div>'+
- '<div class="badgeGrid">'+list.map(b=>
-  '<div class="badgeItem'+(b.earned?' earned':' locked')+'" title="'+esc(b.condition)+'">'+
-  badgeIconHtml(b,b.earned)+'<b>'+esc(b.name.replace(/型$/,''))+'</b>'+
-  '<span>Lv'+b.level+'・'+b.count+(b.nextTarget?'/' +b.nextTarget:'種')+'</span></div>').join('')+
+ const list=badgeProgress(state);
+ const special=list.filter(b=>b.category!=='plan');
+ const plans=list.filter(b=>b.category==='plan');
+ const earnedCount=list.filter(b=>b.earned).length;
+ const item=(b,label)=>'<div class="badgeItem'+(b.earned?' earned':' locked')+'" title="'+esc(b.condition)+'">'+
+  badgeIconHtml(b,b.earned)+'<b>'+esc(label)+'</b>'+
+  '<span>'+b.value+'/'+b.target+'</span></div>';
+ return '<div class="badgeSection"><div class="badgeHead"><h3>バッジ</h3><span>獲得 '+earnedCount+' / '+list.length+'</span></div>'+
+ '<div class="badgeGrid badgeSpecialGrid">'+special.map(b=>
+  item(b,b.category==='level'?'Lv'+b.target:'惑星'+b.target)).join('')+'</div>'+
+ '<div class="badgeSubHead">体型バッジ（各型15種で獲得）</div>'+
+ '<div class="badgeGrid">'+plans.map(b=>item(b,b.name.replace(/型$/,''))).join('')+
  '</div></div>';
 }
 function modalHtml(){
@@ -2911,6 +2966,32 @@ function modalHtml(){
   '<div class="badgeAwardList large">'+(m.badges||[]).map(b=>
    '<span>'+badgeIconHtml(b,true)+'<b>'+esc(b.name)+'</b><small>'+esc(b.condition||'')+'</small></span>').join('')+'</div>'+
   '<div class="actions"><button class="primary" data-act="closeModal">つづける</button></div></div></div>';
+ }
+ if(m.kind==='roomZoom'){
+  const room=roomById(state.room);
+  const inRoom=state.creatures.filter(c=>c.room===state.room);
+  return '<div class="modal"><div class="modalCard roomZoomCard"><h2>'+esc(room.name)+'</h2>'+
+  '<canvas id="roomZoomCv" width="1200" height="680"></canvas>'+
+  '<div class="actions roomZoomActions"><button data-act="closeModal">戻る</button>'+
+  '<button class="primary" data-act="saveRoomImage">写真を撮る（'+inRoom.length+'匹）</button></div></div></div>';
+ }
+ if(m.kind==='dexCreature'){
+  const e=state.speciesDex[m.spId];if(!e||!e.species)return'';
+  const sp=e.species;ensureBodyPlan(sp);
+  const owned=state.creatures.find(c=>c.speciesId===sp.id);
+  return '<div class="modal"><div class="modalCard creatureCard dexCreatureCard"><canvas id="dexCardCv" width="640" height="440"></canvas>'+
+  '<h2>'+esc(sp.name)+(e.shinySeen?' <span class="shiny">色違い確認</span>':'')+'</h2>'+
+  '<div class="muted">'+esc(sp.bodyPlanName||bodyPlanById(sp.bodyPlan).name)+' ／ '+esc(sp.rarityName)+'</div>'+
+  '<div class="rows"><div><span>体型</span><b>'+esc(sp.bodyPlanName||bodyPlanById(sp.bodyPlan).name)+'</b></div>'+
+  '<div><span>性格</span><b>'+esc(sp.personality+(sp.temperament?'・'+sp.temperament:''))+'</b></div>'+
+  '<div><span>好物</span><b>'+FOOD_NAME[sp.favorite]+'</b></div>'+
+  '<div><span>大きさ</span><b>'+esc(sp.size)+'</b></div>'+
+  (owned?'<div><span>部屋</span><b>'+esc(roomById(owned.room).name)+'</b></div>':'')+
+  '<div><span>捕まえた場所</span><b>'+esc(e.planetName||'')+(e.areaName?'・'+esc(e.areaName):'')+'</b></div>'+
+  '<div><span>捕獲日</span><b>'+esc(e.caughtAt)+'</b></div></div>'+
+  '<p class="small muted creatureEcology">'+esc(sp.ecology||'')+'</p>'+
+  '<div class="actions">'+(owned?'<button data-act="creatureCard" data-id="'+owned.id+'">船の生物を見る</button>':'')+
+  '<button class="primary" data-act="closeModal">閉じる</button></div></div></div>';
  }
  if(m.kind==='creature'){
   const c=state.creatures.find(x=>x.id===m.id);if(!c)return'';
@@ -3039,6 +3120,14 @@ function paintModalCanvases(){
  if(nameCv&&modal&&modal.individual)drawCreature(nameCv.getContext('2d'),modal.individual,24,320,320,{});
  const card=document.getElementById('cardCv');
  if(card&&modal&&modal.id){const c=state.creatures.find(x=>x.id===modal.id);if(c)drawCardScene(card.getContext('2d'),c,animFrame,640,440)}
+ const dexCard=document.getElementById('dexCardCv');
+ if(dexCard&&modal&&modal.kind==='dexCreature'){const e=state.speciesDex[modal.spId];
+  if(e){const owned=state.creatures.find(c=>c.speciesId===e.species.id);
+   drawCardScene(dexCard.getContext('2d'),owned||e.species,animFrame,640,440)}}
+ const roomZoom=document.getElementById('roomZoomCv');
+ if(roomZoom&&modal&&modal.kind==='roomZoom'){
+  roomZoom.getContext('2d').drawImage(
+   makeRoomImage(state.room,state.creatures.filter(c=>c.room===state.room),animFrame),0,0)}
  const trapCv=document.getElementById('trapCv');
  if(trapCv&&modal&&(modal.kind==='trap'||modal.kind==='trapResult'))drawTrapScene(trapCv.getContext('2d'),modal,animFrame,640,400);
 }
@@ -3090,8 +3179,8 @@ function paintCanvases(){
    ctx=>drawPlanetArt(ctx,e.planet,360,260)),0,0)});
  document.querySelectorAll('.dexCreature').forEach(cv=>{const e=state.speciesDex[cv.dataset.sp];
   if(e){ensureBodyPlan(e.species);
-   cv.getContext('2d').drawImage(cachedCanvas('dexCreature:'+e.species.id+':'+e.species.bodyPlan,280,240,
-    ctx=>drawCreature(ctx,e.species,24,280,240,{})),0,0)}});
+   cv.getContext('2d').drawImage(cachedCanvas('dexCreature:'+e.species.id+':'+e.species.bodyPlan,140,140,
+    ctx=>drawCreature(ctx,e.species,24,140,140,{})),0,0)}});
  document.querySelectorAll('.thumbCreature').forEach(cv=>{const c=state.creatures.find(x=>x.id===cv.dataset.id);
   if(c){ensureBodyPlan(c);
    cv.getContext('2d').drawImage(cachedCanvas('thumb:'+c.id+':'+c.bodyPlan+':'+c.color+':'+(c.shiny?1:0),140,140,
@@ -3184,6 +3273,14 @@ function startAnimation(){
   if(animFrame%3===0){
    const card=document.getElementById('cardCv');
    if(card&&modal&&modal.id){const c=state.creatures.find(x=>x.id===modal.id);if(c)drawCardScene(card.getContext('2d'),c,animFrame,640,440)}
+   const dexCard=document.getElementById('dexCardCv');
+   if(dexCard&&modal&&modal.kind==='dexCreature'){const e=state.speciesDex[modal.spId];
+    if(e){const owned=state.creatures.find(c=>c.speciesId===e.species.id);
+     drawCardScene(dexCard.getContext('2d'),owned||e.species,animFrame,640,440)}}
+   const roomZoom=document.getElementById('roomZoomCv');
+   if(roomZoom&&modal&&modal.kind==='roomZoom'){
+    roomZoom.getContext('2d').drawImage(
+     makeRoomImage(state.room,state.creatures.filter(c=>c.room===state.room),animFrame),0,0)}
   }
   if(drawNow){paintSelectedCanvas();
    const trapCv=document.getElementById('trapCv');
@@ -3198,43 +3295,59 @@ function downloadBlob(blob,name){
  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
 
-/* 部屋の生物をまとめて1枚の画像にする配置計算（純粋関数） */
-function roomImageLayout(count){
+/* 部屋に生息しているままを撮影したような1枚画像。
+   カード一覧ではなく、部屋の風景の中で生物がいる様子をそのまま描く。 */
+function roomPhotoLayout(count){
  const n=Math.max(1,count||0);
- const cols=n<=1?1:n<=4?2:n<=9?3:n<=16?4:n<=25?5:6;
- const rows=Math.ceil(n/cols),cell=260,header=150,footer=70;
- return {cols,rows,cell,header,footer,width:cols*cell+80,height:header+rows*(cell+80)+footer};
+ const width=1200,height=680;
+ const size=n<=3?300:n<=6?240:n<=10?200:n<=16?164:n<=25?132:104;
+ const cols=Math.max(1,Math.ceil(Math.sqrt(n*1.7)));
+ const rows=Math.ceil(n/cols);
+ const positions=[];
+ for(let i=0;i<n;i++){
+  const col=i%cols,row=Math.floor(i/cols);
+  const inRow=Math.min(cols,n-row*cols);
+  const x=width*(col+1)/(inRow+1);
+  const y=rows===1?height*.58:height*(.34+.5*(row/(rows-1||1)));
+  positions.push({x:Math.round(x),y:Math.round(y),size});
+ }
+ return {width,height,size,cols,rows,positions};
 }
-function makeRoomImage(roomId,creatures){
- const room=roomById(roomId),list=(creatures||[]).slice();
- const layout=roomImageLayout(list.length);
+/* 旧名の互換用 */
+function roomImageLayout(count){return roomPhotoLayout(count)}
+function makeRoomImage(roomId,creatures,frame){
+ const room=roomById(roomId),list=(creatures||[]).slice()
+  .sort((a,b)=>(a.perch||0)-(b.perch||0));
+ const layout=roomPhotoLayout(list.length);
  const cv=document.createElement('canvas');cv.width=layout.width;cv.height=layout.height;
  const ctx=cv.getContext('2d');
- px(ctx,0,0,layout.width,layout.height,'#07101f');
- drawStars(ctx,layout.width,layout.height,'roomimg:'+roomId,90);
- px(ctx,24,24,layout.width-48,layout.height-48,'#0b1626');
- ctx.strokeStyle='#3fd8ff';ctx.lineWidth=6;ctx.strokeRect(24,24,layout.width-48,layout.height-48);
- ctx.fillStyle='#ffe28a';ctx.font='52px DotGothic16, monospace';ctx.textAlign='center';
- ctx.fillText(room.name,layout.width/2,92);
- ctx.fillStyle='#9fc6e8';ctx.font='30px DotGothic16, monospace';
- ctx.fillText('船の生物 '+list.length+'匹',layout.width/2,134);
- list.forEach((c,i)=>{
+ /* 部屋の風景そのもの */
+ ctx.drawImage(cachedCanvas('roomPhotoScene:'+roomId,layout.width,layout.height,
+  cctx=>drawScene(cctx,null,0,'day',layout.width,layout.height,roomId)),0,0);
+ /* 奥の生物から描く。位置は体型に合わせて高さを変える */
+ const placed=list.map((c,i)=>{
   ensureBodyPlan(c);
-  const col=i%layout.cols,row=Math.floor(i/layout.cols);
-  const x=40+col*layout.cell,y=layout.header+row*(layout.cell+80);
-  const scene=document.createElement('canvas');scene.width=layout.cell-16;scene.height=layout.cell-16;
-  drawScene(scene.getContext('2d'),null,0,'day',layout.cell-16,layout.cell-16,roomId);
-  ctx.drawImage(scene,x+8,y);
-  const tmp=document.createElement('canvas');tmp.width=layout.cell-16;tmp.height=layout.cell-16;
-  drawCreature(tmp.getContext('2d'),c,24+i*7,layout.cell-16,layout.cell-16,{});
-  ctx.drawImage(tmp,x+8,y);
-  ctx.fillStyle='#e6eef8';ctx.font=((c.name||'').length>7?'24px':'30px')+' DotGothic16, monospace';ctx.textAlign='center';
-  ctx.fillText((c.name||'未命名')+(c.shiny?' ／ 色違い':''),x+layout.cell/2,y+layout.cell+28);
-  ctx.fillStyle='#9fc6e8';ctx.font='24px DotGothic16, monospace';
-  ctx.fillText(c.bodyPlanName||bodyPlanById(c.bodyPlan).name,x+layout.cell/2,y+layout.cell+58);
+  const pos=layout.positions[i],bp=bodyBase(c.bodyPlan);
+  const lift=(bp==='bird'||bp==='bat'||bp==='butterfly'||c.motion==='fly')?.16:
+   (bp==='jelly'||bp==='crystal'||bp==='tentacle'||bp==='manta')?.1:
+   (bp==='fish'||bp==='octopus'||bp==='seahorse')?.04:0;
+  const size=Math.round(pos.size*clamp(c.scale||1,.82,1.18));
+  return {c,x:pos.x,y:pos.y-layout.height*lift,size};
+ }).sort((a,b)=>a.y-b.y);
+ placed.forEach(({c,x,y,size},i)=>{
+  const tmp=document.createElement('canvas');tmp.width=320;tmp.height=320;
+  drawCreature(tmp.getContext('2d'),c,(frame||24)+i*11,320,320,{});
+  ctx.drawImage(tmp,Math.round(x-size/2),Math.round(y-size/2),size,size);
  });
- ctx.fillStyle='#7dff8a';ctx.font='36px DotGothic16, monospace';ctx.textAlign='center';
- ctx.fillText('PLANET',layout.width/2,layout.height-36);
+ /* 部屋名のプレートだけを添える（名前一覧やカードは付けない） */
+ const label=room.name+' ／ '+list.length+'匹';
+ ctx.font='30px DotGothic16, monospace';
+ const tw=Math.ceil(ctx.measureText(label).width)+36;
+ px(ctx,24,layout.height-66,tw,46,'rgba(2,8,15,.88)');
+ ctx.strokeStyle='#3fd8ff';ctx.lineWidth=3;ctx.strokeRect(24,layout.height-66,tw,46);
+ ctx.fillStyle='#dff7ff';ctx.textAlign='left';ctx.textBaseline='middle';
+ ctx.fillText(label,42,layout.height-42);
+ ctx.textBaseline='alphabetic';
  return cv;
 }
 async function shareCanvasImage(cv,filename,toastMsg){
@@ -3364,7 +3477,8 @@ function bind(root){
     selectedMaterials=[];selectedBaitId=null;selectedTrapType='cage';canvasCache.clear();
     render();toast('データを削除した。');
    }
-   else if(act==='room'){state.room=el.dataset.room;AudioSys.sfx('click');save();render()}
+   else if(act==='room'){if(!roomUnlocked(el.dataset.room,state.level))return;
+    state.room=el.dataset.room;AudioSys.sfx('click');save();render()}
    else if(act==='creatureCard'){const c=state.creatures.find(x=>x.id===el.dataset.id);if(c)AudioSys.voice(c);showModal({kind:'creature',id:el.dataset.id})}
    else if(act==='saveCreature'){const c=state.creatures.find(x=>x.id===el.dataset.id);
     if(c){const n=document.getElementById('renameInput');if(n&&n.value.trim())c.name=n.value.trim().slice(0,16);
@@ -3372,7 +3486,10 @@ function bind(root){
      if(isPlayerNamed(c.name))registerNamedCreature(state,c);
      else{const dex=state.speciesDex[c.speciesId];
       if(dex){delete dex.playerName;if(dex.species){dex.species.name='未知の生物';delete dex.species.playerName;dex.species.unnamed=true}}}
-     c.room=document.getElementById('roomSelect').value;c.perch=+document.getElementById('perchSelect').value;state.room=c.room;}
+     const wantedRoom=document.getElementById('roomSelect').value;
+     c.room=roomUnlocked(wantedRoom,state.level)?wantedRoom:c.room;
+     assignUnlockedRoom(c,state.level);
+     c.perch=+document.getElementById('perchSelect').value;state.room=c.room;}
     const newBadges=syncBadges(state);
     modal=null;screen='ship';save();render();
     if(newBadges.length){AudioSys.sfx('level');showModal({kind:'badges',badges:newBadges})}
@@ -3380,7 +3497,9 @@ function bind(root){
    else if(act==='release'){state.creatures=state.creatures.filter(x=>x.id!==el.dataset.id);modal=null;save();render();toast('惑星へ帰した。')}
    else if(act==='shareCreature'){const c=state.creatures.find(x=>x.id===el.dataset.id);if(c)shareCreatureImage(c)}
    else if(act==='saveRoomImage'){shareRoomImage(state.room)}
+   else if(act==='roomZoom'){AudioSys.sfx('click');showModal({kind:'roomZoom'})}
    else if(act==='dexTab'){state.dexTab=el.dataset.tab;save();render()}
+   else if(act==='dexCreature'){AudioSys.sfx('click');showModal({kind:'dexCreature',spId:el.dataset.sp})}
    else if(act==='export'){const text=exportState(state);
     downloadBlob(new Blob([text],{type:'application/json'}),'planet-save.json');
     const box=document.getElementById('exportBox');if(box)box.innerHTML='<textarea readonly>'+esc(text)+'</textarea>';
@@ -3389,6 +3508,9 @@ function bind(root){
    else if(act==='importFileBtn'){ev.preventDefault();document.getElementById('importFile').click()}
   });
  });
+ const dexFilter=root.querySelector?root.querySelector('#dexPlanFilter'):null;
+ if(dexFilter&&!dexFilter.dataset.bound){dexFilter.dataset.bound='1';
+  dexFilter.addEventListener('change',()=>{state.dexPlanFilter=dexFilter.value;save();render()})}
  const file=root.querySelector?root.querySelector('#importFile'):null;
  if(file&&!file.dataset.bound){file.dataset.bound='1';file.addEventListener('change',()=>{
   const f=file.files[0];if(!f)return;
@@ -3400,10 +3522,10 @@ function bind(root){
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=28')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=29')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
  module.exports={PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,unlockedTrapCount,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
- registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,makeRoomImage,roomImageLayout,bodyBase,BASE_BODY_PLAN_IDS,BODY_SUBTYPES,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
+ registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,PLAN_BADGE_DEFS,SPECIAL_BADGE_DEFS,LEVEL_BADGE_TARGETS,PLANET_BADGE_TARGETS,PLAN_BADGE_TARGET,roomUnlocked,unlockedRooms,assignUnlockedRoom,fallbackRoomFor,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,makeRoomImage,roomImageLayout,roomPhotoLayout,bodyBase,BASE_BODY_PLAN_IDS,BODY_SUBTYPES,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
 }
