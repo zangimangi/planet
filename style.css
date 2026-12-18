@@ -968,3 +968,18 @@ button.creatureBtn:focus-visible,button.orbitPlanet:focus-visible,button.areaNod
  .planetSide.focused .materialPick .grow b{font-size:11.5px}
  .planetSide.focused .materialPick .grow span{font-size:10.5px}
 }
+
+/* v22 体型別バッジ（15/50/100種でレベルアップ）を1画面に収める */
+.badgeGrid{gap:5px}
+.badgeItem{padding:3px 1px 3px;gap:0}
+.badgeIcon{width:34px;height:34px}
+.badgeItem b{font-size:11px}
+.badgeItem span{font-size:10.5px}
+@media(max-width:640px){
+ .badgeGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .badgeItem{padding:2px 0 2px}
+ .badgeIcon{width:28px;height:28px}
+ .badgeItem b{font-size:10px}
+ .badgeItem span{font-size:9.5px}
+ .shipDetailCard .rows div{padding:2px 0}
+}

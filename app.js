@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v21 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v22 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -123,12 +123,12 @@ const KIND_CLIMATES={
  float:['風の層が安定している','雲が厚く湿っている','上昇気流が強い','寒暖差が大きい']
 };
 const KIND_FOCUS={
- forest:[['insect','butterfly','plant'],['beast','bird','spider'],['fungus','mollusk','amphibian'],['bat','ghost','serpent']],
- desert:[['reptile','serpent','insect'],['beast','bird','spider'],['crustacean','crab','mech'],['plant','mollusk','ghost']],
+ forest:[['insect','butterfly','plant'],['beast','bird','spider'],['fungus','mollusk','amphibian'],['bat','fungus','serpent']],
+ desert:[['reptile','serpent','insect'],['beast','bird','spider'],['crustacean','crab','spider'],['plant','mollusk','serpent']],
  water:[['fish','seahorse','turtle'],['octopus','jelly','mollusk'],['crab','crustacean','amphibian'],['bird','insect','plant']],
- rock:[['reptile','spider','bat'],['crystal','mech','ghost'],['crustacean','mollusk','insect'],['beast','bird','serpent']],
- snow:[['beast','bird','turtle'],['fish','amphibian','ghost'],['crystal','mech','insect'],['bat','spider','plant']],
- float:[['jelly','bird','butterfly'],['crystal','ghost','mech'],['insect','bat','plant'],['beast','mollusk','spider']]
+ rock:[['reptile','spider','bat'],['crystal','spider','tentacle'],['crustacean','mollusk','insect'],['beast','bird','serpent']],
+ snow:[['beast','bird','turtle'],['fish','amphibian','mollusk'],['crystal','spider','insect'],['bat','spider','plant']],
+ float:[['jelly','bird','butterfly'],['crystal','manta','tentacle'],['insect','bat','plant'],['beast','mollusk','spider']]
 };
 const KIND_ACCENTS=['#3fd8ff','#2fe8c8','#7dff8a','#ffe28a','#ffb347','#ff8ab0','#c792ff','#ffffff','#ff7a3d','#8ef6ff'];
 function planetKindFor(seed,type){
@@ -430,18 +430,18 @@ const BODY_PLANS={
   voice:{waves:['sine','triangle'],base:[500,1100],labels:['ポフッ','モワモワ','ポロン','フワ']},
   adaptations:['傘から胞子を放ち、湿った場所に新しい仲間を増やす','菌糸を地中に広げ、森の木々と栄養を分け合う','暗い場所では傘の裏が淡く光る'],
   traits:['雨上がりに急に大きくなる','傘を叩くと胞子が舞う','湿った倒木がお気に入り','眠ると傘が少し閉じる']},
- mech:{name:'機械型',motions:['hover','walk'],foods:['nectar','fruit','bug'],personalities:['好奇心旺盛','マイペース','人懐こい','警戒心が強い'],
-  sizes:['小さい','中くらい','大きい'],eyes:['star','dot','big'],patterns:['stripes','diamond','speckle','stars','none'],
-  colors:['#c9d6e8','#3fd8ff','#ffe28a','#ff7a3d','#7dff8a','#c792ff'],
-  voice:{waves:['square','triangle'],base:[600,1500],labels:['ピポ','ビビッ','ピロロ','カチッ']},
-  adaptations:['金属の体とセンサーで環境を測り、光で充電して動く','関節が伸縮し、狭い場所や高い場所にも届く','古い探査機の部品を取り込んで体を修理する'],
-  traits:['嬉しいとランプが点滅する','光る物を集めて並べる','充電中は小さく唸る','頭のアンテナが感情で動く']},
- ghost:{name:'幽霊型',motions:['drift','hover'],foods:['nectar','nectar','fruit'],personalities:['臆病','のんびり','甘えん坊','マイペース'],
-  sizes:['中くらい','小さい','大きい'],eyes:['sleepy','dot','big'],patterns:['stars','crescent','speckle','spots','none'],
-  colors:['#e8f4ff','#c792ff','#8ef6ff','#ffd8e8','#7dffc8','#f4f1de'],
-  voice:{waves:['sine'],base:[460,1020],labels:['ヒュ〜','ポワン','フワァ','リン']},
-  adaptations:['半透明の体で壁や岩の隙間をすり抜け、音もなく漂う','周囲の温度を少し下げ、霧の中で姿を隠す','強い光を避け、月明かりの下で活発になる'],
-  traits:['驚くと体が薄くなる','冷たい場所が落ち着く','仲間の影に隠れるのが上手い','眠ると小さな霧になる']},
+ tentacle:{name:'触手型',motions:['drift','swim'],foods:['fish','bug','nectar'],personalities:['好奇心旺盛','マイペース','臆病','人懐こい'],
+  sizes:['中くらい','大きい','小さい'],eyes:['big','dot','star'],patterns:['spots','speckle','stripes','crescent','none'],
+  colors:['#c792ff','#ff8ab0','#2fe8c8','#3fd8ff','#e07a5f','#7dffc8'],
+  voice:{waves:['sine','triangle'],base:[380,900],labels:['ニュル','ポコポコ','クネクネ','プク']},
+  adaptations:['体から伸びる触手で岩や木に絡みつき、獲物や木の実を器用につかむ','触手の先の感覚器官で匂いと振動を読み、暗い場所でも餌を探し当てる','発光器官を触手の先に持ち、仲間への合図や獲物のおびき寄せに使う'],
+  traits:['触手をくるりと巻いて挨拶する','気分で触手の色がゆっくり変わる','物に触れて確かめる癖がある','眠ると触手が小さく丸まる']},
+ manta:{name:'膜翼型',motions:['fly','glide'],foods:['nectar','bug','fruit'],personalities:['のんびり','好奇心旺盛','臆病','マイペース'],
+  sizes:['中くらい','大きい','小さい'],eyes:['dot','big','sleepy'],patterns:['spots','crescent','speckle','stripes','none'],
+  colors:['#8ef6ff','#c792ff','#3fd8ff','#ff9de2','#7dffc8','#f4f1de'],
+  voice:{waves:['sine'],base:[560,1150],labels:['フワァ','ヒュ〜','ポワン','リン']},
+  adaptations:['薄い膜の翼を波打たせて風や水流に乗り、音もなく滑空する','膜の裏側の発光器官で暗闇を照らし、仲間と合図を交わす','眼柄を伸ばして周囲を見回し、危険では膜を閉じて身を隠す'],
+  traits:['滑空しながらくるりと回転する','膜の模様が光で透けて見える','風の強い日は高い場所で休む','眠ると膜で体を包む']},
  crab:{name:'カニ型',motions:['scuttle'],foods:['fish','fruit','bug'],personalities:['警戒心が強い','食いしん坊','好奇心旺盛','マイペース'],
   sizes:['中くらい','大きい','小さい'],eyes:['dot','big'],patterns:['spots','stripes','speckle','diamond','none'],
   colors:['#ff7a3d','#e07a5f','#3fd8ff','#ffe28a','#c792ff','#2fe8c8'],
@@ -458,21 +458,23 @@ Object.values(BODY_PLANS).forEach(def=>{
 });
 const BODY_PLAN_IDS=Object.keys(BODY_PLANS);
 const bodyPlanById=id=>BODY_PLANS[id]||BODY_PLANS.beast;
+/* 旧セーブの機械型・幽霊型は有機的な体型へ読み替える */
+const LEGACY_BODY_PLANS={mech:'tentacle',ghost:'manta'};
 function bodyPlanWeights(env){
  env=env||{};
  const type=env.typeId?PLANET_TYPES.find(t=>t.id===env.typeId):null;
  const roomHabitat={aquarium:'water',floating:'float',snow:'snow',forest:'forest',mushroom:'forest',desert:'desert',volcano:'rock',crystal:'rock'};
  const habitat=env.habitat||(type&&type.habitat)||roomHabitat[env.room]||'forest';
  const area=String(env.areaName||'');
- const w={fish:2,insect:5,bird:5,beast:6,reptile:4,jelly:2,crustacean:4,plant:4,amphibian:3,mollusk:3,crystal:2,serpent:3,turtle:3,bat:3,octopus:2,seahorse:2,spider:4,butterfly:4,fungus:3,mech:2,ghost:2,crab:3};
+ const w={fish:2,insect:5,bird:5,beast:6,reptile:4,jelly:2,crustacean:4,plant:4,amphibian:3,mollusk:3,crystal:2,serpent:3,turtle:3,bat:3,octopus:2,seahorse:2,spider:4,butterfly:4,fungus:3,tentacle:2,manta:2,crab:3};
  const add=(id,n)=>{w[id]=Math.max(.4,(w[id]||0)+n)};
  const base={
   water:{fish:36,jelly:10,crustacean:10,amphibian:10,mollusk:8,bird:4,insect:3,plant:3,octopus:16,seahorse:12,crab:14,turtle:12,serpent:4},
-  float:{jelly:28,bird:24,crystal:10,insect:8,beast:4,plant:4,mollusk:3,bat:12,butterfly:12,ghost:10,mech:6},
-  snow:{beast:32,bird:20,fish:8,insect:6,amphibian:5,crystal:6,reptile:4,plant:4,turtle:6,ghost:8,mech:4,bat:5},
+  float:{jelly:28,bird:24,crystal:10,insect:8,beast:4,plant:4,mollusk:3,bat:12,butterfly:12,manta:14,tentacle:8},
+  snow:{beast:32,bird:20,fish:8,insect:6,amphibian:5,crystal:6,reptile:4,plant:4,turtle:6,manta:6,spider:4,bat:5},
   forest:{insect:22,beast:18,bird:14,plant:12,amphibian:6,reptile:4,mollusk:4,spider:14,butterfly:14,fungus:12,serpent:8,bat:6},
-  desert:{reptile:26,beast:18,insect:12,crustacean:10,bird:8,plant:4,mollusk:2,serpent:16,spider:10,crab:6,mech:5},
-  rock:{reptile:22,crustacean:14,beast:14,crystal:12,insect:8,mollusk:5,plant:4,bird:2,serpent:10,spider:12,bat:12,ghost:8,mech:8,turtle:5}
+  desert:{reptile:26,beast:18,insect:12,crustacean:10,bird:8,plant:4,mollusk:2,serpent:16,spider:10,crab:6,spider:5},
+  rock:{reptile:22,crustacean:14,beast:14,crystal:12,insect:8,mollusk:5,plant:4,bird:2,serpent:10,spider:12,bat:12,tentacle:8,fungus:8,turtle:5}
  }[habitat]||{};
  Object.entries(base).forEach(([id,n])=>add(id,n));
  const typeMods={
@@ -484,9 +486,9 @@ function bodyPlanWeights(env){
   crystal:{crystal:38,crustacean:10,insect:6},volcano:{reptile:30,beast:12,crystal:8,insect:4},
   radiation:{insect:16,reptile:12,crystal:12,plant:8,mollusk:6},storm:{bird:34,jelly:14,insect:10},
   coral:{fish:26,crustacean:14,jelly:10,mollusk:10,crab:18,octopus:12,seahorse:12},aurora:{beast:22,bird:16,fish:8,crystal:8},
-  deepsea:{fish:28,jelly:24,mollusk:14,crustacean:10,octopus:20,ghost:10},gravity:{jelly:26,bird:20,crystal:18,insect:8},
-  skyisland:{bird:36,insect:16,beast:10,plant:8,jelly:8},twinmoon:{beast:16,insect:12,bird:10,plant:10,amphibian:6,bat:16,ghost:16,butterfly:8},
-  crystalcave:{crystal:28,mollusk:12,crustacean:10,insect:8,fish:8,bat:18,spider:12,ghost:12},magnetic:{crystal:26,bird:14,jelly:12,insect:10,mech:22,ghost:8},
+  deepsea:{fish:28,jelly:24,mollusk:14,crustacean:10,octopus:20,tentacle:14},gravity:{jelly:26,bird:20,crystal:18,insect:8},
+  skyisland:{bird:36,insect:16,beast:10,plant:8,jelly:8},twinmoon:{beast:16,insect:12,bird:10,plant:10,amphibian:6,bat:16,manta:16,butterfly:8},
+  crystalcave:{crystal:28,mollusk:12,crustacean:10,insect:8,fish:8,bat:18,spider:12,tentacle:12},magnetic:{crystal:26,bird:14,jelly:12,insect:10,tentacle:12,manta:10},
   ember:{reptile:28,beast:10,insect:8,crystal:8},prism:{crystal:30,bird:18,jelly:16,insect:12,plant:8}
  }[(type&&type.baseId)||env.typeId]||{};
  Object.entries(typeMods).forEach(([id,n])=>add(id,n));
@@ -503,13 +505,13 @@ function bodyPlanWeights(env){
  if(/雪|氷|吹雪|オーロラ|針葉樹/.test(area)){add('beast',12);add('bird',8);add('fish',5)}
  if(/小島|島|丘|平原|尾根|塔/.test(area)){add('bird',9);add('beast',7);add('insect',6)}
  if(/花|花畑|蜜/.test(area)){add('butterfly',18);add('insect',8);add('plant',6)}
- if(/洞窟|地下|洞|裂け目|回廊/.test(area)){add('bat',16);add('spider',12);add('ghost',10);add('fungus',8)}
+ if(/洞窟|地下|洞|裂け目|回廊/.test(area)){add('bat',16);add('spider',12);add('tentacle',10);add('fungus',8)}
  if(/海|珊瑚|潮|入り江|湾|岩礁|淵/.test(area)){add('octopus',14);add('seahorse',12);add('crab',12);add('turtle',10)}
  if(/菌|胞子|倒木|朽ち木/.test(area)){add('fungus',20);add('mollusk',8)}
- if(/廃墟|磁|鉄|機械|塔/.test(area)){add('mech',14);add('crystal',8)}
- if(/月|夜|星|影|霧/.test(area)){add('bat',10);add('ghost',12);add('spider',6)}
+ if(/廃墟|磁|鉄|塔/.test(area)){add('spider',10);add('crystal',8);add('tentacle',6)}
+ if(/月|夜|星|影|霧/.test(area)){add('bat',10);add('manta',12);add('spider',6)}
  if(/砂|岩|石|谷/.test(area)){add('serpent',10);add('spider',6)}
- if(Array.isArray(env.focus))env.focus.forEach((id,i)=>add(id,34-i*7));
+ if(Array.isArray(env.focus))env.focus.forEach((id,i)=>add(LEGACY_BODY_PLANS[id]||id,34-i*7));
  return w;
 }
 function pickBodyPlan(weights,g,slot){
@@ -548,8 +550,8 @@ function planParts(plan,pg){
   spider:{head:['round','flat'],ears:['none','tuft'],limbs:['eightlegs'],tail:['abdomen']},
   butterfly:{head:['round','small'],ears:['antenna','club'],limbs:['bigwings'],tail:['swallow','none']},
   fungus:{head:['cap','bell','flatcap'],ears:['none','leaf'],limbs:['arms','none'],tail:['root','none']},
-  mech:{head:['box','dome','visor'],ears:['antenna','dish','none'],limbs:['arms','hover'],tail:['cable','none']},
-  ghost:{head:['round','hood'],ears:['none','tuft'],limbs:['arms','none'],tail:['wavy']},
+  tentacle:{head:['dome','round','bell'],ears:['eyestalk','antenna','none'],limbs:['tentacles','arms'],tail:['none','curl']},
+  manta:{head:['flat','round'],ears:['eyestalk','none'],limbs:['membrane'],tail:['long','none']},
   crab:{head:['wide','round'],ears:['eyestalk','antenna'],limbs:['bigclaws'],tail:['none']}
  }[plan]||{};
  const decorOptions={
@@ -559,7 +561,7 @@ function planParts(plan,pg){
   mollusk:['none','leaf','star','ring'],crystal:['none','star','ring','spikes'],serpent:['none','crest','horn','spikes'],
   turtle:['none','leaf','star','spikes'],bat:['none','tuft','horn','star'],octopus:['none','star','ring','leaf'],
   seahorse:['none','crest','star','fin'],spider:['none','spikes','tuft','star'],butterfly:['none','antenna','star','leaf'],
-  fungus:['none','leaf','star','spikes'],mech:['none','antenna','ring','star'],ghost:['none','star','ring','tuft'],
+  fungus:['none','leaf','star','spikes'],tentacle:['none','star','ring','crest'],manta:['none','star','ring','leaf'],
   crab:['none','spikes','star','antenna']}[plan]||['none','star','leaf'];
  return {body:plan,head:pg.pick(options.head||['round']),ears:pg.pick(options.ears||['none']),
   limbs:pg.pick(options.limbs||['legs']),tail:pg.pick(options.tail||['none']),decor:pg.pick(decorOptions)};
@@ -572,7 +574,17 @@ function planVoice(plan,pg){
 /* 旧セーブの生物にも体型を後付けする。種IDから決まるので同じ種は同じ体型になる */
 function ensureBodyPlan(entity){
  if(!entity||typeof entity!=='object')return entity;
- const current=entity.bodyPlan||(entity.parts&&entity.parts.body);
+ let current=entity.bodyPlan||(entity.parts&&entity.parts.body);
+ if(LEGACY_BODY_PLANS[current]){
+  /* 機械型・幽霊型の旧データは触手型・膜翼型へ移し、姿と説明を作り直す */
+  current=LEGACY_BODY_PLANS[current];
+  const def=bodyPlanById(current),pg=rngFrom('legacy-plan:'+(entity.speciesId||entity.id||entity.name||'creature')+':'+current);
+  entity.bodyPlan=current;entity.bodyPlanName=def.name;
+  entity.adaptation=pg.pick(def.adaptations);entity.motion=pg.pick(def.motions);
+  entity.parts=Object.assign({},entity.parts,planParts(current,pg));
+  entity.voice=planVoice(current,pg);
+  if(entity.ecology)entity.ecology=entity.ecology.replace(/機械型|幽霊型/g,def.name);
+ }
  if(BODY_PLANS[current]){
   entity.bodyPlan=current;entity.bodyPlanName=bodyPlanById(current).name;
   if(!entity.adaptation)entity.adaptation=bodyPlanById(current).adaptations[0];
@@ -746,7 +758,7 @@ function materialsForArea(planet,areaIndex){
 /* ---------- 惑星イベント ---------- */
 const PLANET_EVENTS=[
  {id:'meteor',name:'流星群',types:['crystal','rock','twinmoon','magnetic','prism','aurora'],night:true,
-  plans:['crystal','mech','jelly','bird'],trait:'光る',desc:'流れ星の欠片が光る素材を増やす'},
+  plans:['crystal','tentacle','jelly','bird'],trait:'光る',desc:'流れ星の欠片が光る素材を増やす'},
  {id:'tide',name:'大潮',types:['ocean','coral','wetland','deepsea'],plans:['fish','crab','octopus','turtle'],
   trait:'塩気',desc:'潮が満ち、水辺の生物と素材が集まる'},
  {id:'spore',name:'胞子の舞う日',types:['fungal','moss','jungle','wetland'],plans:['plant','fungus','butterfly','insect'],
@@ -761,7 +773,7 @@ const PLANET_EVENTS=[
   trait:'甘い',desc:'風に乗って空の生物が集まる'},
  {id:'ember',name:'残り火の舞い',types:['volcano','ember'],plans:['reptile','crystal','insect'],
   trait:'香ばしい',desc:'火の粉に誘われて生物が顔を出す'},
- {id:'magnetic',name:'磁気のうねり',types:['magnetic','prism','crystal','crystalcave'],plans:['crystal','mech','jelly','bird'],
+ {id:'magnetic',name:'磁気のうねり',types:['magnetic','prism','crystal','crystalcave'],plans:['crystal','tentacle','jelly','bird'],
   trait:'光る',desc:'磁気が光る素材と生物を引き寄せる'},
  {id:'snow',name:'雪明かり',types:['ice','aurora'],plans:['beast','bird','fish'],
   trait:'みずみずしい',desc:'雪の反射で足跡と生物が見つけやすい'}
@@ -900,14 +912,14 @@ function creatureGenome(g,def){
 }
 function genSpecies(planet,areaIndex,daypart,slot,event){
  const type=typeById(planet.typeId);
- const key=[planet.seed,planet.typeId,areaIndex,daypart,slot,event&&slot===2?event.id:''].join(':');
+ const key=[planet.seed,planet.typeId,areaIndex,daypart,slot,event&&(slot===2||slot>=7)?event.id:''].join(':');
  const g=rngFrom('species:'+key);
  const rarityRoll=g.r();
  const rarity=rarityRoll>.97?'legendary':rarityRoll>.88?'rare':rarityRoll>.62?'uncommon':'common';
  const areaName=(planet.areas&&planet.areas[areaIndex]&&planet.areas[areaIndex].name)||'';
  const kind=planetKind(planet);
  const weights=bodyPlanWeights({typeId:planet.typeId,habitat:type.habitat,room:type.room,areaName,focus:kind.focus});
- if(event&&slot===2)event.plans.forEach(id=>{weights[id]=(weights[id]||0)+55});
+ if(event&&(slot===2||slot>=7))event.plans.forEach(id=>{weights[id]=(weights[id]||0)+55});
  const plan=pickBodyPlan(weights,g,slot);
  const def=bodyPlanById(plan);
  /* 旧生成と同じ順序で乱数を消費し、種名などの安定性を保つ */
@@ -959,11 +971,10 @@ function genSpecies(planet,areaIndex,daypart,slot,event){
  return sp;
 }
 function speciesForArea(planet,areaIndex,daypart,event){
- const out=[];
- for(let slot=0;slot<3;slot++)out.push(genSpecies(planet,areaIndex,daypart,slot,event));
- /* 昼夜どちらにも出る種を1つ混ぜる */
- out.push(genSpecies(planet,areaIndex,'both',7+areaIndex));
- return out;
+ /* 一場面の生物は最大3匹まで。昼夜どちらにも出る種を1つ混ぜる */
+ return [genSpecies(planet,areaIndex,daypart,0,event),
+  genSpecies(planet,areaIndex,daypart,1,event),
+  genSpecies(planet,areaIndex,'both',7+areaIndex,event)];
 }
 function makeIndividual(sp,opts){
  ensureBodyPlan(sp);
@@ -1024,23 +1035,15 @@ function cumulativeXpForLevel(level){
  let total=0;for(let lv=1;lv<level;lv++)total+=xpForLevel(lv);return total;
 }
 
-/* ---------- バッジ（勲章） ---------- */
-const BADGE_DEFS=[
- {id:'planet-1',name:'初の着陸',metric:'planets',target:1,icon:'planet',color:'#3fd8ff'},
- {id:'planet-5',name:'惑星巡り',metric:'planets',target:5,icon:'planet',color:'#2fe8c8'},
- {id:'planet-10',name:'星の旅人',metric:'planets',target:10,icon:'planet',color:'#7dff8a'},
- {id:'planet-25',name:'銀河の記録者',metric:'planets',target:25,icon:'planet',color:'#ffe28a'},
- {id:'species-1',name:'初の命名',metric:'species',target:1,icon:'creature',color:'#ff8ab0'},
- {id:'species-5',name:'収集家',metric:'species',target:5,icon:'creature',color:'#ffb347'},
- {id:'species-10',name:'図鑑編纂者',metric:'species',target:10,icon:'creature',color:'#c792ff'},
- {id:'species-25',name:'生命の守り手',metric:'species',target:25,icon:'creature',color:'#ffe28a'},
- {id:'shiny-1',name:'色違い発見',metric:'shiny',target:1,icon:'sparkle',color:'#8ef6ff'},
- {id:'shiny-3',name:'きらめき収集家',metric:'shiny',target:3,icon:'sparkle',color:'#ff9de2'},
- {id:'system-3',name:'星系渡り',metric:'systems',target:3,icon:'orbit',color:'#7dffc8'},
- {id:'system-10',name:'深宇宙探査',metric:'systems',target:10,icon:'orbit',color:'#ffe28a'}
-];
-const BADGE_METRIC_LABELS={planets:'訪れた惑星',species:'名前をつけた生物',
- shiny:'色違いの種',systems:'訪れた星系'};
+/* ---------- バッジ（体型別・レベル制） ---------- */
+/* 体型ごとに、その体型の生物を15種・50種・100種集めるごとに
+   バッジのレベルが上がる。数えるのは命名して図鑑登録された異なる種で、
+   同じ種の重複は数えない。 */
+const BADGE_TIERS=[15,50,100];
+const BADGE_COLORS=['#3fd8ff','#7dff8a','#ffb347','#ff8ab0','#c792ff','#2fe8c8','#ffe28a','#8ef6ff'];
+const BADGE_DEFS=BODY_PLAN_IDS.flatMap((plan,pi)=>BADGE_TIERS.map((target,i)=>({
+ id:'plan-'+plan+'-'+(i+1),name:bodyPlanById(plan).name+'バッジ Lv'+(i+1),
+ plan,level:i+1,target,icon:'creature',color:BADGE_COLORS[pi%BADGE_COLORS.length]})));
 function visitedPlanetCount(state){
  const ids=new Set();
  Object.keys(state.visited||{}).forEach(id=>{if(state.visited[id])ids.add(id)});
@@ -1069,6 +1072,20 @@ function badgeMetrics(state){
   shiny:shinySpeciesCount(state),
   systems:visitedSystemNames(state).length};
 }
+/* 体型ごとの「命名して図鑑登録された異なる種」の数 */
+function bodyPlanSpeciesCounts(state){
+ const sets={};BODY_PLAN_IDS.forEach(id=>{sets[id]=new Set()});
+ namedSpeciesDexEntries(state).forEach(e=>{
+  const sp=e.species;ensureBodyPlan(sp);
+  const plan=LEGACY_BODY_PLANS[sp.bodyPlan]||sp.bodyPlan;
+  if(sets[plan]&&sp.id)sets[plan].add(sp.id);
+ });
+ const counts={};BODY_PLAN_IDS.forEach(id=>{counts[id]=sets[id].size});
+ return counts;
+}
+function badgeLevelForCount(count){
+ let lv=0;BADGE_TIERS.forEach(t=>{if(count>=t)lv++});return lv;
+}
 function ensureBadgeState(state){
  if(!Array.isArray(state.badges))state.badges=[];
  const valid=new Set(BADGE_DEFS.map(b=>b.id));
@@ -1081,24 +1098,31 @@ function ensureBadgeState(state){
  return state;
 }
 /* 条件を満たしたバッジを付与し、新しく得た分だけ返す。
-   既存データでは読み込み時に現在の記録から判定する。 */
+   既存データでは読み込み時に現在の図鑑記録から判定する。 */
 function syncBadges(state){
  ensureBadgeState(state);
- const metrics=badgeMetrics(state),earned=new Set(state.badges),fresh=[];
+ const counts=bodyPlanSpeciesCounts(state),earned=new Set(state.badges),fresh=[];
  BADGE_DEFS.forEach(b=>{
-  if(metrics[b.metric]>=b.target&&!earned.has(b.id)){
-   earned.add(b.id);state.badges.push(b.id);fresh.push(b);
+  if(counts[b.plan]>=b.target&&!earned.has(b.id)){
+   earned.add(b.id);state.badges.push(b.id);
+   fresh.push(Object.assign({},b,{condition:bodyPlanById(b.plan).name+'の生物 '+b.target+'種'}));
   }
  });
  return fresh;
 }
 function badgeProgress(state){
  ensureBadgeState(state);
- const metrics=badgeMetrics(state),earned=new Set(state.badges);
- return BADGE_DEFS.map(b=>Object.assign({},b,{
-  value:Math.min(metrics[b.metric],b.target),rawValue:metrics[b.metric],
-  earned:earned.has(b.id),
-  condition:BADGE_METRIC_LABELS[b.metric]+' '+b.target}));
+ const counts=bodyPlanSpeciesCounts(state);
+ return BODY_PLAN_IDS.map((plan,pi)=>{
+  const count=counts[plan],level=badgeLevelForCount(count);
+  const nextTarget=level<BADGE_TIERS.length?BADGE_TIERS[level]:null;
+  return {id:'plan-'+plan,plan,name:bodyPlanById(plan).name,count,level,
+   value:count,target:nextTarget||BADGE_TIERS[BADGE_TIERS.length-1],nextTarget,
+   earned:level>0,max:level>=BADGE_TIERS.length,icon:'creature',
+   color:BADGE_COLORS[pi%BADGE_COLORS.length],
+   condition:bodyPlanById(plan).name+'の生物 '+count+'種'+
+    (nextTarget?'（次は '+nextTarget+'種で Lv'+(level+1)+'）':'（Lv'+BADGE_TIERS.length+' 到達）')};
+ });
 }
 function recordVisitedSystem(state,systemName){
  ensureBadgeState(state);
@@ -1106,13 +1130,13 @@ function recordVisitedSystem(state,systemName){
   state.visitedSystems.push(systemName);
 }
 function defaultState(){
- return {v:21,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
+ return {v:22,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=21;delete out.shipFilter;delete out.shipPlanet;
+ const out=Object.assign(d,s);out.v=22;delete out.shipFilter;delete out.shipPlanet;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -1265,7 +1289,7 @@ function migrateV9(collection){
  syncBadges(state);
  return state;
 }
-function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:21,state},null,2)}
+function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:22,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -1504,7 +1528,19 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  const fr=frame||0,motion=sp.motion||bodyPlanById(plan).motions[0];
  const genome=sp.genome||{};
  const effScale=clamp(opts.scale||sp.scale||1,.62,1.18);
- const s=Math.min(w,h)*.9*effScale;
+ const genome0=sp.genome||{},gx0=genome0.body||1,gy0=genome0.height||1;
+ /* 体型ごとの描画範囲（装飾・触手・翼などを含む）。範囲内に収まるよう縮小し、
+    エリア風景・船の部屋・生物カード・図鑑のどこでも見切れないようにする */
+ const fit={fish:[.58,-.42,.36],insect:[.6,-.55,.44],bird:[.6,-.55,.42],beast:[.6,-.62,.44],
+  reptile:[.68,-.38,.4],jelly:[.48,-.58,.46],crustacean:[.66,-.5,.46],plant:[.55,-.68,.48],
+  amphibian:[.55,-.44,.44],mollusk:[.6,-.52,.46],crystal:[.55,-.64,.46],serpent:[.7,-.52,.46],
+  turtle:[.6,-.44,.4],bat:[.62,-.6,.4],octopus:[.52,-.54,.48],seahorse:[.58,-.6,.48],
+  spider:[.6,-.44,.36],butterfly:[.62,-.72,.36],fungus:[.5,-.56,.48],tentacle:[.58,-.56,.48],
+  manta:[.68,-.5,.44],crab:[.7,-.54,.32]}[plan]||[.62,-.6,.46];
+ /* 装飾の突出と動きの振幅（跳ね・揺れ）の分も余白に含める */
+ const fitX=fit[0]+.04,fitTop=fit[1]-.12,fitBottom=fit[2]+.06;
+ const s=Math.min(Math.min(w,h)*.92*effScale,
+  w*.96/(2*fitX*gx0),h*.94/((fitBottom-fitTop)*gy0));
  let bob=Math.sin(fr/9)*s*.025,sway=0;
  if(motion==='hop')bob=-Math.abs(Math.sin(fr/7))*s*.09;
  else if(motion==='swim'){bob=Math.sin(fr/11)*s*.035;sway=Math.sin(fr/13)*s*.045}
@@ -1517,19 +1553,19 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  else if(motion==='glide')sway=Math.sin(fr/24)*s*.02;
  else if(motion==='dart'){sway=Math.sin(fr/6)*s*.03;bob=Math.sin(fr/5)*s*.02}
  else if(motion==='sleepy')bob=Math.sin(fr/22)*s*.012;
- const cx=w/2+sway,cy=h*.56+bob;
+ const cx=w/2+sway,cy=h/2-(fitTop+fitBottom)/2*gy0*s+bob;
  const dark='rgba(6,12,20,.55)',ink='#101820',cream='#fff8e8';
  ctx.clearRect(0,0,w,h);
  if(sp.shiny){
-  for(let i=4;i>0;i--)px(ctx,cx-s*.19*i,cy-s*.19*i,s*.38*i,s*.38*i,'rgba(255,226,138,'+(.05+(4-i)*.06)+')');
+  for(let i=3;i>0;i--)px(ctx,cx-s*.11*i,cy-s*.11*i,s*.22*i,s*.22*i,'rgba(255,226,138,'+(.05+(3-i)*.06)+')');
   const gg=rngFrom('shiny'+(sp.id||sp.name));
-  for(let i=0;i<9;i++){const a=gg.r()*6.28+fr/40,d=s*(.42+gg.r()*.3);
+  for(let i=0;i<9;i++){const a=gg.r()*6.28+fr/40,d=s*(.3+gg.r()*.16);
    const sx=cx+Math.cos(a)*d,sy=cy+Math.sin(a)*d*.8;
    px(ctx,sx-7,sy-2,14,4,'#ffe28a');px(ctx,sx-2,sy-7,4,14,'#fff3c4')}
  }
  /* 地面の影（泳ぐ・飛ぶ・漂う体型は薄く） */
- const airy=['fish','bird','jelly','crystal','bat','butterfly','ghost','mech','octopus','seahorse'].includes(plan)||motion==='fly';
- px(ctx,cx-s*.3,h*.9,s*.6,Math.max(4,s*.035),airy?'rgba(0,0,0,.16)':'rgba(0,0,0,.32)');
+ const airy=['fish','bird','jelly','crystal','bat','butterfly','tentacle','manta','octopus','seahorse'].includes(plan)||motion==='fly';
+ px(ctx,cx-s*.3,Math.min(h*.94,cy+fit[2]*gy0*s+s*.03),s*.6,Math.max(4,s*.035),airy?'rgba(0,0,0,.16)':'rgba(0,0,0,.32)');
  const gx=genome.body||1,gy=genome.height||1;
  const B=(x,y,bw,bh,col)=>px(ctx,cx+x*gx*s,cy+y*gy*s,Math.max(2,bw*gx*s),Math.max(2,bh*gy*s),col);
  const P=(pts,col)=>{ctx.fillStyle=col;ctx.beginPath();pts.forEach((p,i)=>{
@@ -1972,51 +2008,56 @@ function drawCreature(ctx,sp,frame,w,h,opts){
   eye(-.07,.06,.95);eye(.07,.06,.95);B(-.03,.15,.06,.02,ink);
   cheek(-.15,.13);cheek(.15,.13);
  }
- else if(plan==='mech'){
-  /* 脚またはホバー */
-  if(parts.limbs==='hover'){
-   blob(0,.36,.26,.08,'rgba(143,246,255,.55)');
-   for(let i=0;i<5;i++)B(-.2+i*.1,.42,.045,.07,'rgba(143,246,255,.7)');
-  }else{
-   B(-.2,.24,.1,.18,dark);B(.1,.24,.1,.18,dark);
-   B(-.25,.4,.2,.045,accent);B(.05,.4,.2,.045,accent);
+ else if(plan==='tentacle'){
+  /* 体の周囲から伸びる触手（先端に発光器官） */
+  for(let i=0;i<7;i++){
+   const x=-.3+i*.1,sw=Math.sin(fr/11+i*1.4)*.05;
+   L([[x,.1],[x+sw*1.6,.28],[x-sw,.44]],i%2?shade(color,.88):color,.055);
+   blob(x-sw,.45,.04,.04,accent);
   }
-  /* 腕 */
-  L([[-.26,-.02],[-.44,.14+Math.sin(fr/10)*.03]],dark,.055);
-  L([[.26,-.02],[.44,.14-Math.sin(fr/10)*.03]],dark,.055);
-  blob(-.45,.16+Math.sin(fr/10)*.03,.06,.06,accent);
-  blob(.45,.16-Math.sin(fr/10)*.03,.06,.06,accent);
-  /* 箱型の体とパネル */
-  B(-.27,-.18,.54,.44,color);
-  B(-.27,-.18,.54,.07,'rgba(255,255,255,.4)');
-  B(-.2,-.04,.4,.22,'#0b1626');
-  pattern(0,.07,.16,.08);
-  for(let i=0;i<4;i++)B(-.16+i*.09,.0,.055,.055,i%2?'#7dff8a':accent);
-  /* 頭とアンテナ */
-  B(-.22,-.44,.44,.27,shade(color,1.05));
-  B(-.17,-.39,.34,.17,'#07101f');
-  eye(-.07,-.3,1);eye(.09,-.3,1);
-  B(-.05,-.22,.1,.02,accent);
-  L([[0,-.44],[0,-.6]],dark,.03);
-  blob(0,-.63,.05,.05,(fr%60)<30?'#ff7a3d':'#ffe28a');
+  L([[-.24,-.02],[-.46,.06+Math.sin(fr/13)*.04],[-.52,-.1]],color,.05);
+  L([[.24,-.02],[.46,.06-Math.sin(fr/13)*.04],[.52,-.1]],color,.05);
+  blob(-.53,-.12,.045,.045,accent);blob(.53,-.12,.045,.045,accent);
+  /* 丸い体と発光する斑点 */
+  blob(0,-.12,.3,.3,color);
+  blob(0,-.2,.2,.2,'rgba(255,255,255,.28)');
+  pattern(0,-.14,.2,.2);
+  for(let i=0;i<5;i++)blob(-.18+i*.09,-.3+(i%2)*.07,.032,.032,accent);
+  /* 眼柄 */
+  const swayEye=Math.sin(fr/14)*.025;
+  L([[-.1,-.36],[-.16+swayEye,-.5]],color,.032);
+  L([[.1,-.36],[.16-swayEye,-.5]],color,.032);
+  blob(-.17+swayEye,-.52,.05,.05,ink);blob(.17-swayEye,-.52,.05,.05,ink);
+  B(-.185+swayEye,-.54,.022,.022,'#fff');B(.155-swayEye,-.54,.022,.022,'#fff');
+  eye(-.11,-.14,1);eye(.11,-.14,1);
+  blob(0,-.01,.04,.04,ink);cheek(-.21,-.04);cheek(.21,-.04);
  }
- else if(plan==='ghost'){
-  ctx.globalAlpha=.88;
-  /* 波打つ裾の体 */
-  blob(0,-.08,.3,.32,color);
-  for(let i=0;i<5;i++){
-   const x=-.24+i*.12,wave=Math.sin(fr/12+i*1.4)*.035;
-   P([[x-.06,.16],[x+.06,.16],[x,.34+wave]],color);
+ else if(plan==='manta'){
+  /* 大きく広がる膜の翼 */
+  const wf=Math.sin(fr/9)*.07;
+  P([[0,-.14],[-.62,-.34-wf],[-.56,.08],[-.3,.2],[0,.14]],shade(color,.82));
+  P([[0,-.14],[.62,-.34-wf],[.56,.08],[.3,.2],[0,.14]],shade(color,.92));
+  P([[0,-.1],[-.44,-.2-wf*.7],[-.38,.1],[0,.1]],'rgba(255,255,255,.22)');
+  P([[0,-.1],[.44,-.2-wf*.7],[.38,.1],[0,.1]],'rgba(255,255,255,.16)');
+  /* 膜の裏の発光器官 */
+  for(let i=0;i<4;i++){
+   blob(-.16-i*.11,-.02+((i%2)*.08)-wf*.4,.032,.032,accent);
+   blob(.16+i*.11,-.02+((i%2)*.08)-wf*.4,.032,.032,accent);
   }
-  blob(0,-.16,.2,.2,'rgba(255,255,255,.45)');
-  pattern(0,-.08,.2,.2);
-  /* 腕 */
-  blob(-.36,.02+Math.sin(fr/13)*.03,.11,.07,color);
-  blob(.36,.02-Math.sin(fr/13)*.03,.11,.07,color);
-  ctx.globalAlpha=1;
-  blob(-.11,-.14,.055,.085,ink);blob(.11,-.14,.055,.085,ink);
-  blob(0,.02,.05,.07,ink);
-  cheek(-.2,-.03);cheek(.2,-.03);
+  /* 細長い尾 */
+  L([[0,.16],[.06,.32],[-.02,.44]],color,.032);
+  blob(-.02,.45,.035,.035,accent);
+  /* 中央の体 */
+  blob(0,-.04,.2,.22,color);
+  blob(0,.06,.13,.12,cream);
+  pattern(0,-.06,.13,.15);
+  /* 眼柄 */
+  L([[-.08,-.22],[-.14,-.38]],color,.03);
+  L([[.08,-.22],[.14,-.38]],color,.03);
+  blob(-.15,-.4,.05,.05,ink);blob(.15,-.4,.05,.05,ink);
+  B(-.165,-.42,.022,.022,'#fff');B(.135,-.42,.022,.022,'#fff');
+  eye(-.07,-.1,.95);eye(.07,-.1,.95);
+  B(-.03,.0,.06,.02,ink);cheek(-.15,-.01);cheek(.15,-.01);
  }
  else if(plan==='crab'){
   /* 脚 */
@@ -2050,7 +2091,7 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  /* 装飾パーツ: 同じ体型でも姿が変わる */
  const decorY={fish:-.34,insect:-.42,bird:-.44,beast:-.5,reptile:-.3,jelly:-.46,crustacean:-.42,plant:-.58,
   amphibian:-.36,mollusk:-.48,crystal:-.56,serpent:-.42,turtle:-.36,bat:-.52,octopus:-.46,seahorse:-.52,
-  spider:-.34,butterfly:-.62,fungus:-.46,mech:-.7,ghost:-.46,crab:-.46}[plan]||-.45;
+  spider:-.34,butterfly:-.62,fungus:-.46,tentacle:-.56,manta:-.44,crab:-.46}[plan]||-.45;
  if(parts.decor==='horn'){P([[-.1,decorY+.08],[-.05,decorY-.1],[0,decorY+.08]],accent);
   P([[.02,decorY+.08],[.08,decorY-.1],[.13,decorY+.08]],accent)}
  else if(parts.decor==='antenna'){L([[0,decorY+.06],[-.12,decorY-.12]],accent,.026);
@@ -2229,9 +2270,9 @@ function spawnScene(){
  sceneCreatures=visibleSpecies().map((sp,i)=>{
   const ev=currentEvent();
   const shiny=g.chance((sp.rarity==='legendary'?.08:.025)+(ev?ev.shinyBonus||0:0));
-  const yBase=(sp.bodyPlan==='bird'||sp.bodyPlan==='bat'||sp.bodyPlan==='butterfly')?54:(sp.bodyPlan==='jelly'||sp.bodyPlan==='crystal'||sp.bodyPlan==='ghost'||sp.bodyPlan==='mech')?58:
+  const yBase=(sp.bodyPlan==='bird'||sp.bodyPlan==='bat'||sp.bodyPlan==='butterfly')?54:(sp.bodyPlan==='jelly'||sp.bodyPlan==='crystal'||sp.bodyPlan==='tentacle'||sp.bodyPlan==='manta')?58:
    sp.motion==='fly'?58:(sp.bodyPlan==='fish'||sp.bodyPlan==='octopus'||sp.bodyPlan==='seahorse')?78:sp.bodyPlan==='amphibian'?74:76;
-  return{sp,shiny,x:12.5+i*25+g.rf(-0.6,0.6),y:yBase+g.rf(-2,2),phase:g.rf(0,6.28),id:sp.id+'-'+i};
+  return{sp,shiny,x:16.7+i*33.3+g.rf(-0.6,0.6),y:yBase+g.rf(-2,2),phase:g.rf(0,6.28),id:sp.id+'-'+i};
  });
  sceneCreatures.forEach(sc=>registerEncounter(state,p,sc.sp));
  save();
@@ -2429,7 +2470,7 @@ function shipHtml(){
  const inRoom=state.creatures.filter(c=>c.room===state.room);
  const btns=inRoom.map((c,i)=>{
   ensureBodyPlan(c);
-  const yBase=(c.bodyPlan==='bird'||c.bodyPlan==='bat'||c.bodyPlan==='butterfly')?42:(c.bodyPlan==='jelly'||c.bodyPlan==='crystal'||c.bodyPlan==='ghost'||c.bodyPlan==='mech')?48:
+  const yBase=(c.bodyPlan==='bird'||c.bodyPlan==='bat'||c.bodyPlan==='butterfly')?42:(c.bodyPlan==='jelly'||c.bodyPlan==='crystal'||c.bodyPlan==='tentacle'||c.bodyPlan==='manta')?48:
    c.motion==='fly'?48:(c.bodyPlan==='fish'||c.bodyPlan==='octopus'||c.bodyPlan==='seahorse')?62:(c.bodyPlan==='plant'||c.bodyPlan==='fungus')?80:78;
   const x=14+(i%5)*18+(c.perch||0)*2,y=yBase-Math.floor(i/5)*24;
   return '<button class="creatureBtn" data-act="creatureCard" data-id="'+c.id+'" data-x="'+clamp(x,13,89)+'" data-y="'+clamp(y,30,86)+'" style="left:'+clamp(x,13,89)+'%;top:'+clamp(y,30,86)+'%" aria-label="'+esc(c.name)+'（'+esc(c.bodyPlanName||'')+'）">'+
@@ -2520,11 +2561,12 @@ function badgeAwardHtml(badges){
  badges.map(b=>'<span>'+badgeIconHtml(b,true)+'<b>'+esc(b.name)+'</b></span>').join('')+'</div></div>';
 }
 function badgeGridHtml(){
- const list=badgeProgress(state),earned=list.filter(b=>b.earned).length;
- return '<div class="badgeSection"><div class="badgeHead"><h3>バッジ</h3><span>'+earned+' / '+list.length+'</span></div>'+
+ const list=badgeProgress(state),totalLv=list.reduce((a,b)=>a+b.level,0);
+ return '<div class="badgeSection"><div class="badgeHead"><h3>バッジ（体型別）</h3><span>合計 Lv '+totalLv+' / '+(list.length*BADGE_TIERS.length)+'</span></div>'+
  '<div class="badgeGrid">'+list.map(b=>
   '<div class="badgeItem'+(b.earned?' earned':' locked')+'" title="'+esc(b.condition)+'">'+
-  badgeIconHtml(b,b.earned)+'<b>'+esc(b.name)+'</b><span>'+b.value+' / '+b.target+'</span></div>').join('')+
+  badgeIconHtml(b,b.earned)+'<b>'+esc(b.name)+'</b>'+
+  '<span>Lv '+b.level+'・'+b.count+(b.nextTarget?' / '+b.nextTarget:'種')+'</span></div>').join('')+
  '</div></div>';
 }
 function modalHtml(){
@@ -2601,7 +2643,7 @@ function modalHtml(){
  if(m.kind==='badges'){
   return '<div class="modal"><div class="modalCard badgeModalCard"><h2>バッジ獲得</h2>'+
   '<div class="badgeAwardList large">'+(m.badges||[]).map(b=>
-   '<span>'+badgeIconHtml(b,true)+'<b>'+esc(b.name)+'</b><small>'+esc(BADGE_METRIC_LABELS[b.metric])+' '+b.target+'</small></span>').join('')+'</div>'+
+   '<span>'+badgeIconHtml(b,true)+'<b>'+esc(b.name)+'</b><small>'+esc(b.condition||'')+'</small></span>').join('')+'</div>'+
   '<div class="actions"><button class="primary" data-act="closeModal">つづける</button></div></div></div>';
  }
  if(m.kind==='creature'){
@@ -3027,10 +3069,10 @@ function bind(root){
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=21')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=22')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
  module.exports={PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,
- registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_METRIC_LABELS,badgeMetrics,badgeProgress,syncBadges,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName};
+ registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName};
 }
