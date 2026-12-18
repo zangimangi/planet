@@ -1147,3 +1147,20 @@ button.habitatPlate.roomTitleBtn .roomZoomHint{pointer-events:none}
  .orbitPlanet .hereBadge{top:-20px}
  .orbitPlanet .hereBadgeDown{top:auto;bottom:-20px}
 }
+
+/* v45 現在地バッジは惑星に接する位置に置き、名前ラベルはその外側に置く。
+   「惑星→現在地→名前」の一列にして、隣の惑星のラベルに見えないようにする */
+.orbitPlanet .hereBadgeBelow{top:auto;bottom:-4px}
+.orbitPlanet .hereBadgeAbove{top:-4px}
+.orbitPlanet .hereBadgeLeftStack{top:50%;left:auto;right:calc(100% + 1px);transform:translateY(-50%)}
+.orbitPlanet .hereBadgeRightStack{top:50%;left:calc(100% + 1px);transform:translateY(-50%)}
+.orbitPlanet .tag.tagStack{bottom:-34px}
+.orbitPlanet .tagUp.tagStack{bottom:auto;top:-34px}
+.orbitPlanet .tagLeft.tagStack{right:calc(100% + 58px)}
+.orbitPlanet .tagRight.tagStack{left:calc(100% + 58px)}
+@media(max-width:640px){
+ .orbitPlanet .tag.tagStack{bottom:-31px}
+ .orbitPlanet .tagUp.tagStack{bottom:auto;top:-31px}
+ .orbitPlanet .tagLeft.tagStack{right:calc(100% + 50px)}
+ .orbitPlanet .tagRight.tagStack{left:calc(100% + 50px)}
+}

@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 5.1.0（資産v44） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 5.2.0（資産v45） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=44;
-const DISPLAY_VERSION='5.1.0';
+const APP_VERSION=45;
+const DISPLAY_VERSION='5.2.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -635,7 +635,7 @@ Object.entries(MAMMAL_PLANS).forEach(([id,def])=>{BODY_PLANS[id]=def});
 Object.values(BODY_PLANS).forEach(def=>{
  def.colors=[...new Set(def.colors.concat(['#ff6b6b','#4ecdc4','#ffe66d','#a78bfa']))];
  def.patterns=[...new Set(def.patterns.concat(['rings','checker','zigzag','heart']))];
- def.eyes=[...new Set(def.eyes.concat(['wink','triple']))];
+ def.eyes=[...new Set(def.eyes.concat(['dot','big','sleepy','star','wink','triple']))];
  def.sizes=def.sizes.concat(['とても小さい','とても大きい']);
 });
 /* 型ごとの動きはモデル生物に合わせる（トカゲは素早く這い回る、カエルは跳ぶ、
@@ -827,6 +827,10 @@ function planParts(plan,pg){
   seahorse:['none','crest','star','fin','ring'],spider:['none','spikes','tuft','star','horn'],butterfly:['none','antenna','star','leaf','ring'],
   fungus:['none','leaf','star','spikes','ring'],tentacle:['none','star','ring','crest','leaf'],manta:['none','star','ring','leaf','crest'],
   crab:['none','spikes','star','antenna','crest']}[plan]||['none','star','leaf'];
+ /* 装飾パーツは全型でランダムに組み合わせ、個体差を大きく出す */
+ Object.keys(decorOptions).forEach(k=>{
+  decorOptions[k]=[...new Set(decorOptions[k].concat(['horn','antenna','crest','fin','leaf','star','spikes','tuft','ring','feather']))];
+ });
  return {body:planId,head:pg.pick(options.head||['round']),ears:pg.pick(options.ears||['none']),
   limbs:pg.pick(options.limbs||['legs']),tail:pg.pick(options.tail||['none']),decor:pg.pick(decorOptions)};
 }
@@ -1204,22 +1208,35 @@ function shiftHue(hex,degrees,satScale,lightDelta){
  return hslToHex(c.h+degrees,c.s*(satScale||1),c.l+(lightDelta||0));
 }
 function creatureGenome(g,def){
- const decorPool=['none','horn','antenna','crest','fin','leaf','star','spikes','tuft','ring'];
+ const decorPool=['none','horn','antenna','crest','fin','leaf','star','spikes','tuft','ring','feather'];
  return {
-  body:Math.round(g.rf(.82,1.2)*1000)/1000,
-  height:Math.round(g.rf(.82,1.2)*1000)/1000,
-  eye:Math.round(g.rf(.72,1.42)*1000)/1000,
+  body:Math.round(g.rf(.78,1.24)*1000)/1000,
+  height:Math.round(g.rf(.78,1.24)*1000)/1000,
+  eye:Math.round(g.rf(.68,1.5)*1000)/1000,
   pattern:Math.round(g.rf(.55,1.8)*1000)/1000,
-  pattern2:g.chance(.42)?g.pick(def.patterns.concat(['rings','checker','zigzag','heart','stars','speckle'])):null,
-  decor2:g.chance(.38)?g.pick(decorPool):null,
+  pattern2:g.chance(.55)?g.pick(def.patterns.concat(['rings','checker','zigzag','heart','stars','speckle'])):null,
+  decor2:g.chance(.5)?g.pick(decorPool):null,
   hue:Math.round(g.rf(-72,72)*10)/10,
   accentHue:Math.round(g.rf(-130,130)*10)/10,
   saturation:Math.round(g.rf(.65,1.4)*1000)/1000,
   lightness:Math.round(g.rf(-.11,.11)*1000)/1000,
-  scale:Math.round(g.rf(.9,1.1)*1000)/1000,
+  scale:Math.round(g.rf(.82,1.22)*1000)/1000,
   cheek:g.ri(0,2),
   belly:g.ri(0,2),
-  pose:g.ri(0,2)
+  pose:g.ri(0,2),
+  /* Alien Creature Generator 仕様の追加軸（既存のランダム仕様に追加する）。
+     基本型の同一性は保ったまま、付属器官・質感・発光・感覚器官・体節で
+     構造的な個体差を大きくし、同じ見た目が実質出ないようにする */
+  appendage:g.pick(['none','fin','arm','tentacle','spikelimb','winglet','none','fin','tentacle']),
+  appendageCount:g.ri(1,3),
+  appendageSide:g.ri(0,2),
+  appendageHue:Math.round(g.rf(-160,160)*10)/10,
+  texture:g.pick(['smooth','scales','fur','shell','chitin','membrane','rough','metallic','smooth','scales']),
+  texture2:g.chance(.45)?g.pick(['scales','fur','shell','membrane','metallic','rough','chitin']):null,
+  glowMark:g.ri(0,2),
+  eyeLayout:g.pick(['normal','normal','compound','triple','stalk','single']),
+  segment:g.chance(.4)?g.ri(1,3):0,
+  organ:g.pick(['none','sac','crestfin','sensorypit','glowcore','none'])
  };
 }
 function genSpecies(planet,areaIndex,daypart,slot,event,playerLevel){
@@ -1294,12 +1311,26 @@ function makeIndividual(sp,opts){
  opts=opts||{};
  const g=rngFrom('ind:'+(opts.seed||Math.random()));
  const shiny=!!opts.shiny;
+ /* 同じ種でも個体ごとに色・模様密度・目・体格へ小さな揺らぎを加え、
+    同じ見た目が重ならないようにする。種としての同一性は保たれる範囲に収める */
+ const gj=sp.genome?Object.assign({},sp.genome):null;
+ if(gj){
+  if(gj.hue!=null)gj.hue=Math.round(clamp(gj.hue+g.rf(-6,6),-80,80)*10)/10;
+  if(gj.accentHue!=null)gj.accentHue=Math.round(clamp(gj.accentHue+g.rf(-10,10),-140,140)*10)/10;
+  if(gj.pattern)gj.pattern=Math.round(clamp(gj.pattern+g.rf(-.15,.15),.5,1.9)*1000)/1000;
+  if(gj.eye)gj.eye=Math.round(clamp(gj.eye+g.rf(-.08,.08),.6,1.6)*1000)/1000;
+  if(gj.body)gj.body=Math.round(clamp(gj.body+g.rf(-.04,.04),.74,1.28)*1000)/1000;
+  if(gj.height)gj.height=Math.round(clamp(gj.height+g.rf(-.04,.04),.74,1.28)*1000)/1000;
+  if(gj.appendageHue!=null)gj.appendageHue=Math.round(clamp(gj.appendageHue+g.rf(-14,14),-170,170)*10)/10;
+ }
+ const indColor=shiny?shiftColor(sp.color):shiftHue(sp.color,Math.round(g.rf(-5,5)),g.rf(.96,1.04),g.rf(-.02,.02));
+ const indAccent=shiny?shiftColor(sp.accent):shiftHue(sp.accent,Math.round(g.rf(-8,8)),g.rf(.95,1.05),g.rf(-.02,.02));
  return {id:'c'+Date.now().toString(36)+Math.floor(Math.random()*99999).toString(36),
   speciesId:sp.id,speciesName:opts.name||'未命名',name:opts.name||'未命名',shiny,
-  color:shiny?shiftColor(sp.color):sp.color,accent:shiny?shiftColor(sp.accent):sp.accent,
+  color:indColor,accent:indAccent,
   bodyPlan:sp.bodyPlan,bodyPlanName:sp.bodyPlanName,adaptation:sp.adaptation,parts:Object.assign({},sp.parts),personality:sp.personality,favorite:sp.favorite,size:sp.size,rarity:sp.rarity,rarityName:sp.rarityName,
-  ecology:sp.ecology,habitat:sp.habitat,room:sp.room,motion:sp.motion||'walk',voice:sp.voice||null,trait:sp.trait||'',temperament:sp.temperament||'',genome:sp.genome?Object.assign({},sp.genome):null,baitPreference:sp.baitPreference||null,tastePreference:sp.tastePreference?Object.assign({},sp.tastePreference):null,captureCompatibility:sp.captureCompatibility?Object.assign({},sp.captureCompatibility):null,
-  scale:Math.round(g.rf(.94,1.06)*(sp.scale||1)*({'とても小さい':.9,'小さい':.95,'中くらい':1,'大きい':1.05,'とても大きい':1.1}[sp.size]||1)*1000)/1000,
+  ecology:sp.ecology,habitat:sp.habitat,room:sp.room,motion:sp.motion||'walk',voice:sp.voice||null,trait:sp.trait||'',temperament:sp.temperament||'',genome:gj,baitPreference:sp.baitPreference||null,tastePreference:sp.tastePreference?Object.assign({},sp.tastePreference):null,captureCompatibility:sp.captureCompatibility?Object.assign({},sp.captureCompatibility):null,
+  scale:Math.round(g.rf(.85,1.18)*(sp.scale||1)*({'とても小さい':.9,'小さい':.95,'中くらい':1,'大きい':1.05,'とても大きい':1.1}[sp.size]||1)*1000)/1000,
   planetName:opts.planetName||sp.planetName,areaName:opts.areaName||'',caughtAt:opts.caughtAt||new Date().toISOString().slice(0,10),
   perch:g.ri(0,2),ornament:g.pick(['plant','rock','lamp','none'])};
 }
@@ -1968,12 +1999,34 @@ function paintMaterialIcons(root){
    個体差（色・模様・目・耳・尾・装飾・ゲノム・色違い）はパーツの組み合わせで出す。
    機械型・幽霊型のような形は入れない。 */
 const CREATURE_SPRITE_SIZE=24;
+/* Alien Creature Generator 仕様の追加形質。
+   ゲノムに新しい軸がある種はそれを使い、旧セーブのゲノムには種IDから
+   決定的に導いて後付けする（同じ種は常に同じ追加形質。保存データは壊さない） */
+function alienTraitsOf(sp,genome){
+ genome=genome||{};
+ if(genome.appendage!==undefined){
+  return {appendage:genome.appendage,appendageCount:genome.appendageCount||1,
+   appendageSide:genome.appendageSide||0,appendageHue:genome.appendageHue||0,
+   texture:genome.texture||'smooth',texture2:genome.texture2||null,
+   glowMark:genome.glowMark||0,eyeLayout:genome.eyeLayout||'normal',
+   segment:genome.segment||0,organ:genome.organ||'none'};
+ }
+ const g=rngFrom('alien8:'+(sp.id||sp.speciesId||sp.name||'creature'));
+ return {
+  appendage:g.pick(['none','fin','arm','tentacle','spikelimb','winglet','none','fin','tentacle']),
+  appendageCount:g.ri(1,3),appendageSide:g.ri(0,2),
+  appendageHue:Math.round(g.rf(-160,160)*10)/10,
+  texture:g.pick(['smooth','scales','fur','shell','chitin','membrane','rough','metallic','smooth','scales']),
+  texture2:g.chance(.45)?g.pick(['scales','fur','shell','membrane','metallic','rough','chitin']):null,
+  glowMark:g.ri(0,2),
+  eyeLayout:g.pick(['normal','normal','compound','triple','stalk','single']),
+  segment:g.chance(.4)?g.ri(1,3):0,
+  organ:g.pick(['none','sac','crestfin','sensorypit','glowcore','none'])};
+}
 function creaturePalette(hex){
  return {base:hex,light:shade(hex,1.28),dark:shade(hex,.68)};
 }
-/* 型ごとの自然な色。種の色がどう生成されても、見た瞬間にモデル生物だと
-   分かるよう、体の色は型らしい色から種シードで安定して選ぶ。
-   色違いだけは従来の色替えをそのまま使う。 */
+/* 型ごとの自然な色の候補（参考用に保持。体の色は種ごとのランダム生成を使う） */
 const NATURAL_COLORS={
  fish:{c:['#3f8fd8','#e8763a','#c94f43','#8fa8b8','#3fae8a'],a:['#f4f1de','#ffe28a','#2b4a73']},
  deepfish:{c:['#2e3a5c','#3a2e5c','#26343e','#4a2e3e'],a:['#8ef6ff','#ffe28a','#7dffc8']},
@@ -2026,7 +2079,7 @@ const NATURAL_COLORS={
  bear:{c:['#7a5130','#6a4526','#8a5f36','#54381f'],a:['#d8b98a','#3a2a1a','#f4f1de']},
  rabbit:{c:['#e8e2d8','#d8cfc4','#efe9e0','#cbbfae'],a:['#ff9db8','#f4f1de','#8a6a4a']}
 };
-/* 型ごとに自然な模様。型らしくない模様は型の代表模様に読み替える */
+/* 型ごとの代表模様（参考用に保持。模様はランダムに選ぶ） */
 const PLAN_PATTERNS={
  fish:['stripes','spots','belly','speckle','none'],deepfish:['speckle','spots','none'],
  insect:['stripes','spots','speckle','none'],beetle:['speckle','none','belly'],
@@ -2072,20 +2125,20 @@ function naturalScaleOf(sp){
    旧セーブの極端な scale 値でも大きすぎる表示にならない */
 function creatureDisplayScale(sp){
  const raw=clamp((sp&&sp.scale)||1,.6,1.8);
- const ind=.92+(raw-.6)/1.2*.16;
- return clamp(naturalScaleOf(sp)*ind,.3,1.02);
+ /* 個体差の幅は大きく取る（小さい個体から大きい個体まで）。
+    型ごとの自然な大きさの比率は保つので、クモが象より大きくはならない */
+ const ind=.78+(raw-.6)/1.2*.44;
+ return clamp(naturalScaleOf(sp)*ind,.22,1.12);
 }
 function buildCreatureSpriteUncached(sp,frame){
  ensureBodyPlan(sp);
  const parts=sp.parts||{},planId=sp.bodyPlan||'beast',genome=sp.genome||{};
  const fr=(frame||0)+(genome.pose||0)*6;
  const def=bodyPlanById(planId),motion=sp.motion||def.motions[0];
- const nat=NATURAL_COLORS[planId];
+ /* 色はランダム。種ごとに生成された色（型の色候補＋ゲノムの色相・彩度・明度の
+    大きなずれ）をそのまま使い、個体ごとの色の違いをはっきり出す。
+    色が変わっても、シルエットと型固有の体の構造でモデル生物だと判別できる */
  let baseHex=sp.color||'#7dff8a',accentHex=sp.accent||'#ffe28a';
- if(nat&&!sp.shiny){
-  const pickBySeed=(arr,salt)=>arr[hashStr('natural:'+salt+':'+(sp.id||sp.speciesId||sp.name||planId))%arr.length];
-  baseHex=pickBySeed(nat.c,'c');accentHex=pickBySeed(nat.a,'a');
- }
  const C=creaturePalette(baseHex),A=creaturePalette(accentHex);
  const ink='#14202b',cream='#fff3d6',white='#ffffff',pink='#ff9db8',gold='#ffe28a';
  const green=creaturePalette('#43a85c'),brown=creaturePalette('#8a5a34');
@@ -2191,7 +2244,7 @@ function buildCreatureSpriteUncached(sp,frame){
   const density=clamp(genome.pattern||1,.6,1.5);
   const put=(x,y,col)=>{if(mask.has(K(x,y)))set(x,y,col)};
   if(kind==='spots'){
-   for(let i=0;i<Math.round(5*density);i++){
+   for(let i=0;i<Math.round(7*density);i++){
     const x=b.x0+Math.floor(g.r()*b.w),y=b.y0+Math.floor(g.r()*b.h);
     put(x,y,A.base);put(x+1,y,A.base);put(x,y+1,A.base);put(x+1,y+1,A.base);
    }
@@ -2202,7 +2255,7 @@ function buildCreatureSpriteUncached(sp,frame){
    mEllipse((b.x0+b.x1)/2,b.y0+b.h*.74,b.w*.3,b.h*.26).forEach(k=>{
     if(mask.has(k))set(kx(k),ky(k),cream)});
   }else if(kind==='speckle'){
-   for(let i=0;i<Math.round(14*density);i++)
+   for(let i=0;i<Math.round(20*density);i++)
     put(b.x0+Math.floor(g.r()*b.w),b.y0+Math.floor(g.r()*b.h),g.chance(.5)?A.base:A.light);
   }else if(kind==='diamond'){
    const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
@@ -2239,21 +2292,27 @@ function buildCreatureSpriteUncached(sp,frame){
     .forEach(([dx,dy])=>put(cx+dx,cy+dy,A.base));
   }
   if(!again&&genome.pattern2&&genome.pattern2!==kind&&kind!=='belly'&&
-   ['spots','stripes','speckle'].includes(genome.pattern2)&&
-   (!PLAN_PATTERNS[planId]||PLAN_PATTERNS[planId].includes(genome.pattern2)))
+   ['spots','stripes','speckle','rings','checker','zigzag','heart','stars','diamond','crescent'].includes(genome.pattern2))
    pattern(mask,genome.pattern2,true);
  };
- /* 模様も型らしくないもの（ハート・チェッカー等）は斑点に読み替える */
- let bodyPattern=['rings','checker','zigzag','heart'].includes(parts.pattern)?'speckle':(parts.pattern||'none');
- if(PLAN_PATTERNS[planId]&&!PLAN_PATTERNS[planId].includes(bodyPattern))
-  bodyPattern=PLAN_PATTERNS[planId][0];
+ /* 模様はランダム。縞・斑点・輪・チェッカー・ジグザグ・ハート・星などもそのまま描き、
+    第2模様との重ね合わせでも個体差を大きく出す */
+ let bodyPattern=parts.pattern||'none';
  const blink=(fr%96)>90;
  const eye=(cx,cy,scale)=>{
   /* 目はデフォルメでよいが、型の顔つきを壊さない大きさに抑える。
      白目の大きな丸目は使わず、瞳＋小さなハイライトで表現する */
   const type=parts.eyes||'dot',big=(genome.eye||1)*(scale||1)>=1.18,small=(genome.eye||1)*(scale||1)<=.8;
   if(blink||type==='sleepy'){dot(cx-1,cy,ink,3,1);return}
-  if(type==='wink'){dot(cx-1,cy,ink,3,1);dot(cx,cy+1,ink)}
+  if(type==='star'){
+   rect(cx-1,cy-1,3,3,ink,{outline:false,shade:false});
+   dot(cx,cy-1,gold);dot(cx-1,cy,gold,3,1);dot(cx,cy+1,gold);
+  }
+  else if(type==='triple'){
+   rect(cx-1,cy-1,2,3,ink,{outline:false,shade:false});dot(cx,cy-1,white);
+   dot(cx,cy-4,ink,2,2);
+  }
+  else if(type==='wink'){dot(cx-1,cy,ink,3,1);dot(cx,cy+1,ink)}
   else if(big){rect(cx-1,cy-1,3,3,ink,{outline:false,shade:false});dot(cx,cy-1,white);dot(cx-1,cy+1,white)}
   else if(small){rect(cx-1,cy-1,2,2,ink,{outline:false,shade:false});dot(cx,cy-1,white)}
   else{rect(cx-1,cy-1,2,3,ink,{outline:false,shade:false});dot(cx,cy-1,white)}
@@ -2373,18 +2432,35 @@ function buildCreatureSpriteUncached(sp,frame){
  };
  const decor=(type,cx,y)=>{
   if(!type||type==='none')return;
-  if(type==='horn')tri(cx-1,y-2,3,3,cream,'up');
-  else if(type==='antenna'){antenna(cx-1,y,-2,-1);antenna(cx+1,y,2,-1)}
-  else if(type==='crest')crestRow(cx,y+1,3,A);
-  else if(type==='fin')fin(cx,y-1,1,.7,A);
-  else if(type==='leaf')leaf(cx,y,-1,.7,green);
-  else if(type==='star')star(cx,y-2,gold);
-  else if(type==='spikes')spikesRow(cx,y+1,3,6,3,A);
+  /* 追加パーツにも動きをつける。星は瞬き、輪は回り、羽と葉は揺れ、
+     触角は跳ね、ヒレは波打ち、トサカと房毛は位相で形が変わる */
+  const ph=Math.floor(fr/6)%2,tw=Math.floor(fr/4)%2;
+  if(type==='horn')tri(cx-1,y-2+bob,3,3,cream,'up');
+  else if(type==='antenna'){antenna(cx-1,y,-2,-1-(ph?1:0));antenna(cx+1,y,2,-1-(ph?0:1))}
+  else if(type==='crest'){
+   for(let i=0;i<3;i++){
+    const x=cx-(3-1)*1.5+i*3,h=2+((i+ph)%2);
+    tri(x-1,y+1-h,3,h,A,'up');
+   }
+  }
+  else if(type==='fin')fin(cx,y-1,1,.7+flap*.18,A);
+  else if(type==='leaf')leaf(cx+sway,y,-1,.7,green);
+  else if(type==='star'){
+   if(tw)star(cx,y-2,gold);
+   else{dot(cx,y-3,gold);dot(cx,y-2,white)}
+  }
+  else if(type==='spikes')spikesRow(cx,y+1+bob,3,6,3,A);
   else if(type==='tuft'){
-   tri(cx-4,y-1,3,3,C,'up');tri(cx-1,y-2,3,4,C,'up');tri(cx+2,y-1,3,3,C,'up');
+   tri(cx-4+sway,y-1,3,3,C,'up');tri(cx-1+sway,y-2,3,4,C,'up');tri(cx+2+sway,y-1,3,3,C,'up');
   }else if(type==='ring'){
-   for(let i=0;i<8;i++){const t=i/8*Math.PI*2;
+   const rot=ph*Math.PI/8;
+   for(let i=0;i<8;i++){const t=i/8*Math.PI*2+rot;
     dot(Math.round(cx+Math.cos(t)*4),Math.round(y-1+Math.sin(t)*2),gold)}
+  }else if(type==='feather'){
+   const sw=sway*.18;
+   petal(cx-2,y+1,Math.PI*1.3+sw,6,2,A);
+   petal(cx+2,y+1,Math.PI*1.7+sw,6,2,A.light);
+   petal(cx,y,Math.PI*1.5+sw,7,2,A);
   }
  };
  const stepRate=motion==='dart'?2:(motion==='crawl'&&(planId==='lizard'||planId==='chameleon'))?3:
@@ -2397,8 +2473,10 @@ function buildCreatureSpriteUncached(sp,frame){
   motion==='swim'?Math.round(Math.sin(fr/11)):
   motion==='glide'?Math.round(Math.sin(fr/13)):
   motion==='walk'||motion==='scuttle'||motion==='crawl'?(Math.floor(fr/6)%2?-1:0):0;
- const gw=(genome.body||1)>1.1?1:(genome.body||1)<.9?-1:0;
- const gh=(genome.height||1)>1.1?1:(genome.height||1)<.9?-1:0;
+ /* 体の比率の個体差は最大2ドットまで広げ、個体ごとの体格差をはっきり出す。
+    シルエットの向きや構造は変えないので、型の判別は崩れない */
+ const gw=(genome.body||1)>=1.16?2:(genome.body||1)>1.05?1:(genome.body||1)<=.84?-2:(genome.body||1)<.95?-1:0;
+ const gh=(genome.height||1)>=1.16?2:(genome.height||1)>1.05?1:(genome.height||1)<=.84?-2:(genome.height||1)<.95?-1:0;
  const headShape=parts.head||'round';
  const shapeAdj={
   flat:[1,-1],long:[0,1],pointy:[-1,1],wedge:[1,-1],dome:[0,1],bell:[1,0],
@@ -2407,8 +2485,8 @@ function buildCreatureSpriteUncached(sp,frame){
   shell:[1,0],soft:[0,0],shard:[-1,1],core:[0,0],stream:[1,-1],
   crested:[0,0],longbeak:[0,0],frill:[1,0],hood:[1,0],round:[0,0]
  }[headShape]||[0,0];
- const H=(rx,ry)=>[Math.max(3,rx+clamp(gw+shapeAdj[0],-1,1)),
-  Math.max(3,ry+clamp(gh+shapeAdj[1],-1,1))];
+ const H=(rx,ry)=>[Math.max(3,rx+clamp(gw+shapeAdj[0],-2,2)),
+  Math.max(3,ry+clamp(gh+shapeAdj[1],-2,2))];
  /* 横向き四足の骨格。頭は右、尾は左、遠い側の脚は暗くする */
  const quad=(o)=>{
   o=Object.assign({bodyX:5,bodyY:10,bodyW:12,bodyH:6,headCx:17,headCy:8,headRx:4,headRy:4,
@@ -3061,8 +3139,117 @@ function buildCreatureSpriteUncached(sp,frame){
   front({});
  }
 
- /* ランダムな装飾（角・星・輪など）は型の判別を邪魔するので重ねない。
-    特徴パーツは各型の描画そのものに組み込んである */
+ /* 装飾パーツはランダムに重ねて個体差を大きく出す。角・触角・トサカ・ヒレ・葉・
+    棘・房毛・星・輪・羽などを、型を問わず組み合わせる。
+    パーツが増えても体のシルエットと構造は型のままなので、判別性は崩れない */
+ const decorType=(parts.decor&&parts.decor!=='none')?parts.decor:
+  ((genome.decor2&&genome.decor2!=='none')?genome.decor2:null);
+ if(decorType)decor(decorType,decorX,decorY);
+ /* --- Alien Creature Generator 追加層 ---
+    既存の色・模様・パーツ・目・大きさのランダム仕様の上に、追加の付属器官・
+    表面質感・生物発光の模様・追加の感覚器官・体節・器官を重ねる。
+    追加器官は体の輪郭に接続して描き、基本型の同一性は保つ。
+    色は体色・副色・腹側・付属器官・模様でそれぞれ独立にランダム化される */
+ const alien=alienTraitsOf(sp,genome);
+ const AP=creaturePalette(shiftHue(accentHex,alien.appendageHue,1.02,0));
+ const GP=creaturePalette(shiftHue(baseHex,alien.appendageHue*.6+40,.9,.02));
+ let bx0=99,by0=99,bx1=-1,by1=-1;
+ cells.forEach((col,k)=>{const x=kx(k),y=ky(k);if(y>=22)return;
+  bx0=Math.min(bx0,x);by0=Math.min(by0,y);bx1=Math.max(bx1,x);by1=Math.max(by1,y)});
+ if(bx1>=0){
+  const inBody=(x,y)=>{const c=get(x,y);return c===C.base||c===C.light||c===C.dark};
+  const adot=(x,y,col,w,h)=>{x=Math.round(x);y=Math.round(y);
+   if(x>=2&&x<=21&&y>=2&&y<=21)rect(x,y,w||1,h||1,col,{outline:false,shade:false})};
+  /* 表面質感（鱗・毛・殻・キチン・半透明の膜・粗い皮膚・金属質の有機表面）。
+     体色のセルだけを置き換えるので、シルエットは崩れない */
+  const applyTexture=(kind,yFrom,yTo)=>{
+   if(!kind||kind==='smooth')return;
+   for(let y=yFrom;y<=yTo;y++)for(let x=bx0;x<=bx1;x++){
+    if(!inBody(x,y))continue;
+    const hsh=(x*31+y*17)%12;
+    if(kind==='scales'){if(y%2===0&&x%4===0)set(x,y,C.dark);else if(y%2===1&&x%4===2)set(x,y,C.light)}
+    else if(kind==='fur'){if(x%2===0&&(y+x)%3===0)set(x,y,C.dark)}
+    else if(kind==='shell'){if(y%5===4)set(x,y,C.dark)}
+    else if(kind==='chitin'){if(x%5===4||y%5===4)set(x,y,A.dark)}
+    else if(kind==='membrane'){if(hsh===0)set(x,y,'rgba(225,245,255,.5)')}
+    else if(kind==='rough'){if(hsh%5===0)set(x,y,C.dark);else if(hsh%7===0)set(x,y,C.light)}
+    else if(kind==='metallic'){if(hsh%6===0)set(x,y,'#e9f4fa');else if(y<=by0+1)set(x,y,C.light)}
+   }
+  };
+  applyTexture(alien.texture,by0,by1);
+  /* 部位ごとに質感が違ってよい。下半分だけ別の質感を重ねる */
+  if(alien.texture2&&alien.texture2!==alien.texture)
+   applyTexture(alien.texture2,Math.round((by0+by1)/2),by1);
+  /* 二次的な体節: 縦の分割帯 */
+  if(alien.segment>0){
+   for(let sgm=1;sgm<=alien.segment;sgm++){
+    const x=Math.round(bx0+(bx1-bx0)*sgm/(alien.segment+1));
+    for(let y=by0;y<=by1;y++)if(inBody(x,y))set(x,y,C.dark);
+   }
+  }
+  /* 生物発光の模様 */
+  if(alien.glowMark>0){
+   const gg=rngFrom('alien8-glow:'+(sp.id||sp.speciesId||sp.name||''));
+   const glowCol=['#39f5e6','#b6ff3d','#ffe93d','#ff5df2'][Math.floor(gg.r()*4)];
+   const n=2+alien.glowMark*2;let placed=0,guard=0;
+   while(placed<n&&guard++<60){
+    const x=bx0+Math.floor(gg.r()*Math.max(1,bx1-bx0+1)),
+     y=by0+Math.floor(gg.r()*Math.max(1,by1-by0+1));
+    if(!inBody(x,y)&&get(x,y)!==A.base)continue;
+    set(x,y,glowCol);dot(x,y,'#ffffff');
+    placed++;
+   }
+  }
+  /* 追加の付属器官（ヒレ・腕・触手・棘肢・小翼）。体の側面に接続して描く。
+     左右非対称な配置もありうる。付属器官の色は体色・副色とは独立にずらす */
+  const midY=Math.round((by0+by1)/2);
+  const drawAppendage=(side)=>{
+   const ax=side<0?bx0:bx1,dir=side;
+   for(let i=0;i<alien.appendageCount;i++){
+    const ay=midY+Math.round((i-(alien.appendageCount-1)/2)*3)+((fr>>2)%2&&i%2?1:0);
+    if(alien.appendage==='fin'){
+     adot(ax+dir,ay-1,AP.base);adot(ax+dir*2,ay,AP.base);
+     adot(ax+dir,ay+1,AP.dark);adot(ax+dir*2,ay-1,AP.light);
+    }else if(alien.appendage==='arm'){
+     adot(ax+dir,ay,AP.base);adot(ax+dir*2,ay+1,AP.base);adot(ax+dir*2,ay+2,AP.dark);
+     adot(ax+dir*3,ay+2,cream);adot(ax+dir*2,ay+3,cream);
+    }else if(alien.appendage==='tentacle'){
+     for(let s2=0;s2<4;s2++)adot(ax+dir*(s2%2),ay+s2,s2%2?AP.dark:AP.base);
+    }else if(alien.appendage==='spikelimb'){
+     adot(ax+dir,ay,AP.dark);adot(ax+dir*2,ay-1,AP.base);adot(ax+dir*3,ay-2,AP.light);
+    }else if(alien.appendage==='winglet'){
+     adot(ax+dir,ay-1,AP.light);adot(ax+dir*2,ay-2,AP.base);
+     adot(ax+dir,ay-2,AP.base);adot(ax+dir*2,ay-3,AP.light);
+    }
+   }
+  };
+  if(alien.appendage&&alien.appendage!=='none'){
+   if(alien.appendageSide!==2)drawAppendage(-1);
+   if(alien.appendageSide!==1)drawAppendage(1);
+  }
+  /* 追加の感覚器官（眼柄・複眼・追加の目）と器官（嚢・背ビレ・感覚孔・発光核） */
+  const topCx=Math.round((bx0+bx1)/2);
+  if(alien.eyeLayout==='stalk'&&by0>=5){
+   line([[topCx,by0],[topCx+sway,by0-2]],1,AP.dark);
+   ellipse(topCx+sway,by0-3,2,2,white);eye(topCx+sway,by0-3,.7);
+  }else if(alien.eyeLayout==='compound'){
+   dot(bx1-2,by0+1,ink);dot(bx1-1,by0+2,ink);dot(bx1-2,by0+3,A.light);dot(bx1-3,by0+2,ink);
+  }else if(alien.eyeLayout==='triple'||alien.eyeLayout==='single'){
+   const big2=alien.eyeLayout==='single';
+   ellipse(topCx,by0+1,big2?2:1,big2?2:1,white);
+   eye(topCx,by0+1,big2?.9:.6);
+  }
+  if(alien.organ==='sac'){
+   ellipse(topCx,by1,3,2,AP.light);dot(topCx,by1,AP.base,2,1);
+  }else if(alien.organ==='crestfin'){
+   for(let i=0;i<3;i++){adot(bx0+2+i*3,by0-1,i%2?AP.base:AP.light);adot(bx0+2+i*3,by0-2,i%2?AP.light:AP.base)}
+  }else if(alien.organ==='sensorypit'){
+   adot(bx0+2,midY,ink,2,2);adot(bx0+2,midY,'#39f5e6');
+   adot(bx1-3,midY+1,ink,2,2);adot(bx1-3,midY+1,'#39f5e6');
+  }else if(alien.organ==='glowcore'){
+   dot(topCx,midY,GP.light,3,3);dot(topCx,midY,'#ffffff');
+  }
+ }
  if(sp.shiny){
   sparkle(2,2,gold);sparkle(21,3,gold);sparkle(20,20,gold);sparkle(3,19,gold);
  }
@@ -3419,32 +3606,42 @@ function universeHtml(){
   const labelName=nameChars.length>6?nameChars.slice(0,6).join('')+'…':p.name;
   const labelText=labelName+(visited?'・訪問済み':'');
   const lw=Math.max(20,Array.from(labelText).length*3.6+8);
-  const rectAt=(dir,w,h)=>{
-   const cx=dir==='R'?x+HP+w/2+1:dir==='L'?x-HP-w/2-1:x;
-   const cy=dir==='D'?y+HP+h/2+1:dir==='U'?y-HP-h/2-1:y;
+  const rectAt=(dir,w,h,extra)=>{
+   const ex=extra||0;
+   const cx=dir==='R'?x+HP+ex+w/2+1:dir==='L'?x-HP-ex-w/2-1:x;
+   const cy=dir==='D'?y+HP+ex+h/2+1:dir==='U'?y-HP-ex-h/2-1:y;
    return {x0:cx-w/2,y0:cy-h/2,x1:cx+w/2,y1:cy+h/2};
   };
+  /* 現在地バッジは惑星に接する位置に置き、名前ラベルはその外側に置く。
+     「惑星→現在地→名前」の一列にすることで、隣の惑星のラベルに見えない */
+  const badgeRectAt=dir=>rectAt(dir,16,LH);
+  const labelRectAt=(dir,cur)=>rectAt(dir,lw,LH,cur?LH+2:0);
   const opp={D:'U',U:'D',L:'R',R:'L'};
   const dxn=x-50,dyn=y-50;
   const outward=Math.abs(dxn)>=Math.abs(dyn)?(dxn>=0?'R':'L'):(dyn>=0?'D':'U');
   const order=[outward,'D','U','R','L'].filter((v,ix,a)=>a.indexOf(v)===ix);
   let bestDir=order[0],bestScore=Infinity;
   order.forEach(dir=>{
-   const r=rectAt(dir,lw,LH);
+   const r=labelRectAt(dir,isCurrent);
    let score=overlap(r,sunRect)*2;
    planetRects.forEach((pr,pi)=>{if(pi!==i)score+=overlap(r,pr)*3});
    placed.forEach(pr=>{score+=overlap(r,pr)*3});
    score+=Math.max(0,1-r.x0)*30+Math.max(0,r.x1-99)*30+
     Math.max(0,1-r.y0)*30+Math.max(0,r.y1-99)*30;
-   if(isCurrent)score+=overlap(rectAt(opp[dir],16,LH),planetRects[(i+1)%planetRects.length])*0+
-    placed.reduce((sum,pr)=>sum+overlap(rectAt(opp[dir],16,LH),pr),0)*3;
+   if(isCurrent){
+    const br=badgeRectAt(dir);
+    score+=overlap(br,sunRect)*2;
+    planetRects.forEach((pr,pi)=>{if(pi!==i)score+=overlap(br,pr)*3});
+    placed.forEach(pr=>{score+=overlap(br,pr)*3});
+   }
    if(score<bestScore){bestScore=score;bestDir=dir}
   });
-  placed.push(rectAt(bestDir,lw,LH));
-  if(isCurrent)placed.push(rectAt(opp[bestDir],16,LH));
-  const tagClass=bestDir==='U'?' tagUp':bestDir==='L'?' tagLeft':bestDir==='R'?' tagRight':'';
-  const badgeClass=isCurrent?(bestDir==='U'?' hereBadgeDown':bestDir==='L'?' hereBadgeRight':
-   bestDir==='R'?' hereBadgeLeft':''):'';
+  placed.push(labelRectAt(bestDir,isCurrent));
+  if(isCurrent)placed.push(badgeRectAt(bestDir));
+  const tagClass=(bestDir==='U'?' tagUp':bestDir==='L'?' tagLeft':bestDir==='R'?' tagRight':'')+
+   (isCurrent?' tagStack':'');
+  const badgeClass=isCurrent?(bestDir==='U'?' hereBadgeAbove':bestDir==='L'?' hereBadgeLeftStack':
+   bestDir==='R'?' hereBadgeRightStack':' hereBadgeBelow'):'';
   return '<button class="orbitPlanet'+(locked?' locked':'')+(isCurrent?' current':'')+(visited?' visited':'')+'"'+
   ' data-act="planetPreview" data-id="'+p.id+'" style="left:'+x.toFixed(2)+'%;top:'+y.toFixed(2)+'%;--ps:'+size+'px"'+
   ' aria-label="'+esc(p.name)+'（'+esc(planetKindName(p))+'）">'+
@@ -3938,7 +4135,8 @@ function fixupUniverseLabels(){
  const wr=wrap.getBoundingClientRect();
  wrap.querySelectorAll('.orbitPlanet .tag,.orbitPlanet .hereBadge').forEach(el=>{
   const side=el.classList.contains('tagLeft')||el.classList.contains('tagRight')||
-   el.classList.contains('hereBadgeRight')||el.classList.contains('hereBadgeLeft');
+   el.classList.contains('hereBadgeRight')||el.classList.contains('hereBadgeLeft')||
+   el.classList.contains('hereBadgeLeftStack')||el.classList.contains('hereBadgeRightStack');
   const base=side?'translateY(-50%)':'translateX(-50%)';
   el.style.transform=base;
   const tr=el.getBoundingClientRect();
