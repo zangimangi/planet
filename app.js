@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 1.35.0（資産v36） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 2.0.0（資産v37） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=36;
-const DISPLAY_VERSION='1.35.0';
+const APP_VERSION=37;
+const DISPLAY_VERSION='2.0.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -85,32 +85,44 @@ const TYPE_ROWS=[
  ['eternity','永遠惑星',15,'rainbow','#0a0d2e','#241243','#3b1d6e','#c792ff','float',['永遠の雲海','時の回廊','星の庭','静寂の浮島'],'時がゆっくり流れるような静かな空。星が近くに見える。']
 ];
 const BASE_PLANET_TYPES=TYPE_ROWS.map(r=>({id:r[0],baseId:r[0],variant:0,name:r[1],reqLevel:r[2],room:r[3],pal:{sky:r[4],far:r[5],ground:r[6],accent:r[7]},habitat:r[8],areas:r[9],desc:r[10]}));
-/* 惑星タイプは基本38種×亜種3種=152種。亜種は名前・気候・エリア・風景・生物傾向が変わる。解放はLv15まで続く */
+/* 惑星タイプは基本38種×亜種5種=228種。亜種は名前・気候・エリア・風景・生物傾向が変わる。解放はLv15まで続く */
 const HABITAT_VARIANTS={
  forest:[
   {prefix:'霧深い',climate:'霧が多い',desc:'霧が木々の間を流れ、音が柔らかく響く。',shift:.8,accentMix:'#7dffc8',pattern:'clouds',tendency:'霧に棲む生物が多い',humidity:18},
   {prefix:'花咲く',climate:'穏やか',desc:'色とりどりの花が咲き、甘い香りが漂う。',shift:1.16,accentMix:'#ff9de2',pattern:'spots',tendency:'花に集まる生物が多い',humidity:4},
-  {prefix:'夜光の',climate:'寒暖差が大きい',desc:'夜になると植物や菌が淡く光る。',shift:.66,accentMix:'#d8ff7a',pattern:'spots',tendency:'夜に活発な生物が多い',humidity:10}],
+  {prefix:'夜光の',climate:'寒暖差が大きい',desc:'夜になると植物や菌が淡く光る。',shift:.66,accentMix:'#d8ff7a',pattern:'spots',tendency:'夜に活発な生物が多い',humidity:10},
+  {prefix:'巨木の',climate:'湿り気が多い',desc:'天を突く巨木が並び、幹の洞に生物が棲む。',shift:.92,accentMix:'#ffe28a',pattern:'veins',tendency:'巨木の周りに棲む生物が多い',humidity:12},
+  {prefix:'雨上がりの',climate:'雨上がりで澄んでいる',desc:'雨上がりの葉が光り、虹が林の上に残る。',shift:1.24,accentMix:'#8ef6ff',pattern:'patchwork',tendency:'湿った場所を好む生物が多い',humidity:16}],
  desert:[
   {prefix:'夕焼けの',climate:'乾いている',desc:'夕焼け色の砂が広がり、影が長く伸びる。',shift:1.13,accentMix:'#ff9a3d',pattern:'bands',tendency:'夕方に活発な生物が多い',humidity:-6},
   {prefix:'風紋の',climate:'風が強い',desc:'風が砂に波模様を描き、足跡がすぐ消える。',shift:.94,accentMix:'#ffe28a',pattern:'bands',tendency:'風に強い生物が多い',humidity:-10},
-  {prefix:'星砂の',climate:'寒暖差が大きい',desc:'砂粒が星のように光り、夜は冷え込む。',shift:.76,accentMix:'#c9d6e8',pattern:'spots',tendency:'夜に活発な生物が多い',humidity:-4}],
+  {prefix:'星砂の',climate:'寒暖差が大きい',desc:'砂粒が星のように光り、夜は冷え込む。',shift:.76,accentMix:'#c9d6e8',pattern:'spots',tendency:'夜に活発な生物が多い',humidity:-4},
+  {prefix:'岩塔の',climate:'乾いて風が強い',desc:'風化した岩塔が林立し、その影が涼しい隠れ家になる。',shift:1.02,accentMix:'#e07a5f',pattern:'facets',tendency:'岩塔の影に棲む生物が多い',humidity:-12},
+  {prefix:'オアシスの',climate:'水辺だけ穏やか',desc:'砂の海に泉と緑が点在し、生物が水を求めて集まる。',shift:1.2,accentMix:'#2fe8c8',pattern:'patchwork',tendency:'水辺に集まる生物が多い',humidity:14}],
  water:[
   {prefix:'澄んだ',climate:'穏やか',desc:'水が澄み、水底まで光が届く。',shift:1.18,accentMix:'#8ef6ff',pattern:'clouds',tendency:'澄んだ水を好む生物が多い',humidity:6},
   {prefix:'泡立つ',climate:'湿り気が多い',desc:'泡が湧き、水面がきらめいて見える。',shift:1.04,accentMix:'#ffffff',pattern:'spots',tendency:'泡に集まる生物が多い',humidity:10},
-  {prefix:'深い青の',climate:'霧が多い',desc:'深い青の水が静かに広がり、光る生物が目立つ。',shift:.68,accentMix:'#3fd8ff',pattern:'bands',tendency:'暗い水に棲む生物が多い',humidity:8}],
+  {prefix:'深い青の',climate:'霧が多い',desc:'深い青の水が静かに広がり、光る生物が目立つ。',shift:.68,accentMix:'#3fd8ff',pattern:'bands',tendency:'暗い水に棲む生物が多い',humidity:8},
+  {prefix:'潮騒の',climate:'潮風が強い',desc:'潮の満ち引きで浅瀬の姿が変わり、貝や藻が打ち上がる。',shift:1.08,accentMix:'#ffe8b8',pattern:'swirls',tendency:'潮の満ち引きに合わせる生物が多い',humidity:8},
+  {prefix:'珊瑚色の',climate:'暖かく穏やか',desc:'珊瑚色の浅瀬が広がり、小さな生物の群れが色を添える。',shift:1.22,accentMix:'#ff8ab0',pattern:'patchwork',tendency:'珊瑚の周りに棲む生物が多い',humidity:4}],
  rock:[
   {prefix:'柱状の',climate:'風が強い',desc:'柱のような岩が並び立ち、風が唸る。',shift:.94,accentMix:'#c9d6e8',pattern:'craters',tendency:'岩の隙間に棲む生物が多い',humidity:-6},
   {prefix:'色づく岩の',climate:'乾いている',desc:'岩肌が赤や紫に色づき、層がはっきり見える。',shift:1.11,accentMix:'#ff8ab0',pattern:'bands',tendency:'色鮮やかな生物が多い',humidity:-8},
-  {prefix:'洞窟の多い',climate:'霧が多い',desc:'洞窟や裂け目が多く、地下に生物が棲む。',shift:.73,accentMix:'#8ef6ff',pattern:'craters',tendency:'洞窟に棲む生物が多い',humidity:12}],
+  {prefix:'洞窟の多い',climate:'霧が多い',desc:'洞窟や裂け目が多く、地下に生物が棲む。',shift:.73,accentMix:'#8ef6ff',pattern:'craters',tendency:'洞窟に棲む生物が多い',humidity:12},
+  {prefix:'黒曜石の',climate:'乾いて澄んでいる',desc:'黒く光る岩肌が鋭くそびえ、光を鏡のように跳ね返す。',shift:.6,accentMix:'#c792ff',pattern:'facets',tendency:'黒い岩場に溶け込む生物が多い',humidity:-10},
+  {prefix:'峡谷の',climate:'風が谷を抜ける',desc:'深い峡谷の底に川と緑が隠れ、壁に巣が並ぶ。',shift:1.05,accentMix:'#2fe8c8',pattern:'veins',tendency:'峡谷の壁に棲む生物が多い',humidity:8}],
  snow:[
   {prefix:'粉雪の',climate:'寒暖差が大きい',desc:'粉雪が舞い、足跡がすぐ消えてしまう。',shift:1.13,accentMix:'#ffffff',pattern:'clouds',tendency:'雪に潜る生物が多い',humidity:4},
   {prefix:'氷柱の',climate:'穏やか',desc:'氷柱が光を受けて、風鈴のように輝く。',shift:1.0,accentMix:'#8ef6ff',pattern:'crystals',tendency:'氷の近くに棲む生物が多い',humidity:0},
-  {prefix:'極夜の',climate:'霧が多い',desc:'長い夜が続き、星と雪明かりが頼りになる。',shift:.64,accentMix:'#7dffc8',pattern:'spots',tendency:'夜に活発な生物が多い',humidity:6}],
+  {prefix:'極夜の',climate:'霧が多い',desc:'長い夜が続き、星と雪明かりが頼りになる。',shift:.64,accentMix:'#7dffc8',pattern:'spots',tendency:'夜に活発な生物が多い',humidity:6},
+  {prefix:'白銀の',climate:'晴れて冷たい',desc:'白銀の雪原がまぶしく光り、足跡だけが線を描く。',shift:1.28,accentMix:'#ffffff',pattern:'patchwork',tendency:'白い体色の生物が多い',humidity:-4},
+  {prefix:'吹雪の',climate:'吹雪が多い',desc:'吹雪が視界を白く閉ざし、風の止む合間に生物が姿を見せる。',shift:.86,accentMix:'#8ef6ff',pattern:'swirls',tendency:'吹雪に強い生物が多い',humidity:10}],
  float:[
   {prefix:'虹雲の',climate:'穏やか',desc:'虹色の雲が層になって、ゆっくり流れる。',shift:1.16,accentMix:'#ff9de2',pattern:'bands',tendency:'雲の上を漂う生物が多い',humidity:8},
   {prefix:'渦巻く',climate:'風が強い',desc:'雲の渦が回り、浮遊岩が円を描く。',shift:.9,accentMix:'#ffe28a',pattern:'clouds',tendency:'風に乗る生物が多い',humidity:2},
-  {prefix:'星屑の',climate:'寒暖差が大きい',desc:'星屑のような粒が空に漂い、淡く光る。',shift:.7,accentMix:'#c792ff',pattern:'spots',tendency:'光に集まる生物が多い',humidity:-2}]
+  {prefix:'星屑の',climate:'寒暖差が大きい',desc:'星屑のような粒が空に漂い、淡く光る。',shift:.7,accentMix:'#c792ff',pattern:'spots',tendency:'光に集まる生物が多い',humidity:-2},
+  {prefix:'雲海の',climate:'雲が厚く湿っている',desc:'雲海が波のようにうねり、浮島が島影を落とす。',shift:1.1,accentMix:'#ffffff',pattern:'swirls',tendency:'雲海を泳ぐ生物が多い',humidity:16},
+  {prefix:'雷雲の',climate:'雷が多い',desc:'雷雲の中で稲光が走り、電気を帯びた生物が光る。',shift:.72,accentMix:'#ffe28a',pattern:'veins',tendency:'電気に強い生物が多い',humidity:6}],
 };
 const HABITAT_AREA_POOLS={
  forest:['霧の小道','花畑','巨木の広場','苔むす岩場','小川のほとり','木漏れ日の丘','蔦の回廊','静かな林間','落ち葉の窪地','泉のほとり','古木の洞','緑の崖'],
@@ -125,7 +137,7 @@ function planetVariantTypes(base){
  return (HABITAT_VARIANTS[base.habitat]||[]).map((v,i)=>({
   id:base.id+'-v'+(i+1),baseId:base.id,variant:i+1,
   name:v.prefix+base.name,
-  reqLevel:Math.min(15,base.reqLevel+(i===2&&base.reqLevel<15?1:0)),
+  reqLevel:Math.min(15,base.reqLevel+(i>=4?2:i>=2?1:0)),
   room:base.room,habitat:base.habitat,
   pal:{sky:shade(base.pal.sky,v.shift),far:shade(base.pal.far,v.shift),
    ground:shade(base.pal.ground,v.shift),accent:mixColor(base.pal.accent,v.accentMix,.38)},
@@ -136,7 +148,7 @@ function planetVariantTypes(base){
 }
 const PLANET_TYPES=BASE_PLANET_TYPES.flatMap(b=>[b,...planetVariantTypes(b)]);
 
-/* 惑星の種類は152種を土台に、シードから無限に生成する。
+/* 惑星の種類は228種を土台に、シードから無限に生成する。
    生成した種類は、その惑星オブジェクトにだけ compact に持たせる。
    未訪問の全種類を保存することはない。旧セーブの惑星は従来表示のまま。 */
 const KIND_MODIFIERS={
@@ -148,7 +160,7 @@ const KIND_MODIFIERS={
  snow:['粉雪の','氷柱の','極夜の','白銀の','吹雪の','凍てつく','雪明かりの','氷晶の'],
  float:['虹雲の','渦巻く','星屑の','雲海の','浮遊岩の','風層の','雷雲の','薄明の']
 };
-const KIND_FORMS=['環型','帯型','層型','相型','紋型','群型','域型','渦型','晶型','霧型'];
+const KIND_FORMS=['環型','帯型','層型','相型','紋型','群型','域型','渦型','晶型','霧型','脈型','斑型','面型','螺旋型','格子型','波型'];
 const KIND_CLIMATES={
  forest:['湿り気が多く穏やか','霧が濃く涼しい','木漏れ日が暖かい','雨上がりの香りが強い'],
  desert:['乾いて風が強い','昼夜の寒暖差が大きい','熱い風が吹く','夜は急に冷え込む'],
@@ -196,7 +208,7 @@ function planetKindFor(seed,type){
   pal,areas,
   tempOffset:g.ri(-12,12),oxygenOffset:g.ri(-6,8),gravityOffset:Math.round(g.rf(-.25,.3)*10)/10,
   humidityDelta:g.ri(-18,18),
-  visual:{variant:shift,pattern:g.pick(['continents','bands','craters','clouds','crystals','spots']),
+  visual:{variant:shift,pattern:g.pick(['continents','bands','craters','clouds','crystals','spots','veins','rings','patchwork','swirls','facets']),
    cloud:g.rf(.02,.65),polar:g.chance(type.habitat==='snow'?.72:.32),
    tilt:g.rf(-.45,.45),glow:g.chance(.38)}
  };
@@ -237,7 +249,7 @@ function planetParams(planet){
   skyDay:mixColor(planetPalette(planet).sky,'#7fb2d9',g.rf(.05,.4)),
   skyNight:mixColor(planetPalette(planet).sky,'#02040c',g.rf(.35,.7)),
   visual:kind.visual&&!kind.legacy?Object.assign({},kind.visual):
-   {variant:g.rf(.78,1.28),pattern:(type.pattern&&g.chance(.65))?type.pattern:g.pick(['continents','bands','craters','clouds','crystals','spots']),
+   {variant:g.rf(.78,1.28),pattern:(type.pattern&&g.chance(.65))?type.pattern:g.pick(['continents','bands','craters','clouds','crystals','spots','veins','rings','patchwork','swirls','facets']),
    cloud:g.rf(.05,.5),polar:g.chance(.4),tilt:g.rf(-.35,.35),glow:g.chance(.3)}
  };
 }
@@ -1550,6 +1562,17 @@ function drawPlanetArt(ctx,planet,w,h,opts){
    if(g.r()<.06)col=pal.far}
   else if(v.pattern==='crystals'){col=g.r()<.16?pal.accent:(Math.sin((nx+ny)*7)>.2?pal.far:pal.sky)}
   else if(v.pattern==='spots'){col=pal.far;for(const b of blobs)if(Math.hypot(nx-b.x,ny-b.y)<b.r*.7)col=pal.accent}
+  else if(v.pattern==='veins'){col=pal.ground;
+   const vein=Math.abs(Math.sin(nx*4.2+ny*7.5+v.tilt*4));
+   if(vein<.14)col=pal.accent;else if(vein<.3)col=pal.far}
+  else if(v.pattern==='rings'){const rr=Math.hypot(nx,ny);
+   col=Math.floor(rr*7)%2?pal.far:pal.ground;if(rr<.16)col=pal.accent}
+  else if(v.pattern==='patchwork'){const qx=Math.floor((nx+1)*3.2),qy=Math.floor((ny+1)*3.2);
+   col=(qx+qy)%3===0?pal.accent:(qx*qy)%2?pal.far:pal.ground}
+  else if(v.pattern==='swirls'){const sw=Math.sin(Math.atan2(ny,nx)*3+Math.hypot(nx,ny)*9+v.tilt*3);
+   col=sw>.35?pal.accent:sw<-.35?pal.ground:pal.far}
+  else if(v.pattern==='facets'){const fx=Math.floor((nx+ny)*4),fy=Math.floor((nx-ny)*4);
+   col=((fx+fy)%3+3)%3===0?pal.accent:((fx-fy)%2?pal.far:pal.sky)}
   else{col=Math.sin(ny*3.4)>.1?pal.far:pal.sky}
   if(v.polar&&ny<-.78)col='#eef7ff';
   if(v.polar&&ny>.84)col='#eef7ff';
@@ -1604,6 +1627,7 @@ function drawScene(ctx,planet,areaIndex,daypart,w,h,roomId,eventId){
   ctx.beginPath();ctx.moveTo(bx,h*.74);ctx.lineTo(bx+bw*.5,by);ctx.lineTo(bx+bw,h*.74);ctx.closePath();ctx.fill();
  }
  px(ctx,0,h*.7,w,h*.3,pal.ground);
+ if(!roomId)drawPlanetLandmarks(ctx,planet,w,h,night);
  for(let i=0;i<130;i++)px(ctx,g.r()*w,h*.7+g.r()*h*.28,4,4,g.r()<.25?pal.accent:'rgba(0,0,0,.22)');
  /* 小物 */
  for(let i=0;i<14;i++){
@@ -1615,6 +1639,83 @@ function drawScene(ctx,planet,areaIndex,daypart,w,h,roomId,eventId){
  if(night&&!roomId)for(let i=0;i<26;i++)px(ctx,g.r()*w,h*.35+g.r()*h*.5,3,3,'#d8ff7a');
  if(!roomId&&eventId)drawEventOverlay(ctx,eventId,w,h,seed);
  if(roomId){px(ctx,0,h-12,w,12,'#0b1626');for(let x=18;x<w;x+=72)px(ctx,x,h-34,34,8,pal.accent)}
+}
+
+/* 惑星タイプごとの地形ランドマーク。名前だけでなく風景の形で見分けられるようにする */
+function drawPlanetLandmarks(ctx,planet,w,h,night){
+ const type=typeById(planet.typeId),pal=planetPalette(planet);
+ const g=rngFrom('landmark:'+planet.seed+':'+planet.typeId);
+ const base=type.baseId||type.id,hab=type.habitat,gy=h*.72;
+ const dark=shade(pal.far,.62),mid=pal.far,acc=pal.accent,gr=pal.ground;
+ const tri=(x,y,ww,hh,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+ww/2,y-hh);ctx.lineTo(x+ww,y);ctx.closePath();ctx.fill()};
+ const blobS=(x,y,rx,ry,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()};
+ const shard=(x,y,ww,hh,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+ww*.35,y-hh);ctx.lineTo(x+ww,y-hh*.55);ctx.lineTo(x+ww*.8,y);ctx.closePath();ctx.fill()};
+ /* 空の特徴: 亜種・気候で雲・霧・光の帯が変わる */
+ const climate=String(planet.climate||type.climate||'');
+ if(/霧|雲が厚/.test(climate))for(let i=0;i<5;i++)blobS(g.r()*w,h*(.14+g.r()*.3),w*.16,h*.035,'rgba(220,240,255,.20)');
+ if(/雷|嵐/.test(climate)){ctx.strokeStyle='rgba(255,226,138,.8)';ctx.lineWidth=3;
+  for(let i=0;i<2;i++){const x=w*(.15+g.r()*.7);ctx.beginPath();ctx.moveTo(x,h*.06);
+   ctx.lineTo(x-18,h*.2);ctx.lineTo(x+6,h*.2);ctx.lineTo(x-22,h*.36);ctx.stroke()}}
+ if(/オーロラ|極夜|夜光|月|星/.test(type.name+climate)&&night)
+  for(let b=0;b<3;b++){ctx.fillStyle=['rgba(80,255,180,.24)','rgba(90,200,255,.18)','rgba(200,140,255,.16)'][b];
+   ctx.beginPath();ctx.moveTo(0,h*(.05+b*.07));
+   for(let x=0;x<=w;x+=60)ctx.lineTo(x,h*(.05+b*.07)+Math.sin(x/140+b*2)*22);
+   for(let x=w;x>=0;x-=60)ctx.lineTo(x,h*(.15+b*.07)+Math.sin(x/140+b*2)*22);
+   ctx.closePath();ctx.fill()}
+ /* 地面の模様: 環境で波・ひび・縞・斑点が変わる */
+ for(let i=0;i<26;i++){const x=g.r()*w,y=gy+g.r()*h*.24;
+  if(hab==='water'){px(ctx,x,y,34+g.r()*40,4,'rgba(220,250,255,.5)')}
+  else if(hab==='desert'){ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=3;ctx.beginPath();
+   ctx.arc(x,y,26+g.r()*30,Math.PI*1.05,Math.PI*1.95);ctx.stroke()}
+  else if(hab==='rock'){ctx.strokeStyle='rgba(0,0,0,.4)';ctx.lineWidth=3;ctx.beginPath();
+   ctx.moveTo(x,y);ctx.lineTo(x+22,y+10);ctx.lineTo(x+44,y+4);ctx.stroke()}
+  else if(hab==='snow'){blobS(x,y,22+g.r()*26,6,'rgba(255,255,255,.55)')}
+  else if(hab==='float'){blobS(x,y,30+g.r()*36,9,'rgba(255,255,255,.35)')}
+  else{px(ctx,x,y,5,12,acc)}}
+ /* 大きなランドマーク */
+ const spots=[.08,.3,.55,.8].map(f=>w*f+g.r()*w*.06);
+ if(base==='volcano'||base==='ember'||base==='ashforest'){
+  tri(w*.34,gy,w*.34,h*.44,dark);tri(w*.45,gy-h*.3,w*.12,h*.14,acc);
+  for(let i=0;i<5;i++)px(ctx,w*(.47+i*.012),gy-h*(.3-i*.05),7,h*.06,'#ffb347');
+  shard(w*.06,gy,w*.07,h*.2,dark);shard(w*.86,gy,w*.06,h*.16,dark);
+ }else if(base==='crystal'||base==='crystalcave'||base==='prism'||base==='crystalforest'||base==='ice'||base==='aurora'){
+  spots.forEach((x,i)=>{shard(x,gy,w*.05,h*(.22+g.r()*.24),i%2?acc:mid);
+   shard(x+w*.035,gy,w*.035,h*(.14+g.r()*.16),i%2?mid:acc)});
+ }else if(base==='ocean'||base==='coral'||base==='deepsea'||base==='abyssgarden'||base==='tide'||base==='prismsea'||base==='magneticsea'||base==='wetland'){
+  px(ctx,0,gy-4,w,h*.3,'rgba(20,110,160,.35)');
+  spots.forEach((x,i)=>{for(let k=0;k<4;k++)px(ctx,x+k*12,gy-h*(.06+g.r()*.12),7,h*.14,k%2?acc:mid);
+   blobS(x+22,gy-h*.03,26,12,i%2?acc:mid)});
+  for(let i=0;i<12;i++)px(ctx,g.r()*w,gy+g.r()*h*.2,30,4,'rgba(255,255,255,.55)');
+ }else if(base==='gas'||base==='gravity'||base==='skyisland'||base==='cloudsea'||base==='rainbow'||base==='eternity'||base==='storm'||base==='magnetic'){
+  spots.forEach((x,i)=>{const y=h*(.34+g.r()*.2);
+   blobS(x,y,w*.09,h*.045,'rgba(255,255,255,.75)');blobS(x+w*.04,y-h*.025,w*.06,h*.04,'rgba(255,255,255,.9)');
+   tri(x-w*.03,y+h*.03,w*.12,h*.1,dark)});
+  if(base==='rainbow'||base==='prismsea')for(let i=0;i<5;i++){
+   ctx.strokeStyle=['#ff8ab0','#ffe28a','#7dff8a','#3fd8ff','#c792ff'][i];ctx.lineWidth=8;
+   ctx.beginPath();ctx.arc(w*.7,gy,w*(.3-i*.022),Math.PI,Math.PI*2);ctx.stroke()}
+ }else if(base==='desert'||base==='salt'){
+  spots.forEach(x=>{blobS(x,gy,w*.16,h*.09,gr);blobS(x+w*.05,gy-h*.015,w*.1,h*.06,mid)});
+  shard(w*.68,gy,w*.05,h*.3,dark);shard(w*.76,gy,w*.04,h*.22,mid);
+  if(base==='salt')spots.forEach(x=>shard(x+w*.06,gy,w*.03,h*.16,'#ffffff'));
+ }else if(base==='caveworld'||base==='rock'){
+  blobS(w*.5,gy,w*.3,h*.34,dark);blobS(w*.5,gy,w*.17,h*.22,'#02040c');
+  spots.forEach(x=>shard(x,gy,w*.045,h*(.16+g.r()*.18),mid));
+ }else if(hab==='forest'||base==='flower'||base==='fungal'||base==='genesis'){
+  spots.forEach((x,i)=>{
+   px(ctx,x,gy-h*.3,12,h*.3,'#2b1d12');
+   blobS(x+6,gy-h*.36,w*.055,h*.11,i%2?mid:dark);
+   blobS(x-w*.025,gy-h*.3,w*.04,h*.08,mid);blobS(x+w*.035,gy-h*.3,w*.04,h*.08,acc);
+  });
+  if(base==='fungal')spots.forEach(x=>{px(ctx,x+w*.05,gy-h*.12,10,h*.12,'#fff8e8');
+   blobS(x+w*.05+5,gy-h*.15,w*.04,h*.055,acc)});
+  if(base==='flower')for(let i=0;i<40;i++)px(ctx,g.r()*w,gy+g.r()*h*.22,7,7,['#ff9de2','#ffe28a','#ffffff','#ff8ab0'][i%4]);
+ }else if(hab==='snow'){
+  spots.forEach(x=>{tri(x,gy,w*.09,h*.3,dark);tri(x+w*.02,gy-h*.18,w*.05,h*.16,'#e8f4ff')});
+ }else{
+  spots.forEach(x=>shard(x,gy,w*.05,h*(.16+g.r()*.2),mid));
+ }
+ /* 亜種の色味を地面のアクセントとして散らす */
+ for(let i=0;i<18;i++)px(ctx,g.r()*w,gy+g.r()*h*.24,6,6,acc);
 }
 function drawEventOverlay(ctx,eventId,w,h,seed){
  if(!eventId)return;
@@ -1735,13 +1836,42 @@ function paintMaterialIcons(root){
   if(mat)drawMaterialIcon(cv.getContext('2d'),mat,72,72);
  });
 }
+
+/* 亜型ごとの姿: [横の比率, 縦の比率, 背面の大型パーツ, 前面の特徴]
+   名前だけでなくシルエットとパーツ構成で基本型・他の亜型と見分けられるようにする */
+const SUBTYPE_ART={
+ deepfish:[1.08,.92,'lantern','jaw'],flyingfish:[1.15,.78,'wings','stripes'],riverfish:[1.28,.72,'longtail','stripes'],
+ beetle:[1.12,.95,'shelldome','horn'],dragonfly:[.82,1.05,'bigwings','longtail'],cicada:[.95,1.12,'wings','crest'],
+ owl:[1.05,1.05,'ears','bigeyes'],penguin:[.82,1.18,'flippers','belly'],hummingbird:[.78,.92,'wings','longbeak'],
+ unicornbeast:[1.08,1.02,'mane','horn'],longear:[.88,1.12,'longears','spots'],roundbeast:[1.18,.9,'fluffy','spots'],
+ lizard:[1.22,.78,'longtail','crest'],crocodile:[1.3,.72,'spikes','jaw'],chameleon:[.95,1.08,'curledtail','eyestalks'],
+ moonjelly:[1.15,.95,'halo','glow'],sailjelly:[.9,1.22,'sail','tentacles'],starjelly:[1.02,1.02,'starback','glow'],
+ shrimp:[1.2,.82,'antennae','segments'],hermit:[1.05,.95,'shelldome','claws'],barnacle:[1.18,.78,'rockbase','spikes'],
+ flowercrown:[.95,1.12,'petals','glow'],vine:[.82,1.25,'vines','leaves'],pitcher:[.9,1.18,'pitcher','lid'],
+ frog:[1.15,.88,'hindlegs','spots'],salamander:[1.25,.75,'longtail','stripes'],newt:[.95,1,'crestback','spots'],
+ slug:[1.28,.72,'antennae','slime'],snail:[1,1.05,'shelldome','eyestalks'],squid:[.85,1.22,'fins','tentacles'],
+ quartz:[.85,1.25,'crystalspikes','glow'],gem:[1.12,.95,'faceted','stars'],icecrystal:[1,1.12,'crystalspikes','snow'],
+ seaserpent:[1.18,.85,'fins','stripes'],tsuchinoko:[1.2,.8,'roundback','spots'],hornserpent:[.95,1.05,'hood','horn'],
+ seaturtle:[1.22,.82,'flippers','shellpattern'],landturtle:[1.05,.95,'shelldome','spots'],rockturtle:[1.15,.88,'rockbase','spikes'],
+ nightwing:[1.25,.85,'bigwings','ears'],cavebat:[.95,1.05,'wings','ears'],fruitbat:[1.02,.98,'wings','spots'],
+ earedopus:[1.05,1,'fins','glow'],stripedopus:[1.12,.92,'tentacles','stripes'],glowopus:[.95,1.08,'tentacles','glow'],
+ crownseahorse:[.92,1.12,'crestback','stripes'],leafseahorse:[.85,1.18,'leaves','spots'],stripeseahorse:[1,1.05,'finback','stripes'],
+ webspider:[1.18,.88,'web','spots'],jumpingspider:[.9,1.05,'legs','bigeyes'],crabspider:[1.25,.8,'claws','spots'],
+ moth:[1.15,.9,'bigwings','antennae'],swallowtail:[1.05,1.05,'bigwings','streamers'],whitebutterfly:[.92,.98,'wings','spots'],
+ capfungus:[1.22,.9,'capback','spots'],sporefungus:[1.05,1.05,'spores','glow'],glowfungus:[.92,1.12,'capback','glow'],
+ eyestalk:[.92,1.15,'tentacles','eyestalks'],sucker:[1.15,.9,'tentacles','suckers'],glowtentacle:[.98,1.08,'tentacles','glow'],
+ ray:[1.28,.78,'bigwings','spots'],sailwing:[.95,1.18,'sail','crest'],starmembrane:[1.08,.95,'membrane','stars'],
+ bigclaw:[1.12,.95,'claws','spikes'],smallcrab:[.85,.9,'legs','spots'],rockcrab:[1.2,.85,'rockbase','shellpattern']
+};
 function drawCreature(ctx,sp,frame,w,h,opts){
  opts=opts||{};ensureBodyPlan(sp);
  const parts=sp.parts||{},planId=sp.bodyPlan||'beast',plan=bodyBase(planId),subDef=bodyPlanById(planId),color=sp.color||'#7dff8a',accent=sp.accent||'#ffe28a';
  const fr=frame||0,motion=sp.motion||bodyPlanById(plan).motions[0];
  const genome=sp.genome||{};
  const effScale=clamp(opts.scale||sp.scale||1,.62,1.18);
- const genome0=sp.genome||{},gx0=genome0.body||1,gy0=genome0.height||1;
+ const genome0=sp.genome||{};
+ const morph=SUBTYPE_ART[planId]||[1,1,null,null];
+ const gx0=(genome0.body||1)*morph[0],gy0=(genome0.height||1)*morph[1];
  /* 体型ごとの描画範囲（装飾・触手・翼などを含む）。範囲内に収まるよう縮小し、
     エリア風景・船の部屋・生物カード・図鑑のどこでも見切れないようにする */
  const fit={fish:[.58,-.42,.36],insect:[.6,-.55,.44],bird:[.6,-.55,.42],beast:[.6,-.62,.44],
@@ -1751,7 +1881,7 @@ function drawCreature(ctx,sp,frame,w,h,opts){
   spider:[.6,-.44,.36],butterfly:[.62,-.72,.36],fungus:[.5,-.56,.48],tentacle:[.58,-.56,.48],
   manta:[.68,-.5,.44],crab:[.7,-.54,.32]}[plan]||[.62,-.6,.46];
  /* 装飾の突出と動きの振幅（跳ね・揺れ）の分も余白に含める */
- const fitX=fit[0]+.04,fitTop=fit[1]-.12,fitBottom=fit[2]+.06;
+ const fitX=fit[0]+(morph[2]?.2:.1),fitTop=fit[1]-(morph[2]?.22:.14),fitBottom=fit[2]+(morph[2]?.14:.1);
  const s=Math.min(Math.min(w,h)*.92*effScale,
   w*.96/(2*fitX*gx0),h*.94/((fitBottom-fitTop)*gy0));
  let bob=Math.sin(fr/9)*s*.025,sway=0;
@@ -1779,7 +1909,7 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  /* 地面の影（泳ぐ・飛ぶ・漂う体型は薄く） */
  const airy=['fish','bird','jelly','crystal','bat','butterfly','tentacle','manta','octopus','seahorse'].includes(plan)||motion==='fly';
  px(ctx,cx-s*.3,Math.min(h*.94,cy+fit[2]*gy0*s+s*.03),s*.6,Math.max(4,s*.035),airy?'rgba(0,0,0,.16)':'rgba(0,0,0,.32)');
- const gx=genome.body||1,gy=genome.height||1;
+ const gx=(genome.body||1)*morph[0],gy=(genome.height||1)*morph[1];
  const B=(x,y,bw,bh,col)=>px(ctx,cx+x*gx*s,cy+y*gy*s,Math.max(2,bw*gx*s),Math.max(2,bh*gy*s),col);
  const P=(pts,col)=>{ctx.fillStyle=col;ctx.beginPath();pts.forEach((p,i)=>{
   const x=cx+p[0]*gx*s,y=cy+p[1]*gy*s;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.fill()};
@@ -1826,6 +1956,166 @@ function drawCreature(ctx,sp,frame,w,h,opts){
  };
  const cheek=(x,y)=>{B(x-.035,y,.07,.04,'rgba(255,138,176,.8)')};
  const step=Math.sin(fr/6)*.035,flap=Math.sin(fr/5)*.09;
+
+ /* 亜型の大型パーツ（背面）: シルエット自体を変える */
+ const drawSubtypeBack=()=>{
+  const kind=morph[2];if(!kind)return;
+  const wf=Math.sin(fr/6)*.05;
+  if(kind==='wings'||kind==='bigwings'){
+   const big=kind==='bigwings'?.62:.52,top=kind==='bigwings'?-.52:-.44;
+   ctx.globalAlpha=.82;
+   P([[-.05,-.05],[-big,top-wf],[-big*.82,.16],[-.18,.1]],accent);
+   P([[.05,-.05],[big,top-wf],[big*.82,.16],[.18,.1]],shade(accent,1.12));
+   ctx.globalAlpha=1;
+   blob(-big*.62,-.18,.07,.07,cream);blob(big*.62,-.18,.07,.07,cream);
+  }else if(kind==='membrane'){
+   ctx.globalAlpha=.7;
+   P([[0,-.1],[-.6,-.38-wf],[-.52,.14],[0,.1]],'#cfefff');
+   P([[0,-.1],[.6,-.38-wf],[.52,.14],[0,.1]],'#e8fbff');
+   ctx.globalAlpha=1;
+  }else if(kind==='shelldome'||kind==='roundback'||kind==='capback'){
+   blob(-.08,-.16,.42,.3,accent);
+   blob(-.08,-.2,.32,.22,shade(accent,.78));
+   blob(-.08,-.2,.19,.14,accent);blob(-.08,-.2,.08,.07,cream);
+  }else if(kind==='rockbase'){
+   P([[-.55,.42],[-.42,-.05],[-.15,-.3],[.18,-.34],[.45,-.08],[.56,.42]],shade(color,.55));
+   P([[-.3,.42],[-.2,-.12],[.05,-.24],[.3,.42]],shade(color,.72));
+   for(let i=0;i<5;i++)blob(-.36+i*.18,-.12+(i%2)*.14,.05,.04,accent);
+  }else if(kind==='sail'||kind==='finback'||kind==='crestback'){
+   P([[-.3,.18],[-.34,-.34],[0,-.5],[.3,-.3],[.26,.18]],accent);
+   for(let i=0;i<4;i++)L([[-.24+i*.16,.14],[-.2+i*.14,-.36+Math.abs(i-1.5)*.06]],shade(accent,.65),.03);
+  }else if(kind==='petals'){
+   for(let i=0;i<9;i++){const a=i/9*Math.PI*2;
+    blob(Math.cos(a)*.4,-.18+Math.sin(a)*.3,.13,.1,i%2?accent:shade(accent,1.15))}
+  }else if(kind==='vines'||kind==='tentacles'){
+   for(let i=0;i<6;i++){const x=-.42+i*.17,sw=Math.sin(fr/12+i*1.4)*.05;
+    L([[x*.5,.05],[x+sw,.26],[x-sw,.44]],i%2?accent:shade(color,.85),.055);
+    blob(x-sw,.45,.04,.04,accent)}
+  }else if(kind==='leaves'){
+   [[-.42,-.3],[.42,-.3],[-.48,.05],[.48,.05],[-.34,.3],[.34,.3]].forEach(([x,y],i)=>
+    blob(x,y,.14,.07,i%2?'#2e7d46':'#35965a'));
+  }else if(kind==='crystalspikes'||kind==='spikes'){
+   for(let i=0;i<6;i++){const x=-.42+i*.17,hh=.3+Math.sin(i/5*Math.PI)*.24;
+    P([[x-.07,.24],[x,.24-hh],[x+.07,.24]],i%2?accent:color)}
+  }else if(kind==='faceted'){
+   P([[0,-.52],[.44,-.14],[.3,.36],[0,.46],[-.3,.36],[-.44,-.14]],shade(color,.8));
+   P([[0,-.52],[.44,-.14],[0,.02]],'rgba(255,255,255,.4)');
+   P([[0,.02],[.3,.36],[0,.46]],shade(color,.6));
+  }else if(kind==='longtail'||kind==='curledtail'){
+   if(kind==='longtail')P([[-.25,.05],[-.6,-.12],[-.56,.12],[-.6,.3],[-.25,.24]],accent);
+   else for(let i=0;i<7;i++){const a=i/6*Math.PI*1.8;
+    blob(-.38+Math.cos(a)*.14,.22+Math.sin(a)*.13,.06,.06,i%2?accent:color)}
+  }else if(kind==='ears'||kind==='longears'){
+   const hh=kind==='longears'?.58:.44;
+   P([[-.3,-.2],[-.38,-hh],[-.08,-.34]],color);P([[.3,-.2],[.38,-hh],[.08,-.34]],color);
+   P([[-.27,-.26],[-.32,-hh+.1],[-.13,-.33]],accent);P([[.27,-.26],[.32,-hh+.1],[.13,-.33]],accent);
+  }else if(kind==='mane'||kind==='fluffy'||kind==='hood'){
+   for(let i=0;i<10;i++){const a=i/10*Math.PI*2;
+    blob(Math.cos(a)*.38,-.1+Math.sin(a)*.32,.13,.12,i%2?accent:shade(accent,.82))}
+  }else if(kind==='antennae'){
+   L([[-.1,-.3],[-.42,-.52]],accent,.035);L([[.1,-.3],[.42,-.52]],accent,.035);
+   blob(-.44,-.53,.055,.055,accent);blob(.44,-.53,.055,.055,accent);
+   L([[-.05,-.32],[-.24,-.56]],accent,.028);L([[.05,-.32],[.24,-.56]],accent,.028);
+  }else if(kind==='lantern'){
+   L([[.2,-.24],[.42,-.44],[.52,-.34]],dark,.035);
+   blob(.54,-.32,.075,.075,'#fff3c4');blob(.54,-.32,.04,.04,'#ffe28a');
+  }else if(kind==='halo'||kind==='starback'){
+   ctx.strokeStyle=accent;ctx.lineWidth=Math.max(4,s*.04);
+   ctx.beginPath();ctx.ellipse(cx,cy-s*.42,s*.34,s*.11,0,0,Math.PI*2);ctx.stroke();
+   for(let i=0;i<5;i++)blob(-.36+i*.18,-.34+(i%2)*.1,.04,.04,'#ffe28a');
+  }else if(kind==='flippers'||kind==='hindlegs'){
+   P([[-.28,.08],[-.56,.3],[-.3,.36]],shade(color,.82));
+   P([[.28,.08],[.56,.3],[.3,.36]],shade(color,.9));
+   blob(-.44,.34,.12,.06,dark);blob(.44,.34,.12,.06,dark);
+  }else if(kind==='claws'){
+   blob(-.46,-.16,.16,.14,accent);blob(.46,-.16,.16,.14,accent);
+   P([[-.54,-.24],[-.64,-.42],[-.44,-.3]],accent);
+   P([[.54,-.24],[.64,-.42],[.44,-.3]],accent);
+  }else if(kind==='legs'){
+   for(let i=0;i<4;i++){const y=-.14+i*.13;
+    L([[-.14,y],[-.44,y-.14],[-.58,y+.12]],dark,.04);
+    L([[.14,y],[.44,y-.14],[.58,y+.12]],dark,.04)}
+  }else if(kind==='web'){
+   ctx.strokeStyle='rgba(230,250,255,.75)';ctx.lineWidth=Math.max(2,s*.018);
+   for(let i=0;i<8;i++){const a=i/8*Math.PI*2;
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(a)*s*.58,cy+Math.sin(a)*s*.46);ctx.stroke()}
+   [.2,.36,.52].forEach(rr=>{ctx.beginPath();ctx.ellipse(cx,cy,s*rr,s*rr*.8,0,0,Math.PI*2);ctx.stroke()});
+  }else if(kind==='pitcher'){
+   P([[-.3,-.42],[.3,-.42],[.18,.34],[-.18,.34]],accent);
+   blob(0,-.44,.34,.09,shade(accent,.75));
+  }else if(kind==='spores'){
+   for(let i=0;i<16;i++){const a=i/16*Math.PI*2+fr/40;
+    blob(Math.cos(a)*.48,-.08+Math.sin(a)*.36,.035,.035,accent)}
+  }else if(kind==='fins'){
+   P([[-.26,-.1],[-.56,-.3],[-.48,.14]],accent);
+   P([[.26,-.1],[.56,-.3],[.48,.14]],accent);
+  }
+ };
+ const drawSubtypeFront=()=>{
+  const kind=morph[3];if(!kind)return;
+  if(kind==='jaw'){
+   P([[.18,.02],[.52,.08],[.46,.2],[.16,.18]],cream);
+   for(let i=0;i<5;i++)P([[.24+i*.055,.09],[.265+i*.055,.17],[.29+i*.055,.09]],'#ffffff');
+  }else if(kind==='stripes'||kind==='segments'){
+   ctx.globalAlpha=.75;for(let i=0;i<4;i++)B(-.3+i*.2,-.26,.032,.52,accent);ctx.globalAlpha=1;
+  }else if(kind==='horn'){
+   P([[-.05,-.36],[0,-.6],[.06,-.36]],accent);
+   P([[-.2,-.3],[-.24,-.48],[-.1,-.34]],shade(accent,.85));
+   P([[.12,-.34],[.2,-.48],[.22,-.3]],shade(accent,.85));
+  }else if(kind==='crest'||kind==='lid'){
+   for(let i=0;i<6;i++)B(-.24+i*.1,-.54-Math.sin(i/5*Math.PI)*.07,.045,.16,accent);
+  }else if(kind==='bigeyes'){
+   blob(-.16,-.16,.11,.12,cream);blob(.16,-.16,.11,.12,cream);
+   blob(-.16,-.16,.055,.07,ink);blob(.16,-.16,.055,.07,ink);
+   B(-.185,-.2,.025,.025,'#fff');B(.135,-.2,.025,.025,'#fff');
+  }else if(kind==='belly'){
+   blob(0,.08,.2,.26,cream);
+   P([[-.06,-.22],[0,-.12],[.06,-.22]],'#ffb347');
+   blob(-.3,.32,.11,.05,'#ffb347');blob(.3,.32,.11,.05,'#ffb347');
+  }else if(kind==='longbeak'){
+   P([[.24,-.2],[.62,-.12],[.24,-.05]],'#ffb347');
+  }else if(kind==='eyestalks'){
+   const sw=Math.sin(fr/14)*.02;
+   L([[-.12,-.3],[-.24+sw,-.52]],color,.04);L([[.12,-.3],[.24-sw,-.52]],color,.04);
+   blob(-.25+sw,-.54,.065,.065,ink);blob(.25-sw,-.54,.065,.065,ink);
+   B(-.27+sw,-.57,.028,.028,'#fff');B(.23-sw,-.57,.028,.028,'#fff');
+  }else if(kind==='glow'||kind==='stars'||kind==='snow'){
+   for(let i=0;i<8;i++){const a=i/8*Math.PI*2+fr/36;
+    const x=Math.cos(a)*.4,y=-.05+Math.sin(a)*.32;
+    B(x-.055,y-.014,.11,.028,kind==='snow'?'#ffffff':'#ffe28a');
+    B(x-.014,y-.055,.028,.11,kind==='snow'?'#e8f4ff':'#fff3c4')}
+  }else if(kind==='spots'){
+   [[-.36,-.28],[.36,-.28],[-.44,.12],[.44,.12],[-.18,.34],[.18,.34],[0,-.46]]
+    .forEach(([x,y])=>blob(x,y,.065,.065,accent));
+  }else if(kind==='tentacles'||kind==='suckers'){
+   for(let i=0;i<5;i++){const x=-.32+i*.16,sw=Math.sin(fr/11+i*1.6)*.04;
+    L([[x,.24],[x+sw,.38],[x-sw,.47]],accent,.045);
+    if(kind==='suckers'){blob(x+sw,.36,.032,.032,cream);blob(x-sw,.45,.032,.032,cream)}
+    else blob(x-sw,.48,.035,.035,accent)}
+  }else if(kind==='leaves'){
+   [[-.4,-.34],[.4,-.34],[-.48,.16],[.48,.16]].forEach(([x,y],i)=>
+    blob(x,y,.14,.07,i%2?'#2e7d46':'#35965a'));
+  }else if(kind==='shellpattern'){
+   for(let i=0;i<4;i++)B(-.34+i*.2,-.28,.04,.52,'rgba(0,0,0,.3)');
+   B(-.4,-.02,.8,.04,'rgba(0,0,0,.3)');
+   blob(0,-.12,.13,.11,accent);
+  }else if(kind==='claws'||kind==='spikes'){
+   for(let i=0;i<6;i++)P([[-.42+i*.17,-.34],[-.35+i*.17,-.52],[-.27+i*.17,-.34]],accent);
+  }else if(kind==='antennae'){
+   L([[-.06,-.36],[-.3,-.56]],dark,.032);L([[.06,-.36],[.3,-.56]],dark,.032);
+   blob(-.32,-.57,.05,.05,accent);blob(.32,-.57,.05,.05,accent);
+  }else if(kind==='streamers'){
+   P([[-.34,.2],[-.52,.48],[-.26,.34]],accent);
+   P([[.34,.2],[.52,.48],[.26,.34]],accent);
+  }else if(kind==='slime'){
+   B(-.56,.42,1.05,.045,'rgba(180,240,255,.6)');
+   for(let i=0;i<6;i++)blob(-.44+i*.18,.4,.045,.03,'rgba(220,250,255,.8)');
+  }else if(kind==='ears'){
+   P([[-.26,-.28],[-.34,-.56],[-.06,-.4]],color);P([[.26,-.28],[.34,-.56],[.06,-.4]],color);
+   P([[-.23,-.34],[-.28,-.5],[-.11,-.4]],accent);P([[.23,-.34],[.28,-.5],[.11,-.4]],accent);
+  }
+ };
+ drawSubtypeBack();
 
  if(plan==='fish'){
   const tailWag=Math.sin(fr/7)*.05;
@@ -2302,6 +2592,7 @@ function drawCreature(ctx,sp,frame,w,h,opts){
   blob(0,0,.32,.26,color);pattern(0,0,.22,.18);eye(-.1,-.04,1);eye(.1,-.04,1);
  }
 
+ drawSubtypeFront();
  /* 亜型の特徴パーツ（発光・膜・眼柄・触手・冠など）。描画範囲内に収める */
  const subTrait=subDef.trait;
  if(subTrait==='glow'){

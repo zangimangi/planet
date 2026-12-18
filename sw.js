@@ -1,4 +1,4 @@
-const CACHE = 'planet-v36';
+const CACHE = 'planet-v37';
 const ASSETS = [
   './',
   './index.html?v=36',
