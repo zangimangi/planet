@@ -1118,12 +1118,15 @@ button.habitatPlate.roomTitleBtn .roomZoomHint{pointer-events:none}
 /* 1.35.0 タイトル画面のバージョン表示 */
 .titleVersion{margin-top:12px;color:var(--muted,#8fb6c9);font-size:12px;letter-spacing:1.5px;line-height:1.4}
 
-/* 3.1.0 惑星名ラベルは控えめに。現在地と操作時だけ少し明るくする */
-.orbitPlanet .tag{background:rgba(2,8,15,.58);border:1px solid rgba(88,116,143,.42);
- color:rgba(190,207,220,.82);font-size:11px;padding:0 4px;text-shadow:1px 1px 0 rgba(0,0,0,.75)}
-.orbitPlanet.locked .tag{color:rgba(125,138,153,.72);border-color:rgba(62,82,101,.38)}
-.orbitPlanet.current .tag,.orbitPlanet:hover .tag,.orbitPlanet:focus-visible .tag{
- color:rgba(234,255,255,.96);border-color:rgba(89,215,232,.62);background:rgba(2,8,15,.82)}
+/* 3.2.0 探索可能な惑星名は明るく、レベル不足の惑星名は暗くする */
+.orbitPlanet .tag{background:rgba(2,8,15,.78);border:1px solid rgba(89,215,232,.68);
+ color:rgba(240,255,255,.98);font-size:11px;padding:0 4px;text-shadow:1px 1px 0 rgba(0,0,0,.85)}
+.orbitPlanet.locked .tag{color:rgba(125,138,153,.72);border-color:rgba(62,82,101,.38);
+ background:rgba(2,8,15,.58)}
+.orbitPlanet.current .tag,.orbitPlanet:not(.locked):hover .tag,.orbitPlanet:not(.locked):focus-visible .tag{
+ color:#fff;border-color:rgba(126,240,255,.9);background:rgba(2,8,15,.9)}
+.orbitPlanet.locked:hover .tag,.orbitPlanet.locked:focus-visible .tag{
+ color:rgba(125,138,153,.72);border-color:rgba(62,82,101,.38);background:rgba(2,8,15,.58)}
 @media(max-width:640px){
  .screen-universe .orbitPlanet .tag{font-size:9px;padding:0 2px;max-width:78px}
 }
