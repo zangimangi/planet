@@ -1,7 +1,7 @@
 'use strict';
-/* PLANET v33 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v34 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=33;
+const APP_VERSION=34;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -2784,8 +2784,6 @@ function shipHtml(){
  (nextRoom?'<p class="small muted nextRoomLine">次の部屋: Lv '+nextRoom.level+'で「'+esc(nextRoom.name)+'」が解放</p>':'')+
  '<div class="sceneWrap habitat"><button class="habitatPlate roomTitleBtn" data-act="roomZoom" aria-label="'+esc(room.name)+'を拡大表示">'+esc(room.name)+' ／ HABITAT<span class="roomZoomHint">拡大</span></button>'+
  '<canvas id="roomScene" width="960" height="520"></canvas>'+btns+'</div>'+
- '<div class="actions roomImageActions"><button data-act="saveRoomImage" '+(inRoom.length?'':'disabled')+'>この部屋の生物をまとめて画像保存（'+inRoom.length+'匹）</button></div>'+
- (inRoom.length?'':'<p class="muted">この部屋にはまだ生物がいない。</p>')+
  '</section><section class="panel"><h3>船の生物（'+esc(room.name)+'）</h3>'+list+'</section>';
 }
 function dexHtml(){
@@ -3343,7 +3341,23 @@ function makeRoomImage(roomId,creatures,frame){
   drawCreature(tmp.getContext('2d'),c,(frame||24)+i*11,320,320,{});
   ctx.drawImage(tmp,Math.round(x-size/2),Math.round(y-size/2),size,size);
  });
- /* 部屋名のプレートだけを添える（名前一覧やカードは付けない） */
+ /* 各生物の名前プレート（部屋拡大表示と写真の両方に入る） */
+ placed.forEach(({c,x,y,size})=>{
+  const name=c.name||'未命名';
+  let fs=Math.round(clamp(size*.13,20,34));
+  ctx.font=fs+'px DotGothic16, monospace';
+  const maxW=Math.max(120,Math.min(300,size*1.5));
+  while(ctx.measureText(name).width>maxW-20&&fs>14){fs-=2;ctx.font=fs+'px DotGothic16, monospace'}
+  const tw=Math.ceil(ctx.measureText(name).width)+22,th=fs+14;
+  const lx=Math.round(clamp(x-tw/2,8,layout.width-tw-8));
+  const ly=Math.round(clamp(y+size*.34,8,layout.height-th-78));
+  px(ctx,lx,ly,tw,th,'rgba(2,8,15,.88)');
+  ctx.strokeStyle='rgba(63,216,255,.75)';ctx.lineWidth=2;ctx.strokeRect(lx,ly,tw,th);
+  ctx.fillStyle='#dff7ff';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(name,lx+tw/2,ly+th/2+1);
+ });
+ ctx.textAlign='left';ctx.textBaseline='alphabetic';
+ /* 部屋名のプレートを添える（カード一覧は付けない） */
  const label=room.name+' ／ '+list.length+'匹';
  ctx.font='30px DotGothic16, monospace';
  const tw=Math.ceil(ctx.measureText(label).width)+36;

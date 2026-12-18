@@ -1124,5 +1124,5 @@ button.habitatPlate:focus-visible{outline:2px solid var(--cyan);outline-offset:-
 /* v30 部屋名は環境名のみ（森・水槽・砂漠など） */
 
 /* v31 部屋タイトルの実クリック修正: 旧装飾用 pointer-events:none を打ち消す */
-button.habitatPlate.roomTitleBtn{pointer-events:auto;z-index:6}
+button.habitatPlate.roomTitleBtn{pointer-events:auto;z-index:70}
 button.habitatPlate.roomTitleBtn .roomZoomHint{pointer-events:none}
