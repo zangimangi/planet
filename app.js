@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v31 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v32 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1333,13 +1333,13 @@ function recordVisitedSystem(state,systemName){
   state.visitedSystems.push(systemName);
 }
 function defaultState(){
- return {v:31,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
+ return {v:32,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',dexPlanFilter:'all',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=31;delete out.shipFilter;delete out.shipPlanet;
+ const out=Object.assign(d,s);out.v=32;delete out.shipFilter;delete out.shipPlanet;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -1500,7 +1500,7 @@ function migrateV9(collection){
  syncBadges(state);
  return state;
 }
-function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:31,state},null,2)}
+function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:32,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -3520,9 +3520,53 @@ function bind(root){
  if(nameInput&&!nameInput.dataset.bound){nameInput.dataset.bound='1';
   nameInput.addEventListener('keydown',e=>{if(e.key==='Enter')confirmName()})}
 }
+function setupServiceWorkerUpdates(){
+ if(!('serviceWorker' in navigator))return;
+ let firstClaim=!navigator.serviceWorker.controller;
+ let reloading=false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(firstClaim){firstClaim=false;return;}
+  if(reloading)return;
+  reloading=true;
+  try{
+   const last=Number(sessionStorage.getItem('planet-sw-reloaded')||0);
+   if(Date.now()-last<30000)return;
+   sessionStorage.setItem('planet-sw-reloaded',String(Date.now()));
+  }catch(e){}
+  location.reload();
+ });
+ let registration=null,lastCheck=0;
+ const checkForUpdate=()=>{
+  if(!registration)return;
+  const now=Date.now();
+  if(now-lastCheck<15000)return;
+  lastCheck=now;
+  if(registration.waiting)registration.waiting.postMessage({type:'SKIP_WAITING'});
+  registration.update().catch(()=>{});
+ };
+ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then((reg)=>{
+  registration=reg;
+  if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
+  reg.addEventListener('updatefound',()=>{
+   const worker=reg.installing;
+   if(!worker)return;
+   worker.addEventListener('statechange',()=>{
+    if(worker.state==='installed'&&navigator.serviceWorker.controller)
+     worker.postMessage({type:'SKIP_WAITING'});
+   });
+  });
+  lastCheck=0;checkForUpdate();
+ }).catch(()=>{});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')checkForUpdate();
+ });
+ window.addEventListener('pageshow',checkForUpdate);
+ window.addEventListener('focus',checkForUpdate);
+ window.addEventListener('online',checkForUpdate);
+}
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=31')}catch(e){}}
+ setupServiceWorkerUpdates();
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
