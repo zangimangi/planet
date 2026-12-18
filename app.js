@@ -1,6 +1,7 @@
 'use strict';
-/* PLANET v32 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v33 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
+const APP_VERSION=33;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -1333,13 +1334,13 @@ function recordVisitedSystem(state,systemName){
   state.visitedSystems.push(systemName);
 }
 function defaultState(){
- return {v:32,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
+ return {v:APP_VERSION,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',dexPlanFilter:'all',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=32;delete out.shipFilter;delete out.shipPlanet;
+ const out=Object.assign(d,s);out.v=APP_VERSION;delete out.shipFilter;delete out.shipPlanet;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -1500,7 +1501,7 @@ function migrateV9(collection){
  syncBadges(state);
  return state;
 }
-function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:32,state},null,2)}
+function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:APP_VERSION,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -2832,6 +2833,9 @@ function settingsHtml(){
  '<div class="actions"><button data-act="import">読み込む</button>'+
  '<label style="flex:1 1 130px"><input type="file" id="importFile" accept=".json,application/json" style="display:none"><button data-act="importFileBtn" type="button">ファイルから読み込む</button></label></div>'+
  '<div id="exportBox"></div>'+
+ '<h3>バージョン</h3><p class="small muted">現在のバージョン v'+APP_VERSION+'</p>'+
+ '<div class="actions"><button data-act="forceUpdate">最新版に更新</button></div>'+
+ '<p class="small muted">更新しても保存データは消えません。</p>'+
  '<h3>データ削除</h3><p class="small muted">捕まえた生物、図鑑、レベルなど、すべてのデータを削除します。</p>'+
  '<div class="actions"><button class="danger" data-act="deleteData">データを削除する</button></div></section>';
 }
@@ -3469,6 +3473,7 @@ function bind(root){
    else if(act==='setTrap')setTrap();
    else if(act==='confirmName')confirmName();
    else if(act==='closeModal'){closeModalDOM()}
+   else if(act==='forceUpdate'){forceUpdateToLatest(el)}
    else if(act==='deleteData'){showModal({kind:'deleteData'})}
    else if(act==='confirmDeleteData'){
     try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem('return-window-collection-v9')}catch(e){}
@@ -3520,6 +3525,81 @@ function bind(root){
  if(nameInput&&!nameInput.dataset.bound){nameInput.dataset.bound='1';
   nameInput.addEventListener('keydown',e=>{if(e.key==='Enter')confirmName()})}
 }
+let swRegistration=null;
+let swLastCheck=0;
+const watchedSwWorkers=(typeof WeakSet!=='undefined')?new WeakSet():null;
+function activateWaitingWorker(reg){
+ if(reg&&reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
+}
+function watchInstallingWorker(reg){
+ const worker=reg&&reg.installing;
+ if(!worker||(watchedSwWorkers&&watchedSwWorkers.has(worker)))return;
+ if(watchedSwWorkers)watchedSwWorkers.add(worker);
+ worker.addEventListener('statechange',()=>{
+  if(worker.state==='installed'&&navigator.serviceWorker.controller)
+   worker.postMessage({type:'SKIP_WAITING'});
+ });
+}
+function checkForServiceWorkerUpdate(force){
+ if(!swRegistration)return Promise.resolve(false);
+ const now=Date.now();
+ if(!force&&now-swLastCheck<5000)return Promise.resolve(false);
+ swLastCheck=now;
+ activateWaitingWorker(swRegistration);
+ watchInstallingWorker(swRegistration);
+ return swRegistration.update().then(()=>{
+  activateWaitingWorker(swRegistration);
+  watchInstallingWorker(swRegistration);
+  return true;
+ }).catch(()=>false);
+}
+async function forceUpdateToLatest(button){
+ if(button){
+  if(button.disabled)return;
+  button.disabled=true;
+  button.textContent='更新を確認中…';
+ }
+ const restore=()=>{
+  if(button){button.disabled=false;button.textContent='最新版に更新';}
+ };
+ try{
+  /* 保存データは消さない。念のため現在の状態を保存してから進める。 */
+  save();
+  const stamp=Date.now();
+  /* オフライン時にキャッシュだけ消して開けなくならないよう、先に通信できるか確認する。 */
+  const probe=await fetch('./index.html?update-check='+stamp,{cache:'no-store'});
+  if(!probe||!probe.ok)throw new Error('update probe failed');
+  if('serviceWorker' in navigator){
+   const reg=swRegistration||await navigator.serviceWorker.getRegistration().catch(()=>null);
+   if(reg){
+    swRegistration=reg;
+    await checkForServiceWorkerUpdate(true);
+    /* 新しいSWが待機・インストール中なら、少しだけ有効化を待つ。 */
+    for(let i=0;i<20&&(reg.waiting||reg.installing);i++){
+     activateWaitingWorker(reg);
+     watchInstallingWorker(reg);
+     await new Promise(resolve=>setTimeout(resolve,150));
+    }
+   }
+  }
+  if('caches' in window){
+   const keys=await caches.keys();
+   await Promise.all(keys.map(key=>caches.delete(key)));
+  }
+  if('serviceWorker' in navigator){
+   const regs=await navigator.serviceWorker.getRegistrations().catch(()=>[]);
+   await Promise.all(regs.map(reg=>reg.unregister().catch(()=>false)));
+  }
+  try{sessionStorage.removeItem('planet-sw-reloaded');}catch(e){}
+  const url=new URL('./',location.href);
+  url.searchParams.set('v',String(APP_VERSION));
+  url.searchParams.set('update',String(stamp));
+  location.replace(url.href);
+ }catch(e){
+  restore();
+  toast('更新を確認できなかった。通信を確認してほしい。');
+ }
+}
 function setupServiceWorkerUpdates(){
  if(!('serviceWorker' in navigator))return;
  let firstClaim=!navigator.serviceWorker.controller;
@@ -3527,42 +3607,34 @@ function setupServiceWorkerUpdates(){
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
   if(firstClaim){firstClaim=false;return;}
   if(reloading)return;
-  reloading=true;
   try{
    const last=Number(sessionStorage.getItem('planet-sw-reloaded')||0);
    if(Date.now()-last<30000)return;
    sessionStorage.setItem('planet-sw-reloaded',String(Date.now()));
   }catch(e){}
+  reloading=true;
   location.reload();
  });
- let registration=null,lastCheck=0;
- const checkForUpdate=()=>{
-  if(!registration)return;
-  const now=Date.now();
-  if(now-lastCheck<15000)return;
-  lastCheck=now;
-  if(registration.waiting)registration.waiting.postMessage({type:'SKIP_WAITING'});
-  registration.update().catch(()=>{});
- };
+ const check=()=>{checkForServiceWorkerUpdate(false);};
  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then((reg)=>{
-  registration=reg;
-  if(reg.waiting)reg.waiting.postMessage({type:'SKIP_WAITING'});
-  reg.addEventListener('updatefound',()=>{
-   const worker=reg.installing;
-   if(!worker)return;
-   worker.addEventListener('statechange',()=>{
-    if(worker.state==='installed'&&navigator.serviceWorker.controller)
-     worker.postMessage({type:'SKIP_WAITING'});
-   });
-  });
-  lastCheck=0;checkForUpdate();
+  swRegistration=reg;
+  activateWaitingWorker(reg);
+  watchInstallingWorker(reg);
+  reg.addEventListener('updatefound',()=>watchInstallingWorker(reg));
+  swLastCheck=0;
+  checkForServiceWorkerUpdate(true);
+  /* 起動直後はSW登録や通信が落ち着く前に終わることがあるため、少し置いて再確認する。 */
+  setTimeout(()=>checkForServiceWorkerUpdate(true),3000);
  }).catch(()=>{});
  document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible')checkForUpdate();
+  if(document.visibilityState==='visible')checkForServiceWorkerUpdate(true);
  });
- window.addEventListener('pageshow',checkForUpdate);
- window.addEventListener('focus',checkForUpdate);
- window.addEventListener('online',checkForUpdate);
+ window.addEventListener('pageshow',()=>checkForServiceWorkerUpdate(true));
+ window.addEventListener('focus',check);
+ window.addEventListener('online',()=>checkForServiceWorkerUpdate(true));
+ setInterval(()=>{
+  if(document.visibilityState==='visible')checkForServiceWorkerUpdate(true);
+ },5*60*1000);
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
@@ -3570,6 +3642,6 @@ if(typeof document!=='undefined'){
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
- module.exports={PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,unlockedTrapCount,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
+ module.exports={APP_VERSION,PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,unlockedTrapCount,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
  registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,PLAN_BADGE_DEFS,SPECIAL_BADGE_DEFS,LEVEL_BADGE_TARGETS,PLANET_BADGE_TARGETS,PLAN_BADGE_TARGET,roomUnlocked,unlockedRooms,assignUnlockedRoom,fallbackRoomFor,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,makeRoomImage,roomImageLayout,roomPhotoLayout,bodyBase,BASE_BODY_PLAN_IDS,BODY_SUBTYPES,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
 }
