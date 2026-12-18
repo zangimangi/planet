@@ -122,7 +122,6 @@ button.primary{background:linear-gradient(180deg,#1a5c33,#0f3d22)}
 .orbitPlanet:active{transform:translate(-50%,-50%) scale(.96)}
 .orbitPlanet canvas{width:100%;height:100%;display:block;filter:drop-shadow(3px 4px 0 rgba(0,0,0,.5))}
 .orbitPlanet:hover canvas,.orbitPlanet:focus-visible canvas{filter:drop-shadow(0 0 7px #ffe28a)}
-.orbitPlanet.locked canvas{opacity:.58;filter:grayscale(.45)}
 .orbitPlanet.visited canvas{opacity:.5}
 .orbitPlanet.current::after{content:"";position:absolute;inset:-7px;border:3px dashed #7dff8a;border-radius:50%;
  animation:hereSpin 14s linear infinite;pointer-events:none}
@@ -133,8 +132,6 @@ button.primary{background:linear-gradient(180deg,#1a5c33,#0f3d22)}
 .orbitPlanet .tagUp{bottom:auto;top:-13px}
 .orbitPlanet .tagLeft{transform:translateX(-18%)}
 .orbitPlanet .tagRight{transform:translateX(-82%)}
-.orbitPlanet .lockBadge{position:absolute;top:-6px;right:-10px;z-index:3;background:#2b0d0d;
- border:2px solid #ffb347;color:#ffe28a;padding:0 5px;font-size:12px;line-height:1.5;pointer-events:none}
 .orbitPlanet .hereBadge{position:absolute;top:-16px;left:50%;transform:translateX(-50%);z-index:3;
  background:#0f3d22;border:2px solid #7dff8a;color:#d8ffe0;padding:0 6px;font-size:12px;
  line-height:1.5;white-space:nowrap;pointer-events:none}
@@ -149,8 +146,7 @@ button.primary{background:linear-gradient(180deg,#1a5c33,#0f3d22)}
  .orbitPlanet{width:max(46px,calc(var(--ps,72px)*.58));height:max(46px,calc(var(--ps,72px)*.58))}
  .orbitPlanet .tag{font-size:11px;bottom:-11px}
  .orbitPlanet .tagUp{bottom:auto;top:-11px}
- .orbitPlanet .lockBadge{font-size:11px;right:-6px}
- .sunInfo{font-size:10px;line-height:1.25}
+  .sunInfo{font-size:10px;line-height:1.25}
  .systemName{display:block;font-size:13px;margin-top:2px}
 }
 
@@ -417,8 +413,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--cyan);outline-of
 .corridor button.on::before{background:var(--green);box-shadow:0 0 7px rgba(99,229,143,.8)}
 .creatureBtn .tag,.orbitPlanet .tag,.areaNode .tag,.materialSpot .tag{background:rgba(2,8,15,.92);
  border:2px solid #2b435f;color:#eaffff}
-.orbitPlanet.locked canvas{opacity:.55}
-.orbitPlanet .lockBadge{background:#2a1405;border-color:var(--amber);color:#ffe1a3}
 .orbitPlanet .hereBadge{background:#0d3d24;border-color:var(--green);color:#eaffef}
 .orbitPlanet.current::after{border-color:var(--green)}
 .sunInfo{background:rgba(4,16,24,.78);border:2px solid rgba(89,215,232,.55);color:#eaffff;text-shadow:1px 1px 0 #000}
@@ -508,12 +502,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--cyan);outline-of
  .orbitPlanet .tag{font-size:10px;padding:0 3px}
  .orbitPlanet .tagLeft{transform:translateX(-8%)}
  .orbitPlanet .tagRight{transform:translateX(-92%)}
- .orbitPlanet .lockBadge{top:-19px;right:-3px;font-size:10px}
- .systemLog p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .systemLog p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .toast{bottom:122px}
 }
-.orbitPlanet .lockBadge{left:-13px;right:auto;top:-9px}
-@media(max-width:640px){.orbitPlanet .lockBadge{left:-10px;right:auto;top:-10px}}
 
 /* ============================================================
    v15 クリック判定の根本修正
@@ -530,7 +521,7 @@ button.creatureBtn:active:not(:disabled){transform:translate(-50%,-85%)}
 button.areaNode:active:not(:disabled){transform:translate(-50%,-50%)}
 button.materialSpot:active:not(:disabled){transform:translate(-50%,-50%)}
 /* 装飾・通知がタップを奪わない */
-.scanlines,.toast,.habitatPlate,.sunInfo,.orbitPlanet .tag,.orbitPlanet .lockBadge,
+.scanlines,.toast,.habitatPlate,.sunInfo,.orbitPlanet .tag,
 .orbitPlanet .hereBadge,.areaNode .tag,.materialSpot .tag,.creatureBtn .tag,
 .creatureBtn canvas,.orbitPlanet canvas,.areaNode .areaDot,.materialSpot canvas{pointer-events:none}
 /* 判定領域を確保しつつ隣と重ねない */
@@ -871,8 +862,7 @@ button.creatureBtn:focus-visible,button.orbitPlanet:focus-visible,button.areaNod
 .creatureBtn.selected canvas,.creatureBtn.tap-feedback canvas,
 .orbitPlanet:hover canvas,.orbitPlanet:focus-visible canvas,.orbitPlanet.tap-feedback canvas{
  filter:brightness(1.12)}
-.orbitPlanet.locked:hover canvas,.orbitPlanet.locked:focus-visible canvas,
-.orbitPlanet.locked.tap-feedback canvas{filter:grayscale(.45) brightness(1.08)}
+.orbitPlanet.locked .tag{color:#7d8a99;border-color:#33424f}
 .areaNode .areaDot,.areaNode.on .areaDot,.areaNode.tap-feedback .areaDot,
 .areaNode:focus-visible .areaDot{box-shadow:none}
 .areaNode:focus-visible .areaDot{border-color:var(--cyan)}
@@ -943,8 +933,7 @@ button.creatureBtn:focus-visible,button.orbitPlanet:focus-visible,button.areaNod
 @media(max-width:640px){
  .orbitPlanet .tag{max-width:88px;font-size:10px}
  .orbitPlanet .hereBadge{top:-24px;font-size:10px;padding:0 4px}
- .orbitPlanet .lockBadge{top:-22px;left:-8px;font-size:10px;padding:0 3px}
- .sunInfo{max-width:104px;white-space:normal}
+  .sunInfo{max-width:104px;white-space:normal}
  /* 生物フォーカス欄はモバイルでも素材まで1画面に収める */
  .planetSide.focused{gap:5px;padding:5px;overflow:hidden}
  .planetSide.focused .panel{padding:7px 8px}
@@ -1092,8 +1081,7 @@ button.listRow:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px;b
  .screen-universe .orbitPlanet canvas{width:68%;height:68%;margin:16% auto 0}
  .screen-universe .orbitPlanet .tag{bottom:-4px}
  .screen-universe .orbitPlanet .tagUp{bottom:auto;top:-4px}
- .screen-universe .orbitPlanet .lockBadge{top:-14px}
- .screen-universe .orbitPlanet .hereBadge{top:-16px}
+ .screen-universe  .screen-universe .orbitPlanet .hereBadge{top:-16px}
 }
 
 /* v29 部屋タイトルから拡大表示 / 小さい画面のバッジ圧縮 */
