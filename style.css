@@ -1120,3 +1120,5 @@ button.habitatPlate:focus-visible{outline:2px solid var(--cyan);outline-offset:-
  /* スマホの宇宙マップ: ラベルも小さくして重なりを減らす */
  .screen-universe .orbitPlanet .tag{font-size:9px;max-width:62px;padding:0 2px}
 }
+
+/* v30 部屋名は環境名のみ（森・水槽・砂漠など） */

@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v29 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v30 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10,23 +10,23 @@ function rngFrom(seed){const r=mulberry(typeof seed==='string'?hashStr(seed):see
 const FOODS=[['fruit','木の実'],['bug','虫'],['fish','小魚'],['nectar','花蜜']];
 const FOOD_NAME=Object.fromEntries(FOODS);
 const ROOMS=[
- {id:'forest',name:'森の部屋',level:1,sky:'#123d2a',far:'#1d5c3a',ground:'#2e7d46',accent:'#a8e063'},
+ {id:'forest',name:'森',level:1,sky:'#123d2a',far:'#1d5c3a',ground:'#2e7d46',accent:'#a8e063'},
  {id:'aquarium',name:'水槽',level:1,sky:'#07304d',far:'#0b4a6e',ground:'#0e6b8f',accent:'#3fd8ff'},
- {id:'desert',name:'砂漠の部屋',level:1,sky:'#4a2c14',far:'#7a4a1e',ground:'#c98f3d',accent:'#ffe28a'},
- {id:'snow',name:'雪原の部屋',level:2,sky:'#274b73',far:'#7fb2d9',ground:'#e8f4ff',accent:'#ffffff'},
+ {id:'desert',name:'砂漠',level:1,sky:'#4a2c14',far:'#7a4a1e',ground:'#c98f3d',accent:'#ffe28a'},
+ {id:'snow',name:'雪原',level:2,sky:'#274b73',far:'#7fb2d9',ground:'#e8f4ff',accent:'#ffffff'},
  {id:'floating',name:'浮遊空間',level:3,sky:'#241243',far:'#3b1d6e',ground:'#5b3a9e',accent:'#ff9de2'},
- {id:'volcano',name:'火山の部屋',level:4,sky:'#2b0d0d',far:'#571d14',ground:'#3a2a2a',accent:'#ff7a3d'},
- {id:'crystal',name:'結晶の部屋',level:5,sky:'#10233f',far:'#274b73',ground:'#3d6e9e',accent:'#8ef6ff'},
- {id:'mushroom',name:'菌類の部屋',level:6,sky:'#1d2b12',far:'#35551d',ground:'#4a6e2e',accent:'#d8ff7a'},
- {id:'starlight',name:'星空の部屋',level:7,sky:'#0a1430',far:'#1d3a6e',ground:'#274b73',accent:'#ffe8b8'},
- {id:'prism',name:'プリズムの部屋',level:8,sky:'#12233f',far:'#3d6e9e',ground:'#5b3a9e',accent:'#ff9de2'},
- {id:'abyss',name:'深海の部屋',level:9,sky:'#020a1a',far:'#06283d',ground:'#0a3d5c',accent:'#3fd8ff'},
- {id:'cloudsea',name:'雲海の部屋',level:10,sky:'#0d2e4a',far:'#1d5c8f',ground:'#7fb2d9',accent:'#ffffff'},
- {id:'garden',name:'花園の部屋',level:11,sky:'#1d2b12',far:'#2e5c46',ground:'#4a7d2e',accent:'#ff9de2'},
- {id:'cave',name:'洞窟の部屋',level:12,sky:'#0a1226',far:'#1d2b3d',ground:'#333d52',accent:'#8ef6ff'},
- {id:'moonlight',name:'月明かりの部屋',level:13,sky:'#101a33',far:'#274b73',ground:'#2e5c46',accent:'#ffe8b8'},
- {id:'magnetic',name:'磁気の部屋',level:14,sky:'#1a0d2e',far:'#571d6e',ground:'#3b1d6e',accent:'#ff9de2'},
- {id:'rainbow',name:'虹の部屋',level:15,sky:'#12233f',far:'#3d6e9e',ground:'#5b3a9e',accent:'#ffe28a'}
+ {id:'volcano',name:'火山',level:4,sky:'#2b0d0d',far:'#571d14',ground:'#3a2a2a',accent:'#ff7a3d'},
+ {id:'crystal',name:'結晶',level:5,sky:'#10233f',far:'#274b73',ground:'#3d6e9e',accent:'#8ef6ff'},
+ {id:'mushroom',name:'菌類',level:6,sky:'#1d2b12',far:'#35551d',ground:'#4a6e2e',accent:'#d8ff7a'},
+ {id:'starlight',name:'星空',level:7,sky:'#0a1430',far:'#1d3a6e',ground:'#274b73',accent:'#ffe8b8'},
+ {id:'prism',name:'プリズム',level:8,sky:'#12233f',far:'#3d6e9e',ground:'#5b3a9e',accent:'#ff9de2'},
+ {id:'abyss',name:'深海',level:9,sky:'#020a1a',far:'#06283d',ground:'#0a3d5c',accent:'#3fd8ff'},
+ {id:'cloudsea',name:'雲海',level:10,sky:'#0d2e4a',far:'#1d5c8f',ground:'#7fb2d9',accent:'#ffffff'},
+ {id:'garden',name:'花園',level:11,sky:'#1d2b12',far:'#2e5c46',ground:'#4a7d2e',accent:'#ff9de2'},
+ {id:'cave',name:'洞窟',level:12,sky:'#0a1226',far:'#1d2b3d',ground:'#333d52',accent:'#8ef6ff'},
+ {id:'moonlight',name:'月明かり',level:13,sky:'#101a33',far:'#274b73',ground:'#2e5c46',accent:'#ffe8b8'},
+ {id:'magnetic',name:'磁気',level:14,sky:'#1a0d2e',far:'#571d6e',ground:'#3b1d6e',accent:'#ff9de2'},
+ {id:'rainbow',name:'虹',level:15,sky:'#12233f',far:'#3d6e9e',ground:'#5b3a9e',accent:'#ffe28a'}
 ];
 const roomById=id=>ROOMS.find(r=>r.id===id)||ROOMS[0];
 function roomUnlocked(roomId,level){return roomById(roomId).level<=(level||1)}
@@ -1333,13 +1333,13 @@ function recordVisitedSystem(state,systemName){
   state.visitedSystems.push(systemName);
 }
 function defaultState(){
- return {v:29,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
+ return {v:30,xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,badges:[],visitedSystems:[],
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',dexPlanFilter:'all',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=29;delete out.shipFilter;delete out.shipPlanet;
+ const out=Object.assign(d,s);out.v=30;delete out.shipFilter;delete out.shipPlanet;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -1500,7 +1500,7 @@ function migrateV9(collection){
  syncBadges(state);
  return state;
 }
-function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:29,state},null,2)}
+function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:30,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -3522,7 +3522,7 @@ function bind(root){
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=29')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=30')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
