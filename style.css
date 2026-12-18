@@ -664,3 +664,107 @@ button.materialSpot:active:not(:disabled){transform:translate(-50%,-50%)}
 @media(max-width:640px){.titleShell{padding-bottom:22px}.titleShell .title{min-height:66vh}}
 
 /* v17 観察・相性ヒント削除: 捕獲パネルは餌と罠の選択のみ */
+
+/* ============================================================
+   v18 左パネル1行1情報 / ヘッダはレベル・XP・船ステータス /
+   惑星タブ右側情報 / 宇宙タブ1画面
+   ============================================================ */
+/* ヘッダ: レベル・XP・船のステータス。タッチで詳細が開く */
+.shipStatusPanel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+ background:transparent;border:0;box-shadow:none;padding:0;min-height:0;text-align:left}
+.shipStatusPanel:hover:not(:disabled){border-color:transparent}
+.shipStatusPanel:active:not(:disabled){transform:none;box-shadow:none;filter:brightness(1.18)}
+.shipStatusPanel .sysCell{display:block;min-width:0}
+.shipXpBar{grid-column:1/-1;display:block;height:8px;background:#020b14;
+ border:2px solid var(--metal-dark);box-shadow:inset 2px 2px 0 rgba(0,0,0,.6)}
+.shipXpBar i{display:block;height:100%;
+ background:repeating-linear-gradient(90deg,var(--green) 0 8px,#1d7a48 8px 11px)}
+.shipDetailCard{text-align:left;max-width:520px}
+.shipDetailCard h2{text-align:center}
+/* 左パネル: 1行1情報のリスト */
+.envScreen .radar{width:64px;margin-bottom:4px}
+.envCells{grid-template-columns:1fr;gap:0}
+.envCell{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+ border:0;border-bottom:1px dotted rgba(90,255,200,.22);background:transparent;padding:4px 2px}
+.envCell:last-child{border-bottom:0}
+.envCell span{flex:none}
+.envCell b{text-align:right}
+/* 惑星タブ: 風景の右側に捕獲・餌の情報 */
+.planetLayout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);
+ gap:8px;align-items:start}
+.planetLayout .planetHero{margin:0}
+.planetSide{display:grid;gap:8px;position:sticky;top:8px;
+ max-height:calc(100dvh - 150px);overflow:auto;padding-right:2px;scrollbar-width:thin}
+.planetSide .panel{margin:0}
+.planetLayout .areaMapWrap>canvas{height:104px;object-fit:cover}
+.planetLayout .heroScene>canvas{height:min(40dvh,380px);object-fit:cover}
+.planetSide .captureTop{grid-template-columns:104px minmax(0,1fr);gap:8px}
+.planetSide .captureTop .bigCreature{width:104px}
+.planetSide .materialGrid{grid-template-columns:1fr 1fr}
+.planetSide .materialPick{min-height:42px}
+.captureHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.captureHead h3{margin:2px 0}
+.panelClose{min-height:38px;padding:5px 12px;flex:none}
+/* 宇宙タブ: スクロールが発生しないサイズ */
+.screen-universe{padding-bottom:88px}
+.screen-universe .solarWrap{width:min(620px,100%,calc(100dvh - 355px));margin:0 auto}
+.screen-universe .mainDisplay>.panel{margin-bottom:0}
+@media(max-width:1120px){
+ .screen-universe .solarWrap{width:min(620px,100%,calc(100dvh - 355px))}
+}
+@media(max-width:920px){
+ .shipStatusPanel{grid-column:1/-1;order:3}
+ /* 宇宙タブはメイン画面だけにして1画面に収める */
+ .screen-universe .stationGrid{grid-template-columns:1fr;grid-template-areas:"main"}
+ .screen-universe .statusPanel{display:none}
+ .screen-universe{padding-bottom:104px}
+ .screen-universe .solarWrap{width:min(100%,calc(100dvh - 395px))}
+ /* 惑星タブ: フォーカス時は右側に情報を重ねて出し、縦スクロールを減らす */
+ .planetLayout{grid-template-columns:1fr}
+ .planetSide{position:static;max-height:none;overflow:visible;padding-right:0}
+ .planetSide.focused{position:fixed;top:8px;right:8px;bottom:124px;z-index:65;
+  width:min(308px,82vw);overflow:auto;padding:6px;
+  background:var(--panel2);border:3px solid var(--cyan);
+  box-shadow:inset 0 0 0 2px #050a12,-6px 6px 0 rgba(0,0,0,.62)}
+ .planetLayout .areaMapWrap>canvas{height:76px}
+ .planetLayout .heroScene>canvas{height:min(32dvh,250px)}
+}
+@media(max-width:640px){
+ .shipStatusPanel{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .shipStatusPanel .sysCell{padding:3px 5px}
+ .shipStatusPanel .sysCell span{font-size:9px;letter-spacing:1px}
+ .shipStatusPanel .sysCell b{font-size:11.5px}
+ .envScreen .radar{width:52px}
+ .envCell{padding:3px 2px}
+ .screen-universe{padding:6px 11px 104px}
+ .screen-universe .systemLog{display:none}
+ .screen-universe .commandDeck{padding:5px}
+ .planetSide.focused{bottom:118px;width:min(300px,84vw)}
+ .planetSide .captureTop{grid-template-columns:88px minmax(0,1fr)}
+ .planetSide .captureTop .bigCreature{width:88px}
+ .planetSide .materialPick{min-height:40px}
+ .planetSide .baitList button{min-height:40px;padding:6px 9px}
+ .planetSide .trapChips button{min-height:40px}
+}
+@media(max-width:430px){
+ .shipStatusPanel{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .envCells{grid-template-columns:1fr}
+ .planetSide .materialGrid{grid-template-columns:1fr 1fr}
+}
+
+/* v18 惑星ボタンは判定が重ならない大きさに */
+.screen-universe .orbitPlanet{width:calc(var(--ps,72px)*.82);height:calc(var(--ps,72px)*.82)}
+@media(max-width:640px){.screen-universe .orbitPlanet{width:54px;height:54px}}
+/* v18 微調整: 右側情報の幅と素材チップ */
+.planetSide .materialPick .pickMark{display:none}
+.planetSide .materialPick .materialIcon{width:26px;height:26px}
+.planetSide .materialPick{gap:5px;padding:4px 6px}
+@media(max-width:920px){
+ .planetSide.focused{width:min(276px,78vw)}
+}
+@media(max-width:640px){
+ .screen-universe .orbitPlanet{width:50px;height:50px;min-width:50px;min-height:50px}
+ .planetSide.focused{width:min(276px,80vw)}
+ .planetSide .captureTop{grid-template-columns:76px minmax(0,1fr)}
+ .planetSide .captureTop .bigCreature{width:76px}
+}

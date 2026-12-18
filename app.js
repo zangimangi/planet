@@ -1,5 +1,5 @@
 'use strict';
-/* PLANET v17 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET v18 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -360,7 +360,7 @@ function ensureBodyPlan(entity){
  return entity;
 }
 /* ---------- 現地素材・餌・罠捕獲 ---------- */
-const BAIT_TRAITS=['甘い','香ばしい','みずみずしい','塩気','光る','ねばる'];
+const BAIT_TRAITS=['甘い','香ばしい','みずみずしい','塩気','光る'];
 const TRAP_DEFS=[
  {id:'cage',name:'かご罠',level:1,desc:'基本の罠'},
  {id:'pitfall',name:'落とし罠',level:2,desc:'地面に仕掛ける罠'},
@@ -369,9 +369,48 @@ const TRAP_DEFS=[
 ];
 function trapById(id){return TRAP_DEFS.find(t=>t.id===id)||TRAP_DEFS[0]}
 /* 相性: 通常の惑星では「相性の悪い罠」が1種、必要レベルの高い惑星
-   （必要レベル5以上）では2種。「嫌いな餌の味」は常に1種だけ。
-   それ以外の組み合わせでは必ず捕獲できる。 */
+   （必要レベル5以上）では2種。
+   餌は素材を最大3つ組み合わせ、味への好みの合計が50以上で食いつく。
+   食いついても苦手な罠では捕まえられない。好みのヒントは表示しない。 */
+const PREFERENCE_STAGES=[
+ {name:'とてもこのみ',score:70},{name:'このみ',score:40},{name:'ふつう',score:20},
+ {name:'きらい',score:10},{name:'とてもきらい',score:-30}];
+const PREFERENCE_SCORES={};PREFERENCE_STAGES.forEach(s=>{PREFERENCE_SCORES[s.name]=s.score});
+const BAIT_BITE_THRESHOLD=50;
 const HIGH_LEVEL_REQ=5;
+/* 味ごとの好みを段階で決める。既存データにも後付け生成する。
+   旧仕様の main=とてもこのみ、sub=このみ、嫌いな味=とてもきらい を引き継ぎ、
+   残りの味はパターンで割り振る。どのパターンでも組み合わせ次第で50以上に届く。 */
+function ensureTastePreference(entity,pref,dislikedTrait){
+ if(!entity||typeof entity!=='object')return null;
+ const valid=entity.tastePreference&&BAIT_TRAITS.every(t=>
+  PREFERENCE_STAGES.some(s=>s.score===entity.tastePreference[t]));
+ if(valid)return entity.tastePreference;
+ const seedKey=entity.speciesId||entity.id||entity.speciesName||entity.name||'creature';
+ const g=rngFrom('taste:'+seedKey);
+ const patterns=[[70,40,20,10,-30],[70,20,10,10,-30],
+  [40,40,20,10,-30],[70,40,10,10,-30]];
+ const scores=g.pick(patterns).slice();
+ const taste={};
+ const take=score=>{const i=scores.indexOf(score);if(i>=0)scores.splice(i,1);return score};
+ const main=pref&&BAIT_TRAITS.includes(pref.main)?pref.main:null;
+ const sub=pref&&BAIT_TRAITS.includes(pref.sub)&&pref.sub!==main?pref.sub:null;
+ const disliked=BAIT_TRAITS.includes(dislikedTrait)&&dislikedTrait!==main&&dislikedTrait!==sub?
+  dislikedTrait:null;
+ if(main)taste[main]=take(Math.max(...scores));
+ if(sub)taste[sub]=take(scores.includes(40)?40:Math.max(...scores));
+ if(disliked)taste[disliked]=take(-30);
+ const rest=g.shuffle(BAIT_TRAITS.filter(t=>!(t in taste)));
+ rest.forEach(t=>{taste[t]=scores.shift()});
+ entity.tastePreference=taste;
+ return taste;
+}
+function baitScore(sp,bait){
+ const taste=ensureTastePreference(sp,sp&&sp.baitPreference,
+  sp&&sp.captureCompatibility&&sp.captureCompatibility.dislikedTrait)||{};
+ const traits=bait?(bait.materialTraits||bait.traits||[]):[];
+ return traits.reduce((sum,t)=>{const key=t==='ねばる'?'甘い':t;return sum+(taste[key]!=null?taste[key]:20)},0);
+}
 function badTrapCountForReqLevel(reqLevel){return (reqLevel||1)>=HIGH_LEVEL_REQ?2:1}
 function ensureCompatibility(entity,reqLevel){
  if(!entity||typeof entity!=='object')return entity;
@@ -379,8 +418,11 @@ function ensureCompatibility(entity,reqLevel){
  const badCount=badTrapCountForReqLevel(req);
  const seedKey=entity.speciesId||entity.id||entity.speciesName||entity.name||'creature';
  const g=rngFrom('compat:'+seedKey);
- if(!entity.baitPreference||!BAIT_TRAITS.includes(entity.baitPreference.main)){
-  const main=g.pick(BAIT_TRAITS);
+ if(!entity.baitPreference||!BAIT_TRAITS.includes(entity.baitPreference.main)||
+  !BAIT_TRAITS.includes(entity.baitPreference.sub)||
+  entity.baitPreference.main===entity.baitPreference.sub){
+  const main=entity.baitPreference&&BAIT_TRAITS.includes(entity.baitPreference.main)?
+   entity.baitPreference.main:g.pick(BAIT_TRAITS);
   entity.baitPreference={main,sub:g.pick(BAIT_TRAITS.filter(t=>t!==main))};
  }
  const pref=entity.baitPreference;
@@ -393,15 +435,16 @@ function ensureCompatibility(entity,reqLevel){
  const dislikedChoices=BAIT_TRAITS.filter(t=>t!==pref.main&&t!==pref.sub);
  const dislikedTrait=dislikedChoices.includes(cur.dislikedTrait)?cur.dislikedTrait:g.pick(dislikedChoices);
  entity.captureCompatibility={badTrap,badTraps,dislikedTrait,reqLevel:req};
+ ensureTastePreference(entity,pref,dislikedTrait);
  return entity.captureCompatibility;
 }
 const MATERIAL_POOLS={
  water:[['小さな甲殻','塩気','#ff7a3d'],['海藻団子','みずみずしい','#2fe8c8'],['光るプランクトン','光る','#8ef6ff'],['貝の身','香ばしい','#f4f1de'],['潮の塩','塩気','#ffffff']],
- forest:[['星型の木の実','甘い','#ff8ab0'],['樹液','ねばる','#ffb347'],['香草','香ばしい','#7dff8a'],['花の蜜','甘い','#ffe28a'],['光る苔','光る','#b8ff8a']],
- desert:[['塩の結晶','塩気','#ffffff'],['干し木の実','甘い','#e07a5f'],['香ばしい種','香ばしい','#c98f3d'],['サボテンの実','みずみずしい','#ff8ab0'],['ねばる砂糖石','ねばる','#ffe28a']],
+ forest:[['星型の木の実','甘い','#ff8ab0'],['樹液','甘い','#ffb347'],['香草','香ばしい','#7dff8a'],['花の蜜','甘い','#ffe28a'],['光る苔','光る','#b8ff8a']],
+ desert:[['塩の結晶','塩気','#ffffff'],['干し木の実','甘い','#e07a5f'],['香ばしい種','香ばしい','#c98f3d'],['サボテンの実','みずみずしい','#ff8ab0'],['砂糖石','甘い','#ffe28a']],
  snow:[['氷の粒','みずみずしい','#8ef6ff'],['甘い樹液','甘い','#ffb347'],['干し小魚','塩気','#c9d6e8'],['光る雪','光る','#ffffff'],['香ばしい木の実','香ばしい','#a8e063']],
- float:[['雲の綿菓子','甘い','#ffd8e8'],['光る胞子','光る','#ff9de2'],['風の実','香ばしい','#c792ff'],['虹色の雫','みずみずしい','#8ef6ff'],['ねばる雲蜜','ねばる','#ffe28a']],
- rock:[['鉱物の粉','塩気','#c9d6e8'],['岩苔','みずみずしい','#7dff8a'],['光る結晶片','光る','#8ef6ff'],['香ばしい根','香ばしい','#e07a5f'],['樹脂の塊','ねばる','#ffb347']]
+ float:[['雲の綿菓子','甘い','#ffd8e8'],['光る胞子','光る','#ff9de2'],['風の実','香ばしい','#c792ff'],['虹色の雫','みずみずしい','#8ef6ff'],['雲蜜','甘い','#ffe28a']],
+ rock:[['鉱物の粉','塩気','#c9d6e8'],['岩苔','みずみずしい','#7dff8a'],['光る結晶片','光る','#8ef6ff'],['香ばしい根','香ばしい','#e07a5f'],['樹脂の塊','甘い','#ffb347']]
 };
 const MATERIAL_TYPE_SPECIAL={
  fungal:[['胞子団子','香ばしい','#d8ff7a'],['光る菌糸','光る','#b8ff8a']],
@@ -411,17 +454,17 @@ const MATERIAL_TYPE_SPECIAL={
  ember:[['残り火の実','香ばしい','#ffb347'],['灰の塩','塩気','#c9d6e8']],
  coral:[['珊瑚の欠片','塩気','#ff8ab0'],['甘い海藻','甘い','#7dffc8']],
  deepsea:[['発光する小魚','光る','#3fd8ff'],['深海の雪','みずみずしい','#e8f4ff']],
- gas:[['雲蜜','ねばる','#ff9de2'],['浮遊する種','香ばしい','#c792ff']],
+ gas:[['雲蜜','甘い','#ff9de2'],['浮遊する種','香ばしい','#c792ff']],
  magnetic:[['磁石砂','光る','#ff9de2'],['鉄の実','塩気','#c9d6e8']],
  prism:[['虹の欠片','光る','#ff9de2'],['色づく雫','甘い','#8ef6ff']],
  aurora:[['オーロラの氷','光る','#7dffc8'],['甘い雪','甘い','#ffffff']],
  salt:[['塩の花','塩気','#ffffff'],['干上がった藻','香ばしい','#d8ff7a']],
- radiation:[['光る泉の藻','光る','#b8ff3d'],['ねばる樹脂','ねばる','#7dff8a']],
+ radiation:[['光る泉の藻','光る','#b8ff3d'],['樹脂','甘い','#7dff8a']],
  gravity:[['浮く木の実','甘い','#c792ff'],['逆さまの雫','みずみずしい','#8ef6ff']],
  skyisland:[['雲の実','甘い','#ffffff'],['風の香草','香ばしい','#7dff8a']],
  twinmoon:[['月明かりの花','光る','#ffe8b8'],['夜の蜜','甘い','#c792ff']],
  storm:[['雷の実','光る','#ffe28a'],['雨の雫','みずみずしい','#8ef6ff']],
- wetland:[['泥の団子','ねばる','#a8e063'],['葦の穂','香ばしい','#ffe28a']],
+ wetland:[['泥の団子','みずみずしい','#a8e063'],['葦の穂','香ばしい','#ffe28a']],
  moss:[['苔の団子','みずみずしい','#7dff8a'],['泉の蜜','甘い','#b8ff8a']]
 };
 function materialsForArea(planet,areaIndex){
@@ -431,7 +474,7 @@ function materialsForArea(planet,areaIndex){
  (MATERIAL_TYPE_SPECIAL[planet.typeId]||[]).forEach(m=>pool.unshift(m));
  if(/洞窟|地下|洞/.test(areaName))pool.unshift(['光る苔','光る','#b8ff8a'],['地下の泉水','みずみずしい','#3fd8ff']);
  if(/川|湖|池|泉|滝|オアシス|温泉|浅瀬|潮|海|珊瑚/.test(areaName))pool.unshift(['小さな甲殻','塩気','#ff7a3d'],['水辺の藻','みずみずしい','#2fe8c8']);
- if(/森|林|巨木|苔|菌|胞子/.test(areaName))pool.unshift(['花の蜜','甘い','#ffe28a'],['樹液','ねばる','#ffb347']);
+ if(/森|林|巨木|苔|菌|胞子/.test(areaName))pool.unshift(['花の蜜','甘い','#ffe28a'],['樹液','甘い','#ffb347']);
  const g=rngFrom('materials:'+planet.seed+':'+planet.typeId+':'+areaIndex);
  const shuffled=g.shuffle(pool);
  const out=[],usedTraits=new Set(),usedNames=new Set();
@@ -513,9 +556,8 @@ function planetMaterials(planet){
 function makeBait(state,planet,materialIds){
  const bait=ensureBaitState(state,planet);
  const ids=[...new Set(materialIds||[])];
- if(ids.length<2)return{ok:false,reason:'素材を2つ以上選ぼう。'};
+ if(ids.length<1)return{ok:false,reason:'素材を選ぼう。'};
  if(ids.length>3)return{ok:false,reason:'素材は3つまで組み合わせられる。'};
- if(ids.length===3&&state.level<4)return{ok:false,reason:'素材3つの組み合わせはレベル4で解放される。'};
  /* 現地素材は制限なく使える。集める作業はなく、惑星内の素材を自由に組み合わせられる */
  const available=new Map(planetMaterials(planet).map(m=>[m.id,m]));
  Object.values(bait.materialDefs).forEach(m=>{if(m&&m.id&&!available.has(m.id))available.set(m.id,m)});
@@ -524,7 +566,7 @@ function makeBait(state,planet,materialIds){
  mats.forEach(m=>{bait.materialDefs[m.id]=m});
  const traits=[...new Set(mats.map(m=>m.trait))];
  const item={id:'bait'+Date.now().toString(36)+Math.floor(Math.random()*9999).toString(36),
-  materialIds:ids,materialNames:mats.map(m=>m.name),traits,
+  materialIds:ids,materialNames:mats.map(m=>m.name),materialTraits:mats.map(m=>m.trait),traits,
   name:mats.map(m=>m.name).join('＋')+'の餌',planetId:planet.id};
  bait.baits.push(item);
  return{ok:true,bait:item};
@@ -533,12 +575,9 @@ function trapTypes(level){
  return TRAP_DEFS.filter(t=>t.level<=level).map(t=>Object.assign({},t));
 }
 function baitMatch(sp,bait){
- const pref=sp.baitPreference||{main:'甘い',sub:'香ばしい'};
  const compat=ensureCompatibility(sp);
- const traits=bait?bait.traits||[]:[];
- const main=traits.includes(pref.main),sub=traits.includes(pref.sub);
- return {main,sub,score:(main?1:0)+(sub?1:0),perfect:main&&sub,pref,
-  disliked:traits.includes(compat.dislikedTrait),dislikedTrait:compat.dislikedTrait,
+ const score=baitScore(sp,bait);
+ return {score,bites:score>=BAIT_BITE_THRESHOLD,
   badTrap:compat.badTrap,badTraps:compat.badTraps||[compat.badTrap]};
 }
 function attemptTrap(state,planet,sp,baitId,trapId){
@@ -547,9 +586,10 @@ function attemptTrap(state,planet,sp,baitId,trapId){
  if(!bait)return{ok:false,reason:'餌を選ぼう。現地素材で作れる。'};
  const trap=trapTypes(state.level).find(t=>t.id===trapId)||trapTypes(state.level)[0];
  const match=baitMatch(sp,bait);
- /* 相性が悪いのは「嫌いな味1種」と「苦手な罠」（通常1種・高レベル惑星2種）だけ。それ以外は捕獲できる */
+ /* 好みの合計50以上で食いつく。食いついても苦手な罠
+    （通常1種・高レベル惑星2種）では捕まえられない */
  let outcome='capture';
- if(match.disliked)outcome='disliked';
+ if(!match.bites)outcome='noBite';
  else if(match.badTraps.includes(trap.id))outcome='badTrap';
  if(outcome==='badTrap'){
   /* 餌には寄ってきたが罠を警戒して逃げた。餌は食べられた */
@@ -557,7 +597,7 @@ function attemptTrap(state,planet,sp,baitId,trapId){
  }
  return {ok:true,outcome,match,bait,trap,
   reason:outcome==='capture'?'その生物が寄ってきて、'+trap.name+'にかかった。':
-   outcome==='disliked'?'その生物は匂いを嗅いで離れた。餌は回収した。':
+   outcome==='noBite'?'その生物は匂いを嗅いで離れた。餌は回収した。':
    'その生物は餌に寄ってきたが、警戒して逃げた。'};
 }
 const COLORS=['#7dff8a','#3fd8ff','#ffb347','#ff8ab0','#c792ff','#ffe28a','#2fe8c8','#ff7a3d','#a8e063','#8ef6ff','#f4f1de','#e07a5f'];
@@ -630,7 +670,7 @@ function makeIndividual(sp,opts){
   speciesId:sp.id,speciesName:opts.name||'未命名',name:opts.name||'未命名',shiny,
   color:shiny?shiftColor(sp.color):sp.color,accent:shiny?shiftColor(sp.accent):sp.accent,
   bodyPlan:sp.bodyPlan,bodyPlanName:sp.bodyPlanName,adaptation:sp.adaptation,parts:Object.assign({},sp.parts),personality:sp.personality,favorite:sp.favorite,size:sp.size,rarity:sp.rarity,rarityName:sp.rarityName,
-  ecology:sp.ecology,habitat:sp.habitat,room:sp.room,motion:sp.motion||'walk',voice:sp.voice||null,trait:sp.trait||'',baitPreference:sp.baitPreference||null,captureCompatibility:sp.captureCompatibility?Object.assign({},sp.captureCompatibility):null,
+  ecology:sp.ecology,habitat:sp.habitat,room:sp.room,motion:sp.motion||'walk',voice:sp.voice||null,trait:sp.trait||'',baitPreference:sp.baitPreference||null,tastePreference:sp.tastePreference?Object.assign({},sp.tastePreference):null,captureCompatibility:sp.captureCompatibility?Object.assign({},sp.captureCompatibility):null,
   scale:Math.round(g.rf(.78,1.3)*100)/100,
   planetName:opts.planetName||sp.planetName,areaName:opts.areaName||'',caughtAt:opts.caughtAt||new Date().toISOString().slice(0,10),
   perch:g.ri(0,2),ornament:g.pick(['plant','rock','lamp','none'])};
@@ -645,20 +685,20 @@ function levelFromXp(xp){let lv=1,rest=xp;while(rest>=xpForLevel(lv)){rest-=xpFo
 const UNLOCKS={
  2:['落とし罠','雪原の部屋','氷結・菌類惑星'],
  3:['浮遊空間','海洋・ガス・結晶惑星'],
- 4:['ネット罠','素材3つの餌','火山の部屋','火山・放射線・嵐惑星'],
+ 4:['ネット罠','火山の部屋','火山・放射線・嵐惑星'],
  5:['結晶の部屋','珊瑚・オーロラ・深海惑星'],
  6:['浮遊罠','菌類の部屋','重力異常・浮島・双子月惑星'],
  7:['エンジン強化','結晶洞窟・磁気嵐・残り火惑星'],
  8:['プリズム惑星']
 };
 function defaultState(){
- return {v:17,shipFilter:'all',shipPlanet:'',xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,
+ return {v:18,shipFilter:'all',shipPlanet:'',xp:0,level:1,muted:false,started:false,currentPlanet:null,nearby:[],nearbySeed:1,solarSystem:null,
   areaIndex:0,daypart:'day',eventCycle:0,bait:defaultBaitState(),
   creatures:[],speciesDex:{},planetDex:{},visited:{},room:'forest',dexTab:'planets',migrated:false};
 }
 function normalizeState(s){
  const d=defaultState();if(!s||typeof s!=='object')return d;
- const out=Object.assign(d,s);out.v=17;
+ const out=Object.assign(d,s);out.v=18;
  out.creatures=Array.isArray(s.creatures)?s.creatures:[];
  out.speciesDex=s.speciesDex&&typeof s.speciesDex==='object'?s.speciesDex:{};
  out.planetDex=s.planetDex&&typeof s.planetDex==='object'?s.planetDex:{};
@@ -799,7 +839,7 @@ function migrateV9(collection){
  state.level=levelFromXp(state.xp).level;
  return state;
 }
-function exportState(state){return JSON.stringify({app:'PLANET',v:17,state},null,2)}
+function exportState(state){return JSON.stringify({app:'PLANET',v:18,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -1523,16 +1563,16 @@ function spawnScene(){
  sceneCreatures.forEach(sc=>registerEncounter(state,p,sc.sp));
  save();
 }
-function clockText(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 function headerHtml(){
- const p=currentPlanet(),system=ensureSystem();
+ const lv=levelFromXp(state.xp);
  return '<header class="systemStatus"><div class="sysIdentity"><canvas id="headerWindow" width="260" height="72" aria-hidden="true"></canvas>'+
  '<div><div class="logoSmall">PLANET</div><span class="shipPlate">EXPLORER STATION / CONTROL</span></div></div>'+
- '<div class="sysCells">'+
- '<div class="sysCell"><span>時刻</span><b>'+clockText()+'</b></div>'+
- '<div class="sysCell"><span>通信</span><b class="ok"><i class="led ledGreen"></i>接続</b></div>'+
- '<div class="sysCell"><span>電力</span><b class="ok">正常</b></div>'+
- '<div class="sysCell"><span>稼働</span><b>'+(p?esc(p.name):esc(system.star.systemName))+'</b></div></div>'+
+ '<button class="shipStatusPanel" data-act="shipDetail" aria-label="レベルと船の詳細を見る">'+
+ '<span class="sysCell"><span>レベル</span><b>Lv '+state.level+'</b></span>'+
+ '<span class="sysCell"><span>XP</span><b>'+lv.into+' / '+lv.next+'</b></span>'+
+ '<span class="sysCell"><span>船の生物</span><b>'+state.creatures.length+'匹</b></span>'+
+ '<span class="sysCell"><span>部屋</span><b>'+esc(roomById(state.room).name)+'</b></span>'+
+ '<span class="shipXpBar" aria-hidden="true"><i style="width:'+Math.round(lv.into/lv.next*100)+'%"></i></span></button>'+
  '<button class="powerBtn" data-act="mute" aria-label="音の切り替え">'+(state.muted?'音 OFF':'音 ON')+'</button></header>';
 }
 function sidePanelHtml(side){
@@ -1589,7 +1629,7 @@ function render(){
   else if(screen==='ship')content=shipHtml();
   else if(screen==='dex')content=dexHtml();
   else if(screen==='settings')content=settingsHtml();
-  h='<div class="hull stationShell">'+headerHtml()+
+  h='<div class="hull stationShell screen-'+screen+'">'+headerHtml()+
    '<div class="stationGrid">'+sidePanelHtml('left')+'<main class="mainDisplay">'+content+'</main>'+sidePanelHtml('right')+'</div>'+
    commandHtml()+'</div>';
  }
@@ -1647,7 +1687,8 @@ function planetPanelsHtml(p){
  let left='<section class="panel capturePanel">';
  if(selected!=null&&sceneCreatures[selected]){
   const sc=sceneCreatures[selected],sp=sc.sp;
-  left+='<h3>'+esc(sp.bodyPlanName||'生物')+(sc.shiny?' <span class="shiny">色違い</span>':'')+'</h3>'+
+  left+='<div class="captureHead"><h3>'+esc(sp.bodyPlanName||'生物')+(sc.shiny?' <span class="shiny">色違い</span>':'')+'</h3>'+
+  '<button class="panelClose" data-act="deselectCreature" aria-label="生物の情報を閉じる">閉じる</button></div>'+
   '<div class="captureTop"><canvas class="bigCreature" id="selectedCv" width="300" height="300"></canvas>'+
   '<div class="rows"><div><span>珍しさ</span><b>'+esc(sp.rarityName)+'</b></div>'+
   '<div><span>性格</span><b>'+esc(sp.personality)+'</b></div>'+
@@ -1669,7 +1710,7 @@ function planetPanelsHtml(p){
  left+='</section>';
  const allMats=planetMaterials(p);
  allMats.forEach(m=>{bait.materialDefs[m.id]=m});
- const right='<section class="panel baitPanel"><h3>現地素材（無制限）</h3>'+
+ const right='<section class="panel baitPanel"><h3>現地素材（無制限・3つまで）</h3>'+
  '<div class="materialGrid">'+allMats.map(m=>{
   const chosen=selectedMaterials.includes(m.id);
   const here=m.areaIndex===state.areaIndex;
@@ -1678,7 +1719,7 @@ function planetPanelsHtml(p){
   '<span class="grow"><b>'+esc(m.name)+'</b><span class="small muted">'+esc(m.trait)+(ev&&ev.trait===m.trait?' ／ イベント':'')+(here?'':' ／ '+esc(m.areaName))+'</span></span>'+
   '<span class="pickMark">'+(chosen?'選択中':'使う')+'</span></button>';
  }).join('')+'</div>'+
- '<div class="actions"><button class="primary" data-act="makeBait" '+(selectedMaterials.length>=2?'':'disabled')+'>選んだ素材で餌を作る（'+selectedMaterials.length+'）</button></div>'+
+ '<div class="actions"><button class="primary" data-act="makeBait" '+(selectedMaterials.length>=1?'':'disabled')+'>選んだ素材で餌を作る（'+selectedMaterials.length+'）</button></div>'+
  (bait.baits.length?'<h3>作った餌</h3><div class="baitList">'+bait.baits.map(b=>
   '<button data-act="selectBait" data-id="'+b.id+'" class="'+(selectedBaitId===b.id?'on':'')+'">'+
   esc(b.name)+'<span class="small muted"> '+esc(b.traits.join('・'))+'</span></button>').join('')+'</div>':'')+
@@ -1699,14 +1740,14 @@ function planetHtml(){
  const creatures=sceneCreatures.map((sc,i)=>
   '<button class="creatureBtn '+(selected===i?'selected':'')+'" data-act="selectCreature" data-i="'+i+'" style="left:'+sc.x+'%;top:'+sc.y+'%" aria-label="'+esc(sc.sp.bodyPlanName||'生物')+(sc.shiny?'（色違い）':'')+'">'+
   '<canvas class="sceneCreature" width="128" height="128" data-i="'+i+'"></canvas></button>').join('');
- return '<section class="panel planetHero"><div class="planetHeroHead"><h2>'+esc(p.name)+'</h2>'+
+ return '<div class="planetLayout"><section class="panel planetHero"><div class="planetHeroHead"><h2>'+esc(p.name)+'</h2>'+
  '<span class="muted">'+esc(typeById(p.typeId).name)+(p.systemName?' ／ '+esc(p.systemName):'')+'</span>'+
  (ev?'<span class="eventChip">'+esc(ev.name)+'</span>':'')+
  '<span class="heroActions"><button data-act="daypart">'+(state.daypart==='day'?'夜にする':'朝にする')+'</button>'+
  '<button data-act="planetInfo">惑星情報</button></span></div>'+
  '<div class="areaMapWrap"><canvas id="areaMap" width="960" height="300"></canvas>'+nodes+'</div>'+
  '<div class="sceneWrap heroScene"><canvas id="areaScene" width="960" height="540"></canvas>'+creatures+'</div></section>'+
- '<div class="planetGrid" id="planetPanels">'+planetPanelsHtml(p)+'</div>';
+ '<div class="planetSide'+(selected!=null&&sceneCreatures[selected]?' focused':'')+'" id="planetPanels">'+planetPanelsHtml(p)+'</div></div>';
 }
 function updatePlanetPanels(){
  const p=currentPlanet(),wrap=document.getElementById('planetPanels');
@@ -1714,6 +1755,7 @@ function updatePlanetPanels(){
  document.querySelectorAll('.creatureBtn[data-act="selectCreature"]').forEach((el,i)=>{
   el.classList.toggle('selected',i===selected);
  });
+ wrap.classList.toggle('focused',selected!=null&&!!sceneCreatures[selected]);
  wrap.innerHTML=planetPanelsHtml(p);
  bind(wrap);paintSelectedCanvas();paintMaterialIcons(wrap);
 }
@@ -1838,8 +1880,25 @@ function modalHtml(){
  }
  if(m.kind==='trapResult'){
   return '<div class="modal"><div class="modalCard"><canvas id="trapCv" width="640" height="400"></canvas>'+
-  '<h2>'+(m.outcome==='badTrap'?'警戒して逃げた':m.outcome==='disliked'?'寄ってこなかった':'反応なし')+'</h2><p>'+esc(m.reason)+'</p>'+
+  '<h2>'+(m.outcome==='badTrap'?'警戒して逃げた':m.outcome==='noBite'?'寄ってこなかった':'反応なし')+'</h2><p>'+esc(m.reason)+'</p>'+
   '<div class="actions"><button class="primary" data-act="closeModal">つづける</button></div></div></div>';
+ }
+ if(m.kind==='shipDetail'){
+  const lv=levelFromXp(state.xp),next=UNLOCKS[state.level+1];
+  const p=currentPlanet(),system=ensureSystem();
+  const unlockedRooms=ROOMS.filter(r=>r.level<=state.level).length;
+  const shinyCount=state.creatures.filter(c=>c.shiny).length;
+  return '<div class="modal"><div class="modalCard shipDetailCard"><h2>探索者と船</h2>'+
+  '<div class="rows"><div><span>レベル</span><b>Lv '+state.level+'</b></div>'+
+  '<div><span>XP</span><b>'+lv.into+' / '+lv.next+'（合計 '+state.xp+'）</b></div>'+
+  '<div><span>生物図鑑</span><b>'+namedSpeciesDexEntries(state).length+'種</b></div>'+
+  '<div><span>惑星図鑑</span><b>'+Object.keys(state.planetDex).length+'惑星</b></div>'+
+  '<div><span>船の生物</span><b>'+state.creatures.length+'匹'+(shinyCount?'（色違い '+shinyCount+'匹）':'')+'</b></div>'+
+  '<div><span>部屋</span><b>'+esc(roomById(state.room).name)+' ／ 解放 '+unlockedRooms+' / '+ROOMS.length+'</b></div>'+
+  '<div><span>現在地</span><b>'+(p?esc(p.name)+'（'+esc(p.systemName||system.star.systemName)+'）':esc(system.star.systemName))+'</b></div>'+
+  (next?'<div><span>次回解放</span><b>Lv '+(state.level+1)+'：'+esc(next.join('、'))+'</b></div>'
+       :'<div><span>解放</span><b class="ok">全解放</b></div>')+
+  '</div><div class="actions"><button class="primary" data-act="closeModal">閉じる</button></div></div></div>';
  }
  if(m.kind==='creature'){
   const c=state.creatures.find(x=>x.id===m.id);if(!c)return'';
@@ -1877,7 +1936,7 @@ function drawTrapScene(ctx,m,frame,w,h){
  let cx=90;
  if(m.outcome==='capture')cx=90+ease*250;
  else if(m.outcome==='badTrap')cx=90+Math.sin(Math.min(1,elapsed)*Math.PI)*215;
- else if(m.outcome==='disliked')cx=90+Math.sin(Math.min(1,elapsed)*Math.PI)*80;
+ else if(m.outcome==='noBite')cx=90+Math.sin(Math.min(1,elapsed)*Math.PI)*80;
  /* 罠 */
  const tx=w-210,ty=h-150;
  px(ctx,tx,ty,150,12,'#33517a');px(ctx,tx,ty+104,150,12,'#33517a');
@@ -1902,7 +1961,7 @@ function drawTrapScene(ctx,m,frame,w,h){
    px(ctx,x,y,12,4,'#ffe28a');px(ctx,x+4,y-4,4,12,'#fff3c4')}
  }
  const status=document.getElementById('trapStatus');
- if(status)status.textContent=m.outcome==='disliked'?(elapsed<.5?'様子を見ている…':'匂いを嗅いで離れた…'):
+ if(status)status.textContent=m.outcome==='noBite'?(elapsed<.5?'様子を見ている…':'匂いを嗅いで離れた…'):
   elapsed<.45?'匂いに気づいた':
   m.outcome==='badTrap'&&elapsed>.8?'罠を警戒して逃げた…':'寄ってくる…';
 }
@@ -2206,10 +2265,14 @@ function bind(root){
    else if(act==='area'){state.areaIndex=+el.dataset.i;selected=null;sceneCreatures=[];state.eventCycle=(state.eventCycle||0)+1;save();render()}
    else if(act==='daypart'){state.daypart=state.daypart==='day'?'night':'day';selected=null;sceneCreatures=[];state.eventCycle=(state.eventCycle||0)+1;save();render()}
    else if(act==='planetInfo'){showModal({kind:'planetInfo',planet:currentPlanet()})}
+   else if(act==='shipDetail'){AudioSys.sfx('click');showModal({kind:'shipDetail'})}
    else if(act==='selectCreature'){selected=+el.dataset.i;if(sceneCreatures[selected])AudioSys.voice(sceneCreatures[selected].sp);updatePlanetSide()}
+   else if(act==='deselectCreature'){selected=null;updatePlanetPanels()}
    else if(act==='toggleMaterial'){
     const id=el.dataset.id;
-    selectedMaterials=selectedMaterials.includes(id)?selectedMaterials.filter(x=>x!==id):[...selectedMaterials,id].slice(0,3);
+    if(selectedMaterials.includes(id))selectedMaterials=selectedMaterials.filter(x=>x!==id);
+    else if(selectedMaterials.length>=3){toast('素材は3つまで組み合わせられる。');return}
+    else selectedMaterials=[...selectedMaterials,id];
     updatePlanetPanels();
    }
    else if(act==='makeBait'){
@@ -2262,10 +2325,10 @@ function bind(root){
 }
 if(typeof document!=='undefined'){
  load();ensureSystem();
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=17')}catch(e){}}
+ if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js?v=18')}catch(e){}}
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
- module.exports={PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,ensureCompatibility,badTrapCountForReqLevel,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,
+ module.exports={PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,
  registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,gainXp,levelFromXp,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,shiftColor,planetParams,planetWithParams,typeById};
 }
