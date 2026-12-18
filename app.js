@@ -1,7 +1,8 @@
 'use strict';
-/* PLANET v34 — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 1.34.0（資産v35） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=34;
+const APP_VERSION=35;
+const DISPLAY_VERSION='1.34.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -1501,7 +1502,7 @@ function migrateV9(collection){
  syncBadges(state);
  return state;
 }
-function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',v:APP_VERSION,state},null,2)}
+function exportState(state){ensureBadgeState(state);return JSON.stringify({app:'PLANET',version:DISPLAY_VERSION,v:APP_VERSION,state},null,2)}
 function importState(text){
  const data=JSON.parse(text);
  const s=data&&data.state?data.state:data;
@@ -2649,7 +2650,8 @@ function titleHtml(){
  '<div class="earthMessageHead"><span>地球からの通信</span><span>FROM '+esc(earthMessage.sender)+'</span></div>'+
  '<p>'+esc(earthMessage.message)+'</p></section>'+
  '<div class="actions"><button class="primary" data-act="start">'+(state.started?'つづきから':'探索をはじめる')+'</button></div>'+
- '<button class="titleDex" data-act="nav" data-screen="dex">図鑑を見る</button></div>';
+ '<button class="titleDex" data-act="nav" data-screen="dex">図鑑を見る</button>'+
+ '<div class="titleVersion" aria-label="バージョン '+DISPLAY_VERSION+'">v'+DISPLAY_VERSION+'</div></div>';
 }
 function universeHtml(){
  const system=ensureSystem(),star=system.star;
@@ -2831,7 +2833,7 @@ function settingsHtml(){
  '<div class="actions"><button data-act="import">読み込む</button>'+
  '<label style="flex:1 1 130px"><input type="file" id="importFile" accept=".json,application/json" style="display:none"><button data-act="importFileBtn" type="button">ファイルから読み込む</button></label></div>'+
  '<div id="exportBox"></div>'+
- '<h3>バージョン</h3><p class="small muted">現在のバージョン v'+APP_VERSION+'</p>'+
+ '<h3>バージョン</h3><p class="small muted">現在のバージョン v'+DISPLAY_VERSION+'</p>'+
  '<div class="actions"><button data-act="forceUpdate">最新版に更新</button></div>'+
  '<p class="small muted">更新しても保存データは消えません。</p>'+
  '<h3>データ削除</h3><p class="small muted">捕まえた生物、図鑑、レベルなど、すべてのデータを削除します。</p>'+
@@ -3656,6 +3658,6 @@ if(typeof document!=='undefined'){
  render();
 }
 if(typeof module!=='undefined'&&module.exports){
- module.exports={APP_VERSION,PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,unlockedTrapCount,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
+ module.exports={APP_VERSION,DISPLAY_VERSION,PLANET_TYPES,ROOMS,BODY_PLANS,BODY_PLAN_IDS,bodyPlanWeights,ensureBodyPlan,genPlanet,genNearby,genSolarSystem,genStar,solarLayout,canTravelTo,ORBIT_RADII,genSpecies,speciesForArea,makeIndividual,applyCapture,materialsForArea,planetEvent,gatherMaterial,makeBait,baitMatch,baitFailureMessage,BAD_TRAP_MESSAGE,attemptTrap,trapTypes,trapById,TRAP_DEFS,BAIT_TRAITS,PREFERENCE_STAGES,PREFERENCE_SCORES,BAIT_BITE_THRESHOLD,ensureTastePreference,baitScore,ensureCompatibility,badTrapCountForReqLevel,unlockedTrapCount,HIGH_LEVEL_REQ,ensureBaitState,clearBait,planetMaterials,baitsNewestFirst,
  registerPlanet,registerEncounter,isPlayerNamed,namedSpeciesDexEntries,registerNamedCreature,BADGE_DEFS,BADGE_TIERS,PLAN_BADGE_DEFS,SPECIAL_BADGE_DEFS,LEVEL_BADGE_TARGETS,PLANET_BADGE_TARGETS,PLAN_BADGE_TARGET,roomUnlocked,unlockedRooms,assignUnlockedRoom,fallbackRoomFor,badgeMetrics,badgeProgress,syncBadges,bodyPlanSpeciesCounts,badgeLevelForCount,visitedPlanetCount,shinySpeciesCount,visitedSystemNames,recordVisitedSystem,gainXp,levelFromXp,xpForLevel,cumulativeXpForLevel,unlocksForLevel,unlockLabels,nextUnlock,xpToNextLevel,unlockPlanetSummary,BASE_PLANET_TYPES,MAX_UNLOCK_LEVEL,UNLOCKS,migrateV9,exportState,importState,normalizeState,defaultState,makeDexCardImage,makeRoomImage,roomImageLayout,roomPhotoLayout,bodyBase,BASE_BODY_PLAN_IDS,BODY_SUBTYPES,shiftColor,planetParams,planetWithParams,typeById,planetKindFor,planetKind,planetKindName,planetReqLevel,planetPalette,creatureGenome,shiftHue,planetName,EARTH_MESSAGE_SENDERS,EARTH_MESSAGES,randomEarthMessage};
 }
