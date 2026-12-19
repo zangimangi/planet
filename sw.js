@@ -1,11 +1,11 @@
-const CACHE = 'planet-v52';
+const CACHE = 'planet-v53';
 const ASSETS = [
   './',
-  './index.html?v=52',
-  './style.css?v=52',
-  './app.js?v=52',
-  './icon.svg?v=52',
-  './manifest.webmanifest?v=52'
+  './index.html?v=53',
+  './style.css?v=53',
+  './app.js?v=53',
+  './icon.svg?v=53',
+  './manifest.webmanifest?v=53'
 ];
 
 self.addEventListener('install', (event) => {
@@ -45,11 +45,11 @@ self.addEventListener('fetch', (event) => {
       fetch(event.request, { cache: 'no-cache' }).then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put('./index.html?v=52', copy));
+          caches.open(CACHE).then((cache) => cache.put('./index.html?v=53', copy));
         }
         return res;
       }).catch(() =>
-        caches.match('./index.html?v=52').then((cached) =>
+        caches.match('./index.html?v=53').then((cached) =>
           cached || caches.match('./').then((root) => root || new Response('', { status: 504 })))
       )
     );
