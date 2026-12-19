@@ -1197,3 +1197,15 @@ button.habitatPlate.roomTitleBtn .roomZoomHint{pointer-events:none}
  .badgeItem b{font-size:11px}
  .badgeItem span{font-size:10px}
 }
+
+/* 5.8.0 スマホで生物フォーカス時のポップアップをスクロール可能にする:
+   .planetSide.focused は ≤920px では overflow:auto だが、後方の
+   @media(max-width:640px) で overflow:hidden が上書きされ、スマホでは
+   捕獲情報（罠・素材・餌）が画面に収まらず見切れて操作できなかった。
+   モバイル幅では縦スクロールを有効化し、最後まで届くようにする。
+   横スクロールは出さず、背後へのスクロール伝播も止める。
+   デスクトップ（>920px）の表示は従来どおり変更しない */
+@media(max-width:920px){
+ .planetSide.focused{overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+}
