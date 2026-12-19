@@ -1,8 +1,8 @@
 'use strict';
-/* PLANET 5.8.0（資産v51） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
+/* PLANET 6.0.0（資産v52） — 生物の種と惑星図鑑を集め、船の部屋と図鑑で眺める収集ゲーム */
 const SAVE_KEY='planet-v10';
-const APP_VERSION=51;
-const DISPLAY_VERSION='5.8.0';
+const APP_VERSION=52;
+const DISPLAY_VERSION='6.0.0';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function hashStr(s){let h=2166136261;for(let i=0;i<String(s).length;i++){h^=String(s).charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -531,7 +531,10 @@ const PLAN_ORDER=['fish','deepfish','insect','beetle','dragonfly','bird','owl','
  'crustacean','shrimp','hermit','plant','flowercrown','pitcher','amphibian','frog',
  'mollusk','snail','squid','crystal','gem','serpent','tsuchinoko','turtle','seaturtle',
  'bat','octopus','seahorse','spider','butterfly','fungus','tentacle','manta','crab',
- 'elephant','tiger','monkey','lion','giraffe','hippo','bear','rabbit'];
+ 'elephant','tiger','monkey','lion','giraffe','hippo','bear','rabbit',
+ 'shark','whale','dolphin','seal','starfish','anglerfish','oarfish','coelacanth',
+ 'nautilus','tubeworm','plesiosaur','mammoth','rhino','moose','camel','wolf',
+ 'fox','deer','horse','cheetah','mantis','stagbeetle','grasshopper','bee','ant'];
 /* [id, 名前, 系統, 出やすい環境, 生態の一文, 色相のずれ] */
 const EXTRA_PLANS=[
  ['deepfish','深海魚型','fish','water','暗い深みで頭の発光器官を光らせ、獲物と仲間を引き寄せる',70],
@@ -630,6 +633,187 @@ EXTRA_PLANS.forEach(([id,name,group,affinity,text,hue])=>{
  });
 });
 Object.entries(MAMMAL_PLANS).forEach(([id,def])=>{BODY_PLANS[id]=def});
+/* v6.0.0 新規の基本型25種（海洋・深海・大型・獣・虫）。
+   既存50種と同じく、すべて独立した基本型として専用の形で描く */
+const NEW_PLANS={
+ shark:{name:'サメ型',group:'fish',habitatAffinity:'water',motions:['swim'],foods:['fish','fish','bug'],
+  personalities:['警戒心が強い','マイペース','好奇心旺盛','のんびり'],sizes:['大きい','中くらい','大きい'],
+  eyes:['dot','big','star'],patterns:['belly','speckle','none'],
+  colors:['#7d93a8','#6e859c','#8fa4b8','#5f7d99','#9db2c4','#71879b'],
+  voice:{waves:['sawtooth','triangle'],base:[260,480],labels:['ザブン','シャッ','グオ']},
+  adaptations:['流線型の体と大きな尾ビレで海を巡り、鋭い嗅覚で獲物を探す','背ビレを水面に出して泳ぎ、獲物の影を下から狙う','何列もの歯が絶えず生え替わり、硬い殻も噛み砕く'],
+  traits:['尾ビレの切り込みが個体ごとに違う','泳ぎながら眠ることがある','静かな海域ではのんびり回遊する']},
+ whale:{name:'クジラ型',group:'fish',habitatAffinity:'water',motions:['swim','drift'],foods:['fish','nectar','fish'],
+  personalities:['のんびり','マイペース','人懐こい','甘えん坊'],sizes:['とても大きい','大きい','大きい'],
+  eyes:['dot','sleepy','big'],patterns:['belly','speckle','none'],
+  colors:['#5d7d99','#4e6d8c','#6e8ca8','#71879b','#7d93a8','#5f7d99'],
+  voice:{waves:['sine'],base:[120,300],labels:['ホォー','プハー','モォー']},
+  adaptations:['巨大な体で大海を回遊し、潮吹きで大きく息継ぎをする','喉の溝を広げて大量の水ごと小さな生物をこし取る','低い歌声が遠くの仲間まで届き、海の中で呼び合う'],
+  traits:['潮吹きの形が個体ごとに違う','歌の節回しを仲間とそろえる','眠るときは片目ずつ閉じる']},
+ dolphin:{name:'イルカ型',group:'fish',habitatAffinity:'water',motions:['swim'],foods:['fish','fish','bug'],
+  personalities:['人懐こい','好奇心旺盛','甘えん坊','食いしん坊'],sizes:['中くらい','大きい','中くらい'],
+  eyes:['dot','big','star'],patterns:['belly','speckle','none'],
+  colors:['#8fa4b8','#7d99b5','#9db2c4','#6e94b8','#a8bccd','#86a3bd'],
+  voice:{waves:['sine','square'],base:[900,1800],labels:['キュッ','ピピッ','チチチ']},
+  adaptations:['くちばし状の口と流線型の体で速く泳ぎ、跳ねて息継ぎをする','音を出して反響で周囲と獲物の位置を知る','群れで協力して魚の群れを追い込む'],
+  traits:['跳ねる高さに個性がある','泡の輪を作って遊ぶ','仲間の名前のような笛を持つ']},
+ seal:{name:'アザラシ型',group:'beast',habitatAffinity:'water',motions:['swim','walk'],foods:['fish','fish','bug'],
+  personalities:['のんびり','甘えん坊','人懐こい','マイペース'],sizes:['中くらい','大きい','中くらい'],
+  eyes:['big','dot','sleepy'],patterns:['spots','speckle','belly','none'],
+  colors:['#a8a29a','#98928a','#b5aea4','#8f968f','#b0a696','#9aa4a0'],
+  voice:{waves:['sine','triangle'],base:[400,800],labels:['キュウ','モフ','アオ']},
+  adaptations:['ヒレ状の手足で泳ぎ、氷や岩の上で体を休める','長いひげで水の流れと獲物の動きを感じ取る','厚い脂肪で冷たい海でも体温を保つ'],
+  traits:['ひげの本数が個性になる','腹を見せて浮くのが好き','眠ると小さく鼻を鳴らす']},
+ starfish:{name:'ヒトデ型',group:'tentacle',habitatAffinity:'water',motions:['crawl','glide'],foods:['fish','bug','nectar'],
+  personalities:['のんびり','マイペース','臆病','好奇心旺盛'],sizes:['小さい','中くらい','中くらい'],
+  eyes:['dot','big','star'],patterns:['speckle','spots','stars','none'],
+  colors:['#e8763a','#e0852f','#d96a4a','#c9533a','#e8a33a','#cd7a3a'],
+  voice:{waves:['sine'],base:[500,900],labels:['ポヨン','ヌルリ','コポ']},
+  adaptations:['5本の腕をゆっくり動かして海底を歩き、腕の先の目で光を感じる','管足の吸盤で岩に張り付き、貝をこじ開けて食べる','失った腕は少しずつ再生し、模様も新たに描かれる'],
+  traits:['腕の長さが左右で少し違う','裏側の管足が波のように動く','好みの岩の色に寄せて休む']},
+ anglerfish:{name:'チョウチンアンコウ型',group:'fish',habitatAffinity:'water',motions:['swim'],foods:['fish','fish','bug'],
+  personalities:['マイペース','警戒心が強い','のんびり','食いしん坊'],sizes:['中くらい','大きい','中くらい'],
+  eyes:['dot','star','big'],patterns:['speckle','spots','none'],
+  colors:['#4a3a52','#3d3247','#57455e','#463950','#524058','#3a2f42'],
+  voice:{waves:['sawtooth','sine'],base:[200,420],labels:['グオ','ポワン','カポ']},
+  adaptations:['頭の誘引突起の先を光らせ、暗い深海で獲物をおびき寄せる','大きな口と伸びる胃で、自分に近い大きさの獲物も飲み込む','光のない深みでは発光菌と共生して穏やかに漂う'],
+  traits:['提灯の光の色が個体ごとに違う','口の大きさが自慢','獲物が来るまでじっと待つ']},
+ oarfish:{name:'リュウグウノツカイ型',group:'fish',habitatAffinity:'water',motions:['swim'],foods:['fish','bug','nectar'],
+  personalities:['のんびり','マイペース','臆病','好奇心旺盛'],sizes:['大きい','とても大きい','大きい'],
+  eyes:['big','dot','star'],patterns:['spots','speckle','none'],
+  colors:['#b8c4cc','#a8b6c2','#c2ccd4','#9fb0bc','#bcc8d2','#aebcc8'],
+  voice:{waves:['sine'],base:[300,600],labels:['ユラリ','スイ','ポコ']},
+  adaptations:['帯のように長く薄い体を波打たせ、体を立てたまま泳ぐ','背に沿う赤い房状の背ビレを揺らして進む','深海から浅い場所へまれに姿を現し、銀色の体が光る'],
+  traits:['体の長さが自慢','背ビレの房の色が個性になる','波打つ速さで気分が分かる']},
+ coelacanth:{name:'シーラカンス型',group:'fish',habitatAffinity:'water',motions:['swim'],foods:['fish','fish','bug'],
+  personalities:['のんびり','マイペース','警戒心が強い','臆病'],sizes:['大きい','中くらい','大きい'],
+  eyes:['dot','big','sleepy'],patterns:['spots','speckle','none'],
+  colors:['#4a5d78','#3f5269','#55687f','#46586e','#5d6f88','#3a4c63'],
+  voice:{waves:['sine','triangle'],base:[240,460],labels:['ゴポ','ユラ','ポコ']},
+  adaptations:['肉厚の葉状ヒレを脚のように動かし、深い岩礁をゆっくり泳ぐ','3つに分かれた尾ビレの中央の突起が舵の役目をする','硬いうろこと厚い頭骨で、太古から変わらぬ姿を守る'],
+  traits:['白い斑点の配置が個体ごとに違う','ヒレの動かし方が交互で独特','暗い洞窟の奥が住処']},
+ nautilus:{name:'オウムガイ型',group:'mollusk',habitatAffinity:'water',motions:['swim','drift'],foods:['fish','bug','fish'],
+  personalities:['のんびり','マイペース','臆病','好奇心旺盛'],sizes:['中くらい','中くらい','大きい'],
+  eyes:['big','dot','star'],patterns:['stripes','speckle','none'],
+  colors:['#c9853f','#b8763a','#d1944a','#a8763f','#cd8f45','#ba7f3f'],
+  voice:{waves:['sine'],base:[420,800],labels:['シュー','ポコ','コポン']},
+  adaptations:['渦巻きの殻の部屋にガスをため、浮力を調整して上下に泳ぐ','殻口から多数の短い触手を伸ばし、獲物をつかむ','殻の縞模様が成長とともに増え、年齢が分かる'],
+  traits:['殻の縞の数が個性になる','後ろ向きに泳ぐのが得意','殻の光沢を保つのが日課']},
+ tubeworm:{name:'チューブワーム型',group:'plant',habitatAffinity:'water',motions:['sway'],foods:['nectar','nectar','bug'],
+  personalities:['のんびり','マイペース','臆病','甘えん坊'],sizes:['小さい','中くらい','中くらい'],
+  eyes:['sleepy','dot','big'],patterns:['stripes','speckle','none'],
+  colors:['#e8e2d8','#ded6c8','#efe9e0','#d5ccbd','#e6dfd2','#d8d0c2'],
+  voice:{waves:['sine'],base:[520,950],labels:['ユラ','フワ','ポワ']},
+  adaptations:['白い管の中に住み、羽毛状の赤い鰓冠を広げて水中の養分と酸素を取り込む','危険を感じると管の中へ素早く引っ込む','熱い水が湧く場所でも、共生する菌の力で生き抜く'],
+  traits:['鰓冠の赤さが個性になる','揺れ方で機嫌が分かる','管の長さが少しずつ伸びる']},
+ plesiosaur:{name:'首長竜型',group:'turtle',habitatAffinity:'water',motions:['swim'],foods:['fish','fish','bug'],
+  personalities:['のんびり','マイペース','好奇心旺盛','人懐こい'],sizes:['とても大きい','大きい','大きい'],
+  eyes:['dot','big','sleepy'],patterns:['speckle','spots','belly','none'],
+  colors:['#5d7d6e','#4e6d5f','#6c8c7c','#557568','#75907f','#48655a'],
+  voice:{waves:['sine','triangle'],base:[280,540],labels:['シュー','ポチャ','モォ']},
+  adaptations:['4枚の大きなヒレを羽ばたくように動かし、水中を飛ぶように泳ぐ','長い首を素早く伸ばし、小魚の群れに頭を突っ込んで捕らえる','小さな頭と鋭い歯で、逃げる獲物を逃がさない'],
+  traits:['首の曲げ方に癖がある','ヒレの大きさが個性になる','水面から首だけ出して休む']},
+ mammoth:{name:'マンモス型',group:'beast',habitatAffinity:'snow',motions:['walk','walk','sleepy'],foods:['fruit','fruit','nectar'],
+  personalities:['のんびり','人懐こい','マイペース','甘えん坊'],sizes:['とても大きい','大きい','大きい'],
+  eyes:['dot','big','sleepy'],patterns:['speckle','spots','none'],
+  colors:['#8a6242','#7a5438','#966e4c','#6e4c32','#a07852','#755234'],
+  voice:{waves:['triangle','sine'],base:[180,380],labels:['パオーン','モォー','プァー']},
+  adaptations:['長く曲がった牙と長い鼻で雪を掘り、草を引き抜いて食べる','長い毛と厚い脂肪で極寒の地でも体温を保つ','盛り上がった肩と頭が、雪原を進む力強さを生む'],
+  traits:['牙の曲がり方が個体ごとに違う','毛の長さが自慢','鼻で雪を噴いて遊ぶ']},
+ rhino:{name:'サイ型',group:'beast',habitatAffinity:'desert',motions:['walk','walk'],foods:['fruit','nectar','fruit'],
+  personalities:['マイペース','警戒心が強い','のんびり','臆病'],sizes:['大きい','とても大きい','大きい'],
+  eyes:['dot','big','sleepy'],patterns:['speckle','none','belly'],
+  colors:['#9a958c','#8c877f','#a5a099','#847f78','#aba49c','#918c84'],
+  voice:{waves:['triangle','sawtooth'],base:[240,460],labels:['モォ','ブフォ','グオ']},
+  adaptations:['鼻の上の大きな角で身を守り、厚い皮膚が棘や日差しを防ぐ','優れた嗅覚と聴覚で、視力が弱くても周囲を知る','泥浴びで皮膚を守り、涼を取る'],
+  traits:['角の形が個性になる','皮膚のひだが深い','泥浴びの跡が勲章']},
+ moose:{name:'ヘラジカ型',group:'beast',habitatAffinity:'forest',motions:['walk','walk'],foods:['fruit','nectar','fruit'],
+  personalities:['のんびり','マイペース','臆病','好奇心旺盛'],sizes:['大きい','とても大きい','大きい'],
+  eyes:['dot','big','sleepy'],patterns:['speckle','belly','none'],
+  colors:['#6e5136','#5f4630','#7a5c40','#55402c','#83644a','#63482f'],
+  voice:{waves:['triangle','sine'],base:[260,500],labels:['モォー','フーン','ブオ']},
+  adaptations:['掌のように広がる大きな角を毎年生え替え、森の王者として示す','長い脚で深い雪や湿地を歩き、水草を食べる','喉の下の肉垂れ（ベル）が個体ごとに揺れる'],
+  traits:['角の広がり方が個性になる','水辺で長く佇む','脚が長くて背が高い']},
+ camel:{name:'ラクダ型',group:'beast',habitatAffinity:'desert',motions:['walk','walk','sleepy'],foods:['fruit','nectar','fruit'],
+  personalities:['のんびり','マイペース','人懐こい','食いしん坊'],sizes:['大きい','大きい','中くらい'],
+  eyes:['dot','sleepy','big'],patterns:['speckle','belly','none'],
+  colors:['#c9973f','#ba8a3a','#d4a54a','#ad8136','#cfa152','#b78c3e'],
+  voice:{waves:['triangle','sawtooth'],base:[300,560],labels:['モォー','グオ','モグモグ']},
+  adaptations:['背のこぶに脂肪を蓄え、水が少ない砂漠でも長く歩ける','長いまつげと閉じられる鼻で砂嵐から目と鼻を守る','幅広い足裏で砂に沈まず、ゆったりと歩く'],
+  traits:['こぶの形が個性になる','まつげが長い','歩くリズムが独特']},
+ wolf:{name:'オオカミ型',group:'beast',habitatAffinity:'forest',motions:['walk','walk','hop'],foods:['fish','bug','fish'],
+  personalities:['警戒心が強い','マイペース','好奇心旺盛','人懐こい'],sizes:['大きい','中くらい','大きい'],
+  eyes:['dot','big','star'],patterns:['belly','speckle','spots','none'],
+  colors:['#8b8f96','#7c8087','#9a9ea6','#6f7d8c','#a3a8b0','#757a82'],
+  voice:{waves:['sawtooth','sine'],base:[320,620],labels:['ワオーン','グルル','クゥン']},
+  adaptations:['群れで協力して獲物を追い、長い脚で雪原も森も駆ける','遠吠えで仲間と連絡を取り、縄張りを知らせる','鋭い嗅覚と聴覚で、遠くの獲物の気配を知る'],
+  traits:['遠吠えの節回しが個性になる','尾の毛量が違う','仲間との距離感を大切にする']},
+ fox:{name:'キツネ型',group:'beast',habitatAffinity:'forest',motions:['walk','hop','walk'],foods:['bug','fruit','fish'],
+  personalities:['好奇心旺盛','警戒心が強い','人懐こい','食いしん坊'],sizes:['中くらい','中くらい','小さい'],
+  eyes:['dot','big','star'],patterns:['belly','speckle','none'],
+  colors:['#e8763a','#e0852f','#eda34a','#d96f3a','#f0a34a','#e07f3a'],
+  voice:{waves:['square','sine'],base:[600,1100],labels:['コン','キャン','クルル']},
+  adaptations:['大きなふさふさの尾でバランスを取り、雪の下の音を聞き分けて跳び込む','鋭い耳で小さな獲物の音を捉え、素早く捕らえる','季節で毛の色と量が変わり、寒さに備える'],
+  traits:['尾の先の白さが個性になる','雪へ飛び込むのが得意','集めた木の実を隠す']},
+ deer:{name:'シカ型',group:'beast',habitatAffinity:'forest',motions:['walk','hop','walk'],foods:['fruit','nectar','fruit'],
+  personalities:['臆病','のんびり','好奇心旺盛','甘えん坊'],sizes:['中くらい','大きい','中くらい'],
+  eyes:['big','dot','sleepy'],patterns:['spots','speckle','belly','none'],
+  colors:['#b08954','#a87f52','#bc975e','#9a7a4e','#c49a68','#a3804f'],
+  voice:{waves:['sine','triangle'],base:[500,950],labels:['ピィー','キュン','プルル']},
+  adaptations:['枝分かれした角を毎年生え替え、森の中で存在を示す','細い脚で跳ねるように走り、敵から素早く逃げる','大きな耳と鋭い嗅覚で、森の気配をいち早く知る'],
+  traits:['角の枝数が個性になる','白い斑点が残る個体もいる','跳ねる歩き方が特徴的']},
+ horse:{name:'ウマ型',group:'beast',habitatAffinity:'desert',motions:['walk','walk','hop'],foods:['fruit','nectar','fruit'],
+  personalities:['人懐こい','好奇心旺盛','のんびり','食いしん坊'],sizes:['大きい','大きい','中くらい'],
+  eyes:['dot','big','sleepy'],patterns:['speckle','spots','belly','none'],
+  colors:['#96603c','#87552f','#a8734a','#6e5136','#c4b8a8','#54381f'],
+  voice:{waves:['triangle','square'],base:[400,800],labels:['ヒヒーン','ブルル','パカラ']},
+  adaptations:['長い脚と強い心肺で草原を速く、長く走る','首筋のたてがみと長い尾で虫を払う','立ったまま眠ることができ、すぐに走り出せる'],
+  traits:['たてがみの色が個性になる','蹄の音のリズムが違う','鼻を鳴らして挨拶する']},
+ cheetah:{name:'チーター型',group:'beast',habitatAffinity:'desert',motions:['walk','hop','walk'],foods:['fish','bug','fish'],
+  personalities:['警戒心が強い','マイペース','好奇心旺盛','のんびり'],sizes:['中くらい','大きい','中くらい'],
+  eyes:['dot','big','star'],patterns:['spots','spots','speckle','belly'],
+  colors:['#e8bc5c','#e0aa44','#edb95e','#d8a33f','#f0c66a','#dda845'],
+  voice:{waves:['sawtooth','sine'],base:[500,950],labels:['ニャー','グルル','ピィ']},
+  adaptations:['しなやかな背骨と長い脚で、短距離を猛烈な速さで駆ける','目から口へ伸びる黒い涙線が、日差しの眩しさを和らげる','斑点模様で草原の光と影に溶け込む'],
+  traits:['斑点の密度が個体ごとに違う','涙線の濃さが個性になる','走った後は木陰で長く休む']},
+ mantis:{name:'カマキリ型',group:'insect',habitatAffinity:'forest',motions:['crawl','crawl'],foods:['bug','bug','nectar'],
+  personalities:['警戒心が強い','マイペース','好奇心旺盛','臆病'],sizes:['小さい','中くらい','小さい'],
+  eyes:['big','dot','star'],patterns:['speckle','stripes','none'],
+  colors:['#5ca84f','#4a9a44','#6ab04a','#8aa83f','#7aa83f','#549e48'],
+  voice:{waves:['square'],base:[900,1700],labels:['カサ','シュッ','カチ']},
+  adaptations:['鎌状の前脚で獲物を素早く捕らえ、三角の頭を回して周囲を見る','大きな複眼で小さな動きも見逃さず、葉の上でじっと待つ','体の色を葉や枯れ枝に寄せ、敵の目を逃れる'],
+  traits:['鎌の構え方に癖がある','頭を傾けてこちらを見る','脱皮の殻を枝に残す']},
+ stagbeetle:{name:'クワガタ型',group:'insect',habitatAffinity:'forest',motions:['crawl','crawl'],foods:['nectar','fruit','bug'],
+  personalities:['警戒心が強い','マイペース','食いしん坊','好奇心旺盛'],sizes:['小さい','中くらい','中くらい'],
+  eyes:['dot','big','star'],patterns:['speckle','none','belly'],
+  colors:['#3a2a20','#2e211a','#463226','#241a14','#52402e','#33241c'],
+  voice:{waves:['square','sawtooth'],base:[700,1300],labels:['カチ','コツ','カリ']},
+  adaptations:['大きく発達した大顎で相手を挟んで投げ飛ばし、縄張りを守る','硬い鞘翅と光沢のある体で、樹液の出る木に集まる','夜に活動し、灯りや樹液の匂いに引き寄せられる'],
+  traits:['大顎の形が個体ごとに違う','体の光沢が自慢','樹液の場所をよく覚えている']},
+ grasshopper:{name:'バッタ型',group:'insect',habitatAffinity:'forest',motions:['hop','hop','crawl'],foods:['nectar','fruit','bug'],
+  personalities:['好奇心旺盛','臆病','マイペース','食いしん坊'],sizes:['小さい','中くらい','小さい'],
+  eyes:['big','dot','star'],patterns:['stripes','speckle','none'],
+  colors:['#7aa83f','#6a9a3a','#8ab04a','#a8893f','#86ac44','#759e3e'],
+  voice:{waves:['square'],base:[1000,1900],labels:['チョン','ギーッ','カサカサ']},
+  adaptations:['大きく発達した後脚の腿で、体長の何倍も跳ぶ','翅をこすり合わせて音を出し、仲間と合図する','腹の耳で鳥の羽音を聞き分け、素早く跳んで逃げる'],
+  traits:['跳ぶ距離に個性がある','後脚の腿の太さが違う','音の出し方が上手い']},
+ bee:{name:'ハチ型',group:'insect',habitatAffinity:'forest',motions:['fly','fly'],foods:['nectar','nectar','fruit'],
+  personalities:['人懐こい','好奇心旺盛','食いしん坊','甘えん坊'],sizes:['とても小さい','小さい','小さい'],
+  eyes:['big','dot','star'],patterns:['stripes','stripes','speckle','none'],
+  colors:['#e8bc3a','#dda92f','#f0c644','#d4a52a','#e8b83a','#cfa02c'],
+  voice:{waves:['square','sawtooth'],base:[1100,2000],labels:['ブーン','ブブブ','プーン']},
+  adaptations:['透ける翅を高速で羽ばたかせ、花から花へ蜜と花粉を運ぶ','体の縞模様で敵に毒針の存在を知らせる','8の字ダンスで仲間に花の場所を教える'],
+  traits:['縞の数が個体ごとに違う','翅の透け具合が違う','花の蜜の好みがはっきりしている']},
+ ant:{name:'アリ型',group:'insect',habitatAffinity:'forest',motions:['crawl','crawl'],foods:['nectar','fruit','bug'],
+  personalities:['食いしん坊','好奇心旺盛','マイペース','人懐こい'],sizes:['とても小さい','小さい','小さい'],
+  eyes:['dot','big','star'],patterns:['speckle','none','stripes'],
+  colors:['#8a4a2a','#7a3f24','#96603c','#5c3420','#a85a34','#6e4526'],
+  voice:{waves:['square'],base:[1200,2100],labels:['カサカサ','コツ','テケテケ']},
+  adaptations:['細い柄でつながった大きな腹部と胸部を持ち、体重の何倍もの物を運ぶ','肘状の触角で匂いの道をたどり、仲間と行列を作る','強い顎で種子や獲物を細かくして巣へ運ぶ'],
+  traits:['運ぶ物の大きさに個性がある','触角の動かし方が速い','行列の先頭を歩くのが好き']}
+};
+Object.entries(NEW_PLANS).forEach(([id,def])=>{BODY_PLANS[id]=def});
+
 
 /* 色・模様・目・大きさの幅を広げ、同じ型でも姿が大きく変わるようにする */
 Object.values(BODY_PLANS).forEach(def=>{
@@ -652,7 +836,13 @@ const PLAN_MOTIONS={
  seahorse:['swim','drift'],spider:['crawl'],butterfly:['fly'],fungus:['sway'],
  tentacle:['drift','swim'],manta:['glide','fly'],crab:['scuttle'],
  elephant:['walk','sleepy'],tiger:['walk'],monkey:['hop','walk'],lion:['walk','sleepy'],
- giraffe:['walk'],hippo:['walk','swim'],bear:['walk','sleepy'],rabbit:['hop']
+ giraffe:['walk'],hippo:['walk','swim'],bear:['walk','sleepy'],rabbit:['hop'],
+ shark:['swim'],whale:['swim','drift'],dolphin:['swim'],seal:['swim','walk'],
+ starfish:['crawl','glide'],anglerfish:['swim'],oarfish:['swim'],coelacanth:['swim'],
+ nautilus:['swim','drift'],tubeworm:['sway'],plesiosaur:['swim'],mammoth:['walk','sleepy'],
+ rhino:['walk'],moose:['walk'],camel:['walk','sleepy'],wolf:['walk'],fox:['walk','hop'],
+ deer:['walk','hop'],horse:['walk'],cheetah:['walk'],mantis:['crawl'],stagbeetle:['crawl'],
+ grasshopper:['hop'],bee:['fly'],ant:['crawl']
 };
 Object.entries(PLAN_MOTIONS).forEach(([id,m])=>{if(BODY_PLANS[id])BODY_PLANS[id].motions=m});
 const BODY_PLAN_IDS=PLAN_ORDER.slice();
@@ -673,7 +863,14 @@ const PLAN_SHARES={
  turtle:[.55],seaturtle:[.45,'water'],bat:[1],octopus:[1],seahorse:[1],spider:[1],
  butterfly:[1],fungus:[1],tentacle:[1],manta:[1],crab:[1],
  elephant:[.17,'forest'],tiger:[.15,'forest'],monkey:[.17,'forest'],lion:[.13,'desert'],
- giraffe:[.13,'desert'],hippo:[.13,'water'],bear:[.17,'forest'],rabbit:[.19,'forest']
+ giraffe:[.13,'desert'],hippo:[.13,'water'],bear:[.17,'forest'],rabbit:[.19,'forest'],
+ shark:[.3,'water'],whale:[.22,'water'],dolphin:[.26,'water'],seal:[.16,'water'],
+ starfish:[.45,'water'],anglerfish:[.3,'water'],oarfish:[.18,'water'],coelacanth:[.2,'water'],
+ nautilus:[.3,'water'],tubeworm:[.3,'water'],plesiosaur:[.35,'water'],mammoth:[.13,'snow'],
+ rhino:[.13,'desert'],moose:[.14,'forest'],camel:[.13,'desert'],wolf:[.15,'forest'],
+ fox:[.15,'forest'],deer:[.15,'forest'],horse:[.13,'desert'],cheetah:[.12,'desert'],
+ mantis:[.22,'forest'],stagbeetle:[.2,'forest'],grasshopper:[.22,'forest'],bee:[.24,'forest'],
+ ant:[.22,'forest']
 };
 /* 旧セーブの型の移行先。機械型・幽霊型と、廃止した旧亜型は最も近い基本型へ移す。
    名前・色・ゲノム・部屋・図鑑登録はそのまま残す */
@@ -2158,7 +2355,32 @@ const NATURAL_COLORS={
  giraffe:{c:['#e8bc5c','#e0aa44','#edb95e'],a:['#9a6224','#8a5a26','#6e451e']},
  hippo:{c:['#8d8296','#7e7389','#9a8fa3'],a:['#f4f1de','#d8cfd8','#5c5468']},
  bear:{c:['#7a5130','#6a4526','#8a5f36','#54381f'],a:['#d8b98a','#3a2a1a','#f4f1de']},
- rabbit:{c:['#e8e2d8','#d8cfc4','#efe9e0','#cbbfae'],a:['#ff9db8','#f4f1de','#8a6a4a']}
+ rabbit:{c:['#e8e2d8','#d8cfc4','#efe9e0','#cbbfae'],a:['#ff9db8','#f4f1de','#8a6a4a']},
+ shark:{c:['#7d93a8','#6e859c','#8fa4b8','#5f7d99'],a:['#f4f1de','#d8e2ea','#3a4c63']},
+ whale:{c:['#5d7d99','#4e6d8c','#6e8ca8','#71879b'],a:['#f4f1de','#d8e2ea','#ffe28a']},
+ dolphin:{c:['#8fa4b8','#7d99b5','#9db2c4','#6e94b8'],a:['#f4f1de','#ffffff','#3a4c63']},
+ seal:{c:['#a8a29a','#98928a','#b5aea4','#8f968f'],a:['#f4f1de','#6e6258','#3a2a1a']},
+ starfish:{c:['#e8763a','#e0852f','#d96a4a','#c9533a'],a:['#ffe28a','#f4f1de','#a8432e']},
+ anglerfish:{c:['#4a3a52','#3d3247','#57455e','#463950'],a:['#ffe93d','#8ef6ff','#f4f1de']},
+ oarfish:{c:['#b8c4cc','#a8b6c2','#c2ccd4','#9fb0bc'],a:['#c9432e','#e8763a','#3a4c63']},
+ coelacanth:{c:['#4a5d78','#3f5269','#55687f','#46586e'],a:['#f4f1de','#d8e2ea','#8ef6ff']},
+ nautilus:{c:['#c9853f','#b8763a','#d1944a','#a8763f'],a:['#f4f1de','#8a5a34','#3a2a1a']},
+ tubeworm:{c:['#e8e2d8','#ded6c8','#efe9e0','#d5ccbd'],a:['#c9432e','#e8763a','#f4f1de']},
+ plesiosaur:{c:['#5d7d6e','#4e6d5f','#6c8c7c','#557568'],a:['#f4f1de','#d8c98a','#3a4c63']},
+ mammoth:{c:['#8a6242','#7a5438','#966e4c','#6e4c32'],a:['#f4f1de','#d8c98a','#3a2a1a']},
+ rhino:{c:['#9a958c','#8c877f','#a5a099','#847f78'],a:['#f4f1de','#d8d2c4','#3a2a1a']},
+ moose:{c:['#6e5136','#5f4630','#7a5c40','#55402c'],a:['#d8b98a','#3a2a1a','#f4f1de']},
+ camel:{c:['#c9973f','#ba8a3a','#d4a54a','#ad8136'],a:['#8a5a26','#f4f1de','#3a2a1a']},
+ wolf:{c:['#8b8f96','#7c8087','#9a9ea6','#6f7d8c'],a:['#f4f1de','#3a2a1a','#d8e2ea']},
+ fox:{c:['#e8763a','#e0852f','#eda34a','#d96f3a'],a:['#f4f1de','#ffffff','#3a2a1a']},
+ deer:{c:['#b08954','#a87f52','#bc975e','#9a7a4e'],a:['#f4f1de','#ffffff','#6e5136']},
+ horse:{c:['#96603c','#87552f','#a8734a','#6e5136'],a:['#3a2a1a','#f4f1de','#d8b98a']},
+ cheetah:{c:['#e8bc5c','#e0aa44','#edb95e','#d8a33f'],a:['#2b2118','#3a2a1a','#f4f1de']},
+ mantis:{c:['#5ca84f','#4a9a44','#6ab04a','#8aa83f'],a:['#3a2a1a','#d8c98a','#f4f1de']},
+ stagbeetle:{c:['#3a2a20','#2e211a','#463226','#241a14'],a:['#8a5a34','#c98f3d','#f4f1de']},
+ grasshopper:{c:['#7aa83f','#6a9a3a','#8ab04a','#a8893f'],a:['#3a2a1a','#d8c98a','#f4f1de']},
+ bee:{c:['#e8bc3a','#dda92f','#f0c644','#d4a52a'],a:['#2b2118','#3a2a1a','#e8f4ff']},
+ ant:{c:['#8a4a2a','#7a3f24','#96603c','#5c3420'],a:['#3a2a1a','#d8c98a','#f4f1de']}
 };
 /* 型ごとの代表模様（参考用に保持。模様はランダムに選ぶ） */
 const PLAN_PATTERNS={
@@ -2185,7 +2407,16 @@ const PLAN_PATTERNS={
  crab:['spots','speckle','stripes','none'],elephant:['none','speckle'],
  tiger:['stripes','none'],monkey:['belly','none','speckle'],lion:['none','belly','speckle'],
  giraffe:['spots','speckle','none'],hippo:['none','speckle'],bear:['none','belly','speckle'],
- rabbit:['none','belly','spots','speckle']
+ rabbit:['none','belly','spots','speckle'],
+ shark:['belly','none','speckle'],whale:['belly','none','speckle'],dolphin:['belly','none','speckle'],
+ seal:['spots','speckle','belly','none'],starfish:['speckle','spots','stars','none'],
+ anglerfish:['speckle','spots','none'],oarfish:['spots','speckle','none'],coelacanth:['spots','speckle','none'],
+ nautilus:['stripes','speckle','none'],tubeworm:['stripes','speckle','none'],plesiosaur:['speckle','spots','belly','none'],
+ mammoth:['speckle','none'],rhino:['none','speckle'],moose:['none','speckle','belly'],
+ camel:['none','speckle','belly'],wolf:['belly','speckle','none'],fox:['belly','none','speckle'],
+ deer:['spots','speckle','belly','none'],horse:['none','speckle','spots','belly'],
+ cheetah:['spots','speckle','none'],mantis:['none','speckle','stripes'],stagbeetle:['none','speckle'],
+ grasshopper:['stripes','speckle','none'],bee:['stripes','none','speckle'],ant:['none','speckle','stripes']
 };
 /* 型ごとの自然な大きさ（表示倍率）。虫・クモ・蝶などの小さい型は小さく、
    象・キリン・カバなどの大きい型でも1.0を超えない */
@@ -2196,7 +2427,11 @@ const PLAN_NATURAL_SCALE={
  amphibian:.62,frog:.6,mollusk:.6,snail:.58,squid:.74,crystal:.7,gem:.66,
  serpent:.84,tsuchinoko:.7,turtle:.8,seaturtle:.88,bat:.66,octopus:.8,seahorse:.6,
  spider:.52,butterfly:.55,fungus:.66,tentacle:.82,manta:.9,crab:.68,
- elephant:1,giraffe:1,hippo:.96,bear:.92,tiger:.9,lion:.92,monkey:.72,rabbit:.64
+ elephant:1,giraffe:1,hippo:.96,bear:.92,tiger:.9,lion:.92,monkey:.72,rabbit:.64,
+ shark:.92,whale:1,dolphin:.88,seal:.82,starfish:.6,anglerfish:.8,oarfish:.95,
+ coelacanth:.85,nautilus:.7,tubeworm:.66,plesiosaur:.98,mammoth:1,rhino:.97,
+ moose:.95,camel:.95,wolf:.86,fox:.74,deer:.9,horse:.96,cheetah:.86,mantis:.56,
+ stagbeetle:.58,grasshopper:.55,bee:.5,ant:.48
 };
 function naturalScaleOf(sp){
  const plan=(sp&&(sp.bodyPlan||(sp.parts&&sp.parts.body)))||'beast';
@@ -2430,7 +2665,7 @@ function buildCreatureSpriteUncached(sp,frame){
   else{rect(cx-1,cy-1,2,3,ink,{outline:false,shade:false});dot(cx,cy-1,white)}
  };
  const eyes=(cx,y,gap,scale)=>{eye(cx-gap,y,scale);eye(cx+gap,y,scale)};
- const CHEEK_PLANS=['beast','unicornbeast','longear','elephant','tiger','monkey','lion','giraffe','hippo','bear','rabbit','bird','owl','penguin','butterfly','fungus','flowercrown','plant','amphibian','frog'];
+ const CHEEK_PLANS=['beast','unicornbeast','longear','elephant','tiger','monkey','lion','giraffe','hippo','bear','rabbit','bird','owl','penguin','butterfly','fungus','flowercrown','plant','amphibian','frog','fox','seal','dolphin','bee','deer','wolf','horse','camel'];
  const cheek=(x,y)=>{if(!CHEEK_PLANS.includes(planId))return;
   if(genome.cheek===2)dot(x,y,A.base,2,1);
   else if(genome.cheek===1)dot(x,y-1,pink,2,2);
@@ -3411,6 +3646,364 @@ function buildCreatureSpriteUncached(sp,frame){
     dot(20,13,ink,1,2);
    }
   });
+ }else if(planId==='shark'){
+  /* 横向き。大きな尾ビレは左、背ビレと胸ビレ、鰓の裂け目、白い腹と鋭い歯 */
+  poly([[7,12],[3,5+sway],[4,11],[3,19+sway],[7,14]],A);
+  const body=paint(profH(6,20,()=>12,
+   x=>{const sc=Math.sqrt(Math.max(0,1-Math.pow((x-13)/7.6,2)));
+    let hh=5.6*Math.pow(sc,0.7);
+    if(x>14)hh*=1-(x-14)/6*.3; else if(x<9)hh*=0.55+(x-6)/3*.45;
+    return Math.max(1,hh)}),C);
+  pattern(body,bodyPattern);
+  paint(clipTo(mEllipse(14,15,5,3),body),bellyCol,{outline:false});
+  tri(11,5,5,4,C,'up');
+  fin(12,16,-1,.8,A);
+  line([[16,8],[15,12],[16,16]],1,C.dark,{outline:false});
+  line([[17,9],[17,15]],1,C.dark,{outline:false});
+  eye(18,10);
+  dot(20,13,ink,2,1);
+  tri(18,14,2,2,white,'down',{outline:false,shade:false});
+  tri(20,14,2,2,white,'down',{outline:false,shade:false});
+  decorX=13;decorY=4;
+ }else if(planId==='whale'){
+  /* 横向き。巨大で丸い体、水平に広がる尾ビレ、小さな背ビレ、喉の溝 */
+  poly([[7,11],[2,8+sway],[3,12],[2,16+sway],[7,13]],A);
+  const body=paint(profH(6,20,()=>12,
+   x=>{const t=(x-6)/14;return Math.max(1.6,6.2*Math.pow(Math.sin(Math.PI*(0.08+0.86*t)),0.65))}),C);
+  pattern(body,bodyPattern);
+  paint(clipTo(mEllipse(13,16,6,2),body),bellyCol,{outline:false});
+  tri(8,6,4,3,C,'up');
+  fin(13,17,-1,.9,A);
+  line([[16,13],[16,17]],1,C.dark,{outline:false});
+  line([[18,13],[18,16]],1,C.dark,{outline:false});
+  line([[20,13],[20,15]],1,C.dark,{outline:false});
+  eye(18,11,.9);
+  line([[17,14],[20,14]],1,ink,{outline:false});
+  decorX=12;decorY=4;
+ }else if(planId==='dolphin'){
+  /* 横向き。くちばし状の口、曲がった背ビレ、胸ビレと尾ビレ */
+  poly([[7,11],[3,7+sway],[4,11],[3,16+sway],[7,13]],A);
+  const body=paint(profH(6,19,()=>12,
+   x=>{const sc=Math.sqrt(Math.max(0,1-Math.pow((x-12.5)/7,2)));
+    return Math.max(1,5*Math.pow(sc,0.75))}),C);
+  pattern(body,bodyPattern);
+  paint(clipTo(mEllipse(13,15,5,3),body),bellyCol,{outline:false});
+  poly([[11,7],[14,4],[15,8]],C);
+  fin(12,16,-1,.8,A);
+  poly([[17,10],[21,11],[21,13],[17,13]],C);
+  eye(18,10,.9);
+  dot(20,12,ink);
+  decorX=12;decorY=4;
+ }else if(planId==='seal'){
+  /* 横向き。流線型の体、前ヒレと尾側の後ヒレ、丸い頭に長いひげ */
+  poly([[6,11],[2,9],[3,13],[2,16],[6,14]],A);
+  const body=paint(profH(5,17,()=>13,
+   x=>{const t=(x-5)/12;return Math.max(1.4,4.6*Math.pow(Math.sin(Math.PI*(0.1+0.84*t)),0.7))}),C);
+  pattern(body,bodyPattern);
+  fin(11,16,-1,.8,A.dark);
+  ellipse(18,11,4,4,C);
+  eye(19,10,.9);
+  dot(21,12,ink);
+  dot(20,13,pink,1,1);
+  dot(19,14,A.dark);dot(20,14,A.dark);dot(21,14,A.dark);
+  decorX=14;decorY=5;
+ }else if(planId==='starfish'){
+  /* 上から見た5本腕。中心から太い腕が放射状に伸び、先端は丸く、腕の先に目点 */
+  poly([[12,12],[10,4],[12,2],[14,4]],C);
+  poly([[12,12],[18,5],[21,4],[20,9]],C);
+  poly([[12,12],[19,14],[21,18],[16,16]],C);
+  poly([[12,12],[8,17],[5,20],[4,15]],C);
+  poly([[12,12],[5,9],[3,4],[8,5]],C);
+  const core=ellipse(12,12,4,4,C);
+  pattern(core,bodyPattern);
+  dot(8,8,A.dark);dot(16,8,A.dark);dot(9,15,A.dark);dot(15,15,A.dark);
+  dot(12,3,A.light);dot(20,5,A.light);dot(20,17,A.light);dot(5,19,A.light);dot(4,5,A.light);
+  dot(11,11,A.base,2,2);dot(12,12,white);
+  eye(12,10,.7);
+  decorX=12;decorY=5;
+ }else if(planId==='anglerfish'){
+  /* 横向き。大きな頭と口、小さな尾。頭の誘引突起の先が光り、牙と発光器の列 */
+  poly([[8,12],[4,8+sway],[5,12],[4,16+sway],[8,14]],A);
+  const body=paint(profH(7,15,()=>13,
+   x=>{const t=(x-7)/8;return Math.max(1.2,4.4*Math.sin(Math.PI*(0.12+0.8*t))+0.5)}),C);
+  pattern(body,bodyPattern);
+  const head=ellipse(17,12,5,6,C);
+  pattern(head,bodyPattern==='spots'?'spots':'none');
+  line([[14,7],[16,3],[19,3]],1,C.dark);
+  glow(19,4,A.light);
+  ellipse(19,14,3,2,ink,{outline:false,shade:false});
+  tri(17,13,2,2,white,'down',{outline:false,shade:false});
+  tri(20,13,2,2,white,'down',{outline:false,shade:false});
+  fin(11,16,-1,.7,A);
+  eye(18,9,1.0);
+  dot(9,17,A.light);dot(11,17,A.light);dot(13,17,A.light);
+  decorX=13;decorY=4;
+ }else if(planId==='oarfish'){
+  /* 横向き。帯のように長く薄いうねる体、背に沿う赤い房状の背ビレ、小さな頭 */
+  const body=paint(profH(3,18,
+   x=>12+Math.round(Math.sin(x/3+fr/22)),
+   x=>1.6),C);
+  pattern(body,bodyPattern);
+  for(let x=4;x<=17;x++){
+   const cy=12+Math.round(Math.sin(x/3+fr/22));
+   dot(x,cy-3,A.base);dot(x,cy-2,A.dark);
+  }
+  ellipse(19,12,3,3,C);
+  eye(20,11,.8);
+  dot(21,13,ink);
+  line([[17,14],[16,20]],1,A);
+  line([[18,14],[18,20]],1,A.dark);
+  decorX=11;decorY=6;
+ }else if(planId==='coelacanth'){
+  /* 横向き。肉厚の葉状ヒレ（脚のような付け根）、3つに分かれた尾ビレ、白い斑点 */
+  line([[11,14],[10,18]],3,C.dark);dot(10,19,A.dark,3,2);
+  line([[15,14],[15,18]],3,C.dark);dot(15,19,A.dark,3,2);
+  poly([[7,12],[3,8+sway],[4,12],[3,15+sway],[7,13]],A);
+  dot(4,12,A.dark,2,2);
+  const body=paint(profH(6,20,()=>12,
+   x=>{const sc=Math.sqrt(Math.max(0,1-Math.pow((x-13)/7.6,2)));
+    return Math.max(1,5.2*Math.pow(sc,0.72))}),C);
+  pattern(body,'spots');
+  paint(clipTo(mEllipse(14,15,5,3),body),bellyCol,{outline:false});
+  tri(10,5,5,4,A,'up');
+  tri(14,6,4,3,A,'up');
+  line([[16,8],[15,12],[16,16]],1,C.dark,{outline:false});
+  eye(18,10);
+  mouth(19,14,'o');
+  decorX=13;decorY=4;
+ }else if(planId==='nautilus'){
+  /* 渦巻きの殻（左）と、殻口から伸びる多数の短い触手（右下）、大きな目 */
+  for(let i=0;i<4;i++){
+   const x=14+i*2,sg=i%2?step:-step;
+   tentacle([[x,15],[x+sg,18],[x-sg,20]],i%2?C.dark:C,2,true);
+  }
+  spiral(10,11,7,C);
+  line([[10,4],[10,7]],1,C.dark,{outline:false});
+  line([[4,10],[7,11]],1,C.dark,{outline:false});
+  line([[16,10],[13,11]],1,C.dark,{outline:false});
+  ellipse(16,10,3,3,C);
+  eye(17,9,1.1);
+  decorX=10;decorY=3;
+ }else if(planId==='tubeworm'){
+  /* 海底に立つ白い管と、先端で花のように開く赤い鰓冠。管ごとゆっくり揺れる */
+  rect(5,20,14,2,brown);
+  dot(4,21,brown.dark,3,1);dot(17,21,brown.dark,3,1);
+  const tube=paint(profV(9,20,()=>11+Math.round(Math.sin(fr/13)),
+   y=>y>16?2.2:1.8),cream);
+  pattern(tube,'stripes');
+  for(let i=-2;i<=2;i++)petal(11,9,Math.PI*1.5+i*.32,6,2,i%2?A:A.light);
+  dot(10,8,A.dark,2,2);
+  decorX=11;decorY=3;
+ }else if(planId==='plesiosaur'){
+  /* 横向き。楕円の胴、4枚の大きなヒレ、長い首と小さな頭、短い尾 */
+  line([[6,12],[3,13]],2,C);
+  fin(8,15,-1,1.1,A);
+  fin(8,10,-1,.8,A.dark);
+  const body=ellipse(11,13,6,4,C);
+  pattern(body,bodyPattern);
+  fin(14,16,1,1,A);
+  fin(15,10,1,.8,A.dark);
+  poly([[15,11],[19,5],[21,5],[21,7],[18,12]],C);
+  ellipse(20,6,2,2,C);
+  eye(20,5,.7);
+  dot(21,7,ink);
+  decorX=11;decorY=6;
+ }else if(planId==='mammoth'){
+  /* 横向き。盛り上がった肩、長い毛、長い鼻と大きく曲がる牙 */
+  rect(7,15,3,6,C.dark);rect(14,15,3,6,C.dark);
+  line([[4,10],[3,15]],1,C);dot(3,16,A.dark,2,2);
+  const body=paint(profH(4,18,
+   x=>11-Math.sin(Math.PI*Math.pow((x-4)/14,1.2))*1.2,
+   x=>{const t=(x-4)/14;return Math.max(2.2,5.8*Math.sin(Math.PI*(0.12+0.8*t))+0.6)}),C);
+  pattern(body,'speckle');
+  for(let x=5;x<=17;x+=2)dot(x,17,C.dark,1,2);
+  rect(6,16,3,5,C);rect(13,16,3,5,C);
+  ellipse(17,10,4,5,C);
+  ellipse(15,10,2,3,C.dark);
+  line([[20,11],[21,15],[20,18]],3,C);
+  dot(20,13,C.dark,2,1);dot(20,16,C.dark,2,1);
+  line([[19,14],[21,16],[20,19]],2,cream);
+  line([[18,15],[19,18],[18,20]],2,cream);
+  eye(18,9,.8);
+  decorX=12;decorY=3;
+ }else if(planId==='rhino'){
+  decorX=16;decorY=4;
+  quad({
+   tail:'short',eyeX:17,eyeY:7,muzzleW:4,
+   ear:()=>{ellipse(14,4,2,2,C);ellipse(14,4,1,1,A,{outline:false})},
+   afterHead:()=>{
+    tri(19,4,3,4,cream,'up');
+    tri(16,5,2,3,cream,'up');
+    dot(20,10,ink,2,1);
+    line([[15,12],[15,15]],1,C.dark,{outline:false});
+   }
+  });
+ }else if(planId==='moose'){
+  decorX=16;decorY=4;
+  quad({
+   tail:'short',eyeX:17,eyeY:7,muzzleW:4,
+   ear:()=>{
+    poly([[14,5],[9,2],[12,2],[15,3]],brown);
+    dot(10,3,brown.dark,2,1);dot(13,2,brown.dark,2,1);
+    ellipse(15,6,2,2,C);
+   },
+   afterHead:()=>{
+    dot(20,10,ink,2,1);
+    dot(18,13,A.dark,1,2);
+   }
+  });
+ }else if(planId==='camel'){
+  decorX=16;decorY=4;
+  quad({
+   tail:'long',eyeX:18,eyeY:7,muzzleW:3,
+   afterBody:()=>{
+    ellipse(9,7,3,2,C);
+    ellipse(14,7,3,2,C);
+   },
+   ear:()=>{ellipse(15,4,2,2,C);ellipse(15,4,1,1,A,{outline:false})},
+   afterHead:()=>{
+    dot(20,9,ink,2,1);
+    dot(17,5,ink,2,1);
+   }
+  });
+ }else if(planId==='wolf'){
+  decorX=16;decorY=4;
+  quad({
+   tail:'long',eyeX:17,eyeY:7,muzzleW:4,
+   ear:()=>{tri(13,2,4,4,C,'up');tri(14,3,2,2,A,'up',{outline:false})},
+   afterHead:()=>{dot(20,9,ink,2,1)}
+  });
+ }else if(planId==='fox'){
+  decorX=16;decorY=5;
+  quad({
+   tail:'fluffy',eyeX:17,eyeY:7,
+   beforeBody:()=>{
+    ellipse(4,10,3,5,A);
+    ellipse(3,6,2,2,white,{outline:false,shade:false});
+   },
+   ear:()=>{tri(13,1,5,5,C,'up');tri(14,3,3,3,A,'up',{outline:false})},
+   afterHead:()=>{
+    dot(20,9,ink,2,1);
+    paint(clipTo(mEllipse(19,11,2,2),mEllipse(19,11,2,2)),cream,{outline:false,shade:false});
+   }
+  });
+ }else if(planId==='deer'){
+  decorX=16;decorY=4;
+  quad({
+   tail:'short',eyeX:17,eyeY:7,
+   ear:()=>{
+    line([[14,4],[11,2]],2,brown);
+    line([[12,3],[12,1]],1,brown);
+    line([[13,3],[15,2]],1,brown);
+    ellipse(15,5,2,2,C);ellipse(15,5,1,1,A,{outline:false});
+   },
+   afterHead:()=>{dot(20,9,ink,2,1)}
+  });
+ }else if(planId==='horse'){
+  decorX=16;decorY=4;
+  quad({
+   tail:'long',eyeX:18,eyeY:7,muzzleW:4,
+   beforeBody:()=>{line([[5,9],[3,14],[4,19]],3,A.dark)},
+   ear:()=>{tri(14,2,3,4,C,'up');tri(15,3,1,2,A,'up',{outline:false})},
+   afterBody:()=>{
+    dot(13,6,A.dark,2,2);dot(14,5,A.dark,2,2);dot(15,5,A.dark,2,1);
+   },
+   afterHead:()=>{
+    dot(20,9,ink,2,1);
+    dot(16,4,A.dark,2,2);
+   }
+  });
+ }else if(planId==='cheetah'){
+  decorX=16;decorY=4;
+  quad({
+   bodyH:5,tail:'long',eyeX:17,eyeY:7,headPattern:true,
+   ear:()=>{ellipse(14,4,2,2,C);ellipse(14,4,1,1,A,{outline:false})},
+   afterHead:()=>{
+    dot(20,9,pink,2,1);
+    line([[18,9],[18,12]],1,C.dark,{outline:false});
+   }
+  });
+ }else if(planId==='mantis'){
+  /* 横向き。長い腹部（左）、胸部、鎌状の前脚、回る三角の頭（右） */
+  const abdomen=paint(profH(3,11,()=>13,
+   x=>{const t=(x-3)/8;return Math.max(1,3.2*Math.sin(Math.PI*(0.15+0.75*t)))}),C);
+  pattern(abdomen,bodyPattern);
+  line([[6,15],[5,19],[6,21]],1,ink);
+  line([[9,15],[9,19],[10,21]],1,ink);
+  line([[14,13],[17,15],[16,18]],2,C);
+  line([[16,18],[18,18]],1,C.dark);
+  line([[13,12],[15,10]],2,C);
+  ellipse(13,12,3,3,C.dark);
+  poly([[15,10],[21,7],[21,13],[16,13]],C);
+  eye(19,9,1.2);eye(16,8,.7);
+  antenna(20,7,2,-3,false);
+  antenna(18,6,1,-3,false);
+  dot(20,12,pink,1,1);
+  decorX=12;decorY=4;
+ }else if(planId==='stagbeetle'){
+  /* 上から見た鞘翅と、頭から前方へ伸びる大きく枝分かれした大顎 */
+  for(let i=0;i<3;i++){
+   const y=12+i*3,o=i%2?step:-step;
+   line([[7,y],[4,y+2+o]],2,ink);line([[17,y],[20,y+2-o]],2,ink);
+  }
+  const shell=paint(profV(10,20,()=>12,
+   y=>{const t=(y-10)/10;return 5.2*Math.pow(Math.sin(Math.PI*(0.12+0.82*t)),0.8)+0.4}),C);
+  pattern(shell,bodyPattern);
+  line([[12,10],[12,20]],1,ink,{outline:false});
+  paint(profH(8,16,()=>8,
+   x=>{const t=(x-8)/8;return Math.max(1.2,3*Math.sin(Math.PI*(0.15+0.7*t))+0.6)}),C);
+  line([[9,6],[6,2]],2,brown);
+  line([[6,2],[8,3]],1,brown);
+  line([[15,6],[18,2]],2,brown);
+  line([[18,2],[16,3]],1,brown);
+  dot(10,7,ink,2,2);dot(13,7,ink,2,2);
+  face(12,8,3,11,'smile');
+  decorY=4;
+ }else if(planId==='grasshopper'){
+  /* 横向き。大きく発達した後脚の腿、細長い体と翅の筋、長い触角 */
+  const body=paint(profH(5,17,()=>12,
+   x=>{const t=(x-5)/12;return Math.max(1.1,3.4*Math.sin(Math.PI*(0.12+0.8*t))+0.4)}),C);
+  pattern(body,bodyPattern);
+  line([[7,11],[17,10]],1,C.dark,{outline:false});
+  ellipse(9,13,4,2,C.dark);
+  line([[11,14],[13,19],[13,21]],1,ink);
+  line([[7,14],[6,18],[7,21]],1,ink);
+  ellipse(18,11,3,3,C);
+  antenna(19,9,2,-4,false);
+  antenna(20,10,1,-3,false);
+  eye(19,10,1.1);
+  dot(20,13,pink,1,1);
+  decorX=12;decorY=5;
+ }else if(planId==='bee'){
+  /* 横向き。縞模様の丸い胴、透ける翅、触角と腹の針 */
+  poly([[9,10],[5,4+flap],[8,5],[11,8]],A.light);
+  poly([[13,9],[12,3+flap],[16,4],[15,8]],A.light);
+  const body=ellipse(11,13,6,5,C);
+  pattern(body,'stripes');
+  ellipse(17,11,3,3,C);
+  antenna(18,8,2,-3,true);
+  antenna(19,9,2,-2,true);
+  eye(18,10,1.0);
+  tri(4,12,3,3,C.dark,'left');
+  line([[9,17],[8,20]],1,ink);
+  line([[13,17],[13,20]],1,ink);
+  decorX=12;decorY=4;
+ }else if(planId==='ant'){
+  /* 横向き。大きな腹部（左）―細い柄―胸部―頭（右）の3節、6脚と肘状の触角 */
+  for(let i=0;i<3;i++){
+   const lx=11+i*2,o=i%2?step:-step;
+   line([[lx,14],[lx-1,18],[lx-2+o,21]],1,ink);
+  }
+  const gaster=ellipse(7,12,4,4,C);
+  pattern(gaster,bodyPattern);
+  line([[11,12],[13,12]],1,C.dark);
+  ellipse(14,12,2,2,C.dark);
+  ellipse(18,11,3,3,C);
+  antenna(19,8,1,-3,false);
+  antenna(20,9,1,-2,false);
+  eye(19,10,.9);
+  dot(20,13,ink,2,1);
+  decorX=12;decorY=5;
  }else{
   front({});
  }
